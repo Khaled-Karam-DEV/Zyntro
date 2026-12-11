@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -11,8 +11,12 @@ import {
   Languages,
   Menu,
   X,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { MegaMenuNode, zyntroApi } from "@/lib/api";
+import { categories } from "@/data/catalog";
 
 export function Navbar() {
   const {
@@ -27,6 +31,47 @@ export function Navbar() {
     user,
   } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [megaMenuOpen, setMegaMenuOpen] = useState(false);
+  const [megaMenuNodes, setMegaMenuNodes] = useState<MegaMenuNode[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const fallbackNodes: MegaMenuNode[] = categories.map((cat) => ({
+      id: cat.id,
+      slug: cat.id,
+      name: locale === "ar" ? cat.nameAr : cat.nameEn,
+      iconKey: cat.kind,
+      itemCount: cat.count,
+      children: cat.subcategories.map((sub) => ({
+        id: sub.slug,
+        slug: sub.slug,
+        name: locale === "ar" ? sub.nameAr : sub.nameEn,
+        iconKey: cat.kind,
+        itemCount: Math.max(12, Math.floor(cat.count / 3)),
+        children: [],
+      })),
+    }));
+
+    zyntroApi
+      .getMegaMenu(locale)
+      .then((res) => {
+        if (!active) return;
+        if (res.data && res.data.length > 0) {
+          setMegaMenuNodes(res.data);
+        } else {
+          setMegaMenuNodes(fallbackNodes);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setMegaMenuNodes(fallbackNodes);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [locale]);
 
   return (
     <header className="sticky top-0 z-40">
@@ -82,12 +127,70 @@ export function Navbar() {
             >
               {t.navHome}
             </Link>
-            <Link
-              href="/#categories"
-              className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+            <div
+              className="relative"
+              onMouseEnter={() => setMegaMenuOpen(true)}
+              onMouseLeave={() => setMegaMenuOpen(false)}
             >
-              {t.navShop}
-            </Link>
+              <Link
+                href="/categories"
+                className="inline-flex items-center gap-1 py-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+              >
+                <span>{t.navShop}</span>
+                <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.5} />
+              </Link>
+
+              {megaMenuOpen && megaMenuNodes.length > 0 && (
+                <div className="absolute start-0 top-full z-50 w-[640px] max-w-[90vw] pt-2">
+                  <div className="rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 shadow-lg">
+                    <div className="mb-3 flex items-center justify-between border-b border-[var(--border-hairline)] pb-2.5">
+                      <span className="text-xs font-medium text-[var(--text-secondary)]">
+                        {t.allDepartments}
+                      </span>
+                      <Link
+                        href="/categories"
+                        onClick={() => setMegaMenuOpen(false)}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
+                      >
+                        <span>{t.browseDepartments}</span>
+                        <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      </Link>
+                    </div>
+                    <div className="grid grid-cols-3 gap-4">
+                      {megaMenuNodes.map((dept) => (
+                        <div key={dept.id} className="space-y-1.5">
+                          <Link
+                            href={`/categories?dept=${encodeURIComponent(dept.slug)}`}
+                            onClick={() => setMegaMenuOpen(false)}
+                            className="flex items-center justify-between text-xs font-medium text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors"
+                          >
+                            <span className="truncate">{dept.name}</span>
+                            <span className="font-mono-tabular text-[11px] font-normal text-[var(--text-muted)]">
+                              {dept.itemCount}
+                            </span>
+                          </Link>
+                          {dept.children.length > 0 && (
+                            <ul className="space-y-1">
+                              {dept.children.slice(0, 3).map((sub) => (
+                                <li key={sub.id}>
+                                  <Link
+                                    href={`/categories?dept=${encodeURIComponent(sub.slug)}`}
+                                    onClick={() => setMegaMenuOpen(false)}
+                                    className="block truncate text-xs font-normal text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                                  >
+                                    {sub.name}
+                                  </Link>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
             <Link
               href="/#flash-deals"
               className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
@@ -212,7 +315,7 @@ export function Navbar() {
               {t.navHome}
             </Link>
             <Link
-              href="/#categories"
+              href="/categories"
               onClick={() => setMobileOpen(false)}
               className="block rounded-[8px] px-3 py-2 text-sm font-normal text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >

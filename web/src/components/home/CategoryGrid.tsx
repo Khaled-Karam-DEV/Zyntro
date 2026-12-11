@@ -1,13 +1,14 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { categories } from "@/data/catalog";
 import { useApp } from "@/context/AppContext";
 import { TechIllustration } from "@/components/ui/TechIllustration";
 
 export function CategoryGrid() {
-  const { locale, t, setSearchQuery } = useApp();
+  const { locale, t } = useApp();
 
   return (
     <section id="categories" className="mx-auto max-w-7xl px-4 pt-12 sm:px-6">
@@ -20,17 +21,22 @@ export function CategoryGrid() {
             {t.categoriesSubtitle}
           </p>
         </div>
+        <Link
+          href="/categories"
+          className="text-sm font-medium text-[var(--accent)] hover:underline"
+        >
+          {t.browseDepartments}
+        </Link>
       </div>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         {categories.map((cat) => {
           const name = locale === "ar" ? cat.nameAr : cat.nameEn;
           return (
-            <button
+            <Link
               key={cat.id}
-              type="button"
-              onClick={() => setSearchQuery(cat.nameEn.split(" ")[0])}
-              className="unslop-card group flex flex-col justify-between p-4 text-start cursor-pointer"
+              href={`/categories?dept=${cat.id}`}
+              className="unslop-card group flex flex-col justify-between p-4 text-start"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-normal text-[var(--text-muted)]">
@@ -53,7 +59,7 @@ export function CategoryGrid() {
                   strokeWidth={1.5}
                 />
               </div>
-            </button>
+            </Link>
           );
         })}
       </div>

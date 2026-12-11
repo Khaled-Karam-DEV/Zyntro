@@ -28,6 +28,59 @@ export interface UserProfile extends UserSummary {
   createdAt: string;
 }
 
+export interface HeroBannerItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  imageUrl: string;
+  ctaLabel: string;
+  ctaLink: string;
+  endsAt: string | null;
+  isDefault: boolean;
+}
+
+export interface MegaMenuNode {
+  id: string;
+  slug: string;
+  name: string;
+  iconKey: string;
+  itemCount: number;
+  children: MegaMenuNode[];
+}
+
+export interface FlashDealItem {
+  id: string;
+  categorySlug: string;
+  title: string;
+  brand: string;
+  specSummary: string;
+  iconKey: string;
+  originalPrice: number;
+  dealPrice: number;
+  monthlyInstallment: number;
+  rating: number;
+  discountPercent: number;
+  endsAt: string;
+}
+
+export interface HomepageData {
+  serverTime: string;
+  locale: string;
+  banners: HeroBannerItem[];
+  megaMenu: MegaMenuNode[];
+  flashDeals: FlashDealItem[];
+}
+
+export interface PagedResponse<T> {
+  items: T[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrevious: boolean;
+}
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
 export class ApiClientError extends Error {
@@ -117,4 +170,15 @@ export const zyntroApi = {
       token,
       body: JSON.stringify({ phone, code }),
     }),
+
+  getHomepage: (locale: string) =>
+    request<HomepageData>(`/api/v1/homepage?locale=${encodeURIComponent(locale)}`),
+
+  getMegaMenu: (locale: string) =>
+    request<MegaMenuNode[]>(`/api/v1/mega-menu?locale=${encodeURIComponent(locale)}`),
+
+  getCategoryItems: (slug: string, locale: string, page = 0, size = 12) =>
+    request<PagedResponse<FlashDealItem>>(
+      `/api/v1/categories/${encodeURIComponent(slug)}/items?locale=${encodeURIComponent(locale)}&page=${page}&size=${size}`
+    ),
 };

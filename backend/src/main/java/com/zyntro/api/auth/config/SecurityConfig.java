@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -46,6 +47,13 @@ public class SecurityConfig {
                                 writeErrorResponse(res, HttpStatus.FORBIDDEN, "FORBIDDEN", "Access denied."))
                 )
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/homepage",
+                                "/api/v1/mega-menu",
+                                "/api/v1/deals/flash",
+                                "/api/v1/categories/**"
+                        ).permitAll()
                         .requestMatchers(
                                 "/api/v1/health",
                                 "/actuator/health",

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'core/state/app_state.dart';
 import 'core/theme/zyntro_theme.dart';
 import 'features/auth/auth_screen.dart';
+import 'features/categories/categories_screen.dart';
 import 'features/home/home_screen.dart';
 import 'shared/widgets/theme_reveal_overlay.dart';
 
@@ -78,6 +79,8 @@ class _ZyntroShell extends StatelessWidget {
     Widget body;
     if (idx == 3) {
       body = AuthScreen(appState: appState);
+    } else if (idx == 1) {
+      body = CategoriesScreen(appState: appState);
     } else if (idx == 2) {
       body = Center(
         child: Padding(

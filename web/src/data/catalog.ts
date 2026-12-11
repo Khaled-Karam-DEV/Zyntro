@@ -14,6 +14,7 @@ export interface CategoryItem {
   nameAr: string;
   count: number;
   kind: IllustrationKind;
+  subcategories: { slug: string; nameEn: string; nameAr: string }[];
 }
 
 export interface ProductItem {
@@ -31,12 +32,78 @@ export interface ProductItem {
 }
 
 export const categories: CategoryItem[] = [
-  { id: "phones", nameEn: "Smartphones", nameAr: "الهواتف الذكية", count: 148, kind: "smartphone" },
-  { id: "laptops", nameEn: "Laptops and PCs", nameAr: "لابتوب وكمبيوتر", count: 94, kind: "laptop" },
-  { id: "tvs", nameEn: "4K OLED TVs", nameAr: "شاشات 4K OLED", count: 62, kind: "tv" },
-  { id: "appliances", nameEn: "Home appliances", nameAr: "الأجهزة المنزلية", count: 185, kind: "appliance" },
-  { id: "audio", nameEn: "Audio and earbuds", nameAr: "السماعات والصوتيات", count: 112, kind: "audio" },
-  { id: "gaming", nameEn: "Gaming hardware", nameAr: "أجهزة الألعاب", count: 76, kind: "gaming" },
+  {
+    id: "phones",
+    nameEn: "Smartphones",
+    nameAr: "الهواتف الذكية",
+    count: 148,
+    kind: "smartphone",
+    subcategories: [
+      { slug: "flagship-phones", nameEn: "Flagship phones", nameAr: "هواتف رائدة" },
+      { slug: "5g-flagships", nameEn: "5G Android and iOS", nameAr: "هواتف 5G" },
+      { slug: "smartwatches", nameEn: "Smartwatches", nameAr: "ساعات ذكية" },
+    ],
+  },
+  {
+    id: "laptops",
+    nameEn: "Laptops and PCs",
+    nameAr: "لابتوب وكمبيوتر",
+    count: 94,
+    kind: "laptop",
+    subcategories: [
+      { slug: "ultrabooks", nameEn: "Ultrabooks", nameAr: "ألترابوك" },
+      { slug: "apple-silicon", nameEn: "M-series notebooks", nameAr: "أجهزة M-series" },
+      { slug: "gaming-laptops", nameEn: "Gaming laptops", nameAr: "لابتوب للألعاب" },
+    ],
+  },
+  {
+    id: "tvs",
+    nameEn: "4K OLED TVs",
+    nameAr: "شاشات 4K OLED",
+    count: 62,
+    kind: "tv",
+    subcategories: [
+      { slug: "oled-tvs", nameEn: "OLED TVs", nameAr: "شاشات OLED" },
+      { slug: "65-inch-oled", nameEn: "65-inch 120Hz OLED", nameAr: "شاشات 65 بوصة 120Hz" },
+      { slug: "qled-tvs", nameEn: "QLED and Mini-LED", nameAr: "شاشات QLED" },
+    ],
+  },
+  {
+    id: "appliances",
+    nameEn: "Home appliances",
+    nameAr: "الأجهزة المنزلية",
+    count: 185,
+    kind: "appliance",
+    subcategories: [
+      { slug: "refrigerators", nameEn: "Refrigerators", nameAr: "ثلاجات" },
+      { slug: "inverter-fridges", nameEn: "Inverter no-frost", nameAr: "ثلاجات إنفرتر نوفروست" },
+      { slug: "microwaves", nameEn: "Microwaves and ovens", nameAr: "ميكروويف وأفران" },
+    ],
+  },
+  {
+    id: "audio",
+    nameEn: "Audio and earbuds",
+    nameAr: "السماعات والصوتيات",
+    count: 112,
+    kind: "audio",
+    subcategories: [
+      { slug: "wireless-earbuds", nameEn: "Wireless earbuds", nameAr: "سماعات لاسلكية" },
+      { slug: "anc-earbuds", nameEn: "Active noise cancelling", nameAr: "عزل ضوضاء نشط" },
+      { slug: "smart-speakers", nameEn: "Smart speakers", nameAr: "مكبرات صوت ذكية" },
+    ],
+  },
+  {
+    id: "gaming",
+    nameEn: "Gaming hardware",
+    nameAr: "أجهزة الألعاب",
+    count: 76,
+    kind: "gaming",
+    subcategories: [
+      { slug: "consoles", nameEn: "Consoles", nameAr: "منصات ألعاب" },
+      { slug: "ps5-bundles", nameEn: "PS5 consoles and bundles", nameAr: "بلايستيشن 5" },
+      { slug: "controllers", nameEn: "Controllers and gear", nameAr: "أذرع تحكم وإكسسوارات" },
+    ],
+  },
 ];
 
 export const flashDeals: ProductItem[] = [

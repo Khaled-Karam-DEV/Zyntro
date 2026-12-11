@@ -47,6 +47,13 @@ export const dictionary = {
     footerCustomer: "Customer care",
     footerPayments: "Payments and installments",
     footerRights: "Zyntro Electronics",
+    allDepartments: "All departments",
+    previousPage: "Previous",
+    nextPage: "Next",
+    pageLabel: "Page",
+    ofLabel: "of",
+    noItemsFound: "No products match this category yet",
+    browseDepartments: "Browse departments",
   },
   ar: {
     brandName: "Zyntro",
@@ -94,6 +101,13 @@ export const dictionary = {
     footerCustomer: "خدمة العملاء",
     footerPayments: "الدفع والتقسيط",
     footerRights: "زينترو للإلكترونيات",
+    allDepartments: "كل الأقسام",
+    previousPage: "السابق",
+    nextPage: "التالي",
+    pageLabel: "صفحة",
+    ofLabel: "من",
+    noItemsFound: "لا توجد منتجات في هذا القسم حالياً",
+    browseDepartments: "تصفح الأقسام",
   },
 } as const;
 
