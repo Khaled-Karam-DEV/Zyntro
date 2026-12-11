@@ -1,0 +1,106 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-canvas: #f5f7fa;
+  --bg-surface: #ffffff;
+  --bg-raised: #eceff4;
+  --text-primary: #111827;
+  --text-secondary: #4b5565;
+  --text-muted: #6b7487;
+  --border-hairline: rgba(17, 24, 39, 0.08);
+  --border-strong: rgba(17, 24, 39, 0.16);
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(29, 78, 216, 0.08);
+  --positive: #16a34a;
+  --negative: #dc2626;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.06);
+
+  --radius-panel: 16px;
+  --radius-card: 14px;
+  --radius-control: 8px;
+  --radius-tag: 6px;
+}
+
+html.dark {
+  --bg-canvas: #0f1116;
+  --bg-surface: #17191f;
+  --bg-raised: #1e212a;
+  --text-primary: #eef0f5;
+  --text-secondary: #a3a9b8;
+  --text-muted: #7a8296;
+  --border-hairline: rgba(238, 240, 245, 0.08);
+  --border-strong: rgba(238, 240, 245, 0.16);
+  --accent: #3b82f6;
+  --accent-hover: #60a5fa;
+  --accent-ink: #0f1116;
+  --accent-soft: rgba(59, 130, 246, 0.12);
+  --positive: #4cc38a;
+  --negative: #e5484d;
+  --shadow-sm: none;
+  --shadow-md: none;
+}
+
+@layer base {
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans, "Inter", system-ui, sans-serif);
+  }
+
+  html[dir="rtl"] body {
+    font-family: var(--font-arabic, "IBM Plex Sans Arabic", system-ui, sans-serif);
+    letter-spacing: 0;
+  }
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.unslop-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+  transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.unslop-card:hover {
+  border-color: var(--border-strong);
+}
+
+.unslop-media {
+  background-color: var(--bg-raised);
+  border-radius: var(--radius-control);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.theme-expanding::view-transition-old(root) {
+  z-index: 1;
+}
+html.theme-expanding::view-transition-new(root) {
+  z-index: 9999;
+}
+
+html.theme-sucking::view-transition-old(root) {
+  z-index: 9999;
+}
+html.theme-sucking::view-transition-new(root) {
+  z-index: 1;
+}

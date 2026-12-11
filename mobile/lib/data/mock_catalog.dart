@@ -1,0 +1,188 @@
+enum HardwareKind {
+  smartphone,
+  laptop,
+  tv,
+  appliance,
+  audio,
+  gaming,
+  smartwatch,
+  speaker,
+}
+
+class CategoryModel {
+  const CategoryModel({
+    required this.id,
+    required this.nameEn,
+    required this.nameAr,
+    required this.count,
+    required this.kind,
+  });
+
+  final String id;
+  final String nameEn;
+  final String nameAr;
+  final int count;
+  final HardwareKind kind;
+}
+
+class ProductModel {
+  const ProductModel({
+    required this.id,
+    required this.titleEn,
+    required this.titleAr,
+    required this.brand,
+    required this.specChip,
+    required this.priceEgp,
+    this.oldPriceEgp,
+    required this.monthlyInstallmentEgp,
+    required this.rating,
+    this.badgeEn,
+    this.badgeAr,
+    required this.kind,
+  });
+
+  final String id;
+  final String titleEn;
+  final String titleAr;
+  final String brand;
+  final String specChip;
+  final int priceEgp;
+  final int? oldPriceEgp;
+  final int monthlyInstallmentEgp;
+  final double rating;
+  final String? badgeEn;
+  final String? badgeAr;
+  final HardwareKind kind;
+}
+
+const mockCategories = [
+  CategoryModel(
+    id: 'phones',
+    nameEn: 'Smartphones',
+    nameAr: 'الهواتف الذكية',
+    count: 148,
+    kind: HardwareKind.smartphone,
+  ),
+  CategoryModel(
+    id: 'laptops',
+    nameEn: 'Laptops',
+    nameAr: 'لابتوب',
+    count: 94,
+    kind: HardwareKind.laptop,
+  ),
+  CategoryModel(
+    id: 'tvs',
+    nameEn: '4K OLED TVs',
+    nameAr: 'شاشات 4K',
+    count: 62,
+    kind: HardwareKind.tv,
+  ),
+  CategoryModel(
+    id: 'appliances',
+    nameEn: 'Appliances',
+    nameAr: 'أجهزة منزلية',
+    count: 185,
+    kind: HardwareKind.appliance,
+  ),
+  CategoryModel(
+    id: 'audio',
+    nameEn: 'Audio',
+    nameAr: 'صوتيات',
+    count: 112,
+    kind: HardwareKind.audio,
+  ),
+  CategoryModel(
+    id: 'gaming',
+    nameEn: 'Gaming',
+    nameAr: 'الألعاب',
+    count: 76,
+    kind: HardwareKind.gaming,
+  ),
+];
+
+const mockProducts = [
+  ProductModel(
+    id: 'deal-tv-65',
+    titleEn: 'LG 65" C4 4K OLED Evo Smart TV',
+    titleAr: 'تلفزيون إل جي 65 بوصة 4K OLED',
+    brand: 'LG',
+    specChip: '120Hz · Dolby Vision',
+    priceEgp: 64999,
+    oldPriceEgp: 79999,
+    monthlyInstallmentEgp: 1805,
+    rating: 4.9,
+    badgeEn: '19% off',
+    badgeAr: 'خصم 19%',
+    kind: HardwareKind.tv,
+  ),
+  ProductModel(
+    id: 'deal-ps5',
+    titleEn: 'PlayStation 5 Slim 1TB Console',
+    titleAr: 'بلايستيشن 5 سليم 1 تيرابايت',
+    brand: 'Sony',
+    specChip: '4K HDR · Ultra SSD',
+    priceEgp: 29499,
+    oldPriceEgp: 34500,
+    monthlyInstallmentEgp: 820,
+    rating: 4.9,
+    badgeEn: 'Popular',
+    badgeAr: 'الأكثر طلباً',
+    kind: HardwareKind.gaming,
+  ),
+  ProductModel(
+    id: 'prod-phone',
+    titleEn: 'Galaxy S25 Ultra 512GB Titanium',
+    titleAr: 'جالاكسي S25 ألترا 512 جيجا',
+    brand: 'Samsung',
+    specChip: '200MP · Snapdragon 8',
+    priceEgp: 59999,
+    oldPriceEgp: 65000,
+    monthlyInstallmentEgp: 1667,
+    rating: 4.9,
+    badgeEn: '8% off',
+    badgeAr: 'خصم 8%',
+    kind: HardwareKind.smartphone,
+  ),
+  ProductModel(
+    id: 'prod-earbuds',
+    titleEn: 'AirPods Pro 2 USB-C ANC',
+    titleAr: 'إيربودز برو 2 عزل ضوضاء',
+    brand: 'Apple',
+    specChip: 'Adaptive Audio · 30h',
+    priceEgp: 11499,
+    oldPriceEgp: 13200,
+    monthlyInstallmentEgp: 320,
+    rating: 4.9,
+    badgeEn: 'Popular',
+    badgeAr: 'الأكثر طلباً',
+    kind: HardwareKind.audio,
+  ),
+  ProductModel(
+    id: 'deal-macbook',
+    titleEn: 'MacBook Air 15" M3 16GB/512GB',
+    titleAr: 'ماك بوك إير 15 بوصة M3',
+    brand: 'Apple',
+    specChip: '18h Battery · Liquid Retina',
+    priceEgp: 68500,
+    oldPriceEgp: 74900,
+    monthlyInstallmentEgp: 1903,
+    rating: 5.0,
+    badgeEn: 'New',
+    badgeAr: 'جديد',
+    kind: HardwareKind.laptop,
+  ),
+  ProductModel(
+    id: 'prod-watch',
+    titleEn: 'Galaxy Watch Ultra Titanium',
+    titleAr: 'ساعة جالاكسي ألترا تيتانيوم',
+    brand: 'Samsung',
+    specChip: '100m Water · Dual GPS',
+    priceEgp: 24999,
+    oldPriceEgp: 28500,
+    monthlyInstallmentEgp: 695,
+    rating: 4.8,
+    badgeEn: 'New',
+    badgeAr: 'جديد',
+    kind: HardwareKind.smartwatch,
+  ),
+];

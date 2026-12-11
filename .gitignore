@@ -1,0 +1,24 @@
+# Environment & Secrets
+.env
+.env.local
+
+# Java / Maven
+backend/target/
+*.jar
+*.class
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+
+# Flutter
+mobile/build/
+mobile/.dart_tool/
+
+# IDE & OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

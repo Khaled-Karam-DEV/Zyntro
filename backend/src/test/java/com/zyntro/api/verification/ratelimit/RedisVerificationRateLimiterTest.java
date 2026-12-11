@@ -1,0 +1,76 @@
+package com.zyntro.api.verification.ratelimit;
+
+import com.zyntro.api.common.exception.AppException;
+import com.zyntro.api.verification.config.VerificationProperties;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.http.HttpStatus;
+
+import java.time.Duration;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class RedisVerificationRateLimiterTest {
+
+    @Mock
+    private StringRedisTemplate redisTemplate;
+    @Mock
+    private ValueOperations<String, String> valueOps;
+
+    private RedisVerificationRateLimiter rateLimiter;
+
+    @BeforeEach
+    void setUp() {
+        VerificationProperties props = new VerificationProperties(
+                true,
+                new VerificationProperties.Otp(6, 300, 5),
+                new VerificationProperties.Token(30),
+                new VerificationProperties.RateLimit(60, 3, 15)
+        );
+        rateLimiter = new RedisVerificationRateLimiter(redisTemplate, props);
+    }
+
+    @Test
+    void throwsCooldownWhenCooldownKeyPresent() {
+        when(redisTemplate.hasKey("verification:rl:cooldown:sms:+201001234567")).thenReturn(true);
+        when(redisTemplate.getExpire("verification:rl:cooldown:sms:+201001234567")).thenReturn(42L);
+
+        assertThatThrownBy(() -> rateLimiter.checkAndConsume("sms", "+201001234567"))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode", "status")
+                .containsExactly("RATE_LIMIT_COOLDOWN", HttpStatus.TOO_MANY_REQUESTS);
+    }
+
+    @Test
+    void throwsRateLimitExceededWhenWindowMaxReached() {
+        when(redisTemplate.hasKey("verification:rl:cooldown:sms:+201001234567")).thenReturn(false);
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        when(valueOps.get("verification:rl:window:sms:+201001234567")).thenReturn("3");
+
+        assertThatThrownBy(() -> rateLimiter.checkAndConsume("sms", "+201001234567"))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode", "status")
+                .containsExactly("RATE_LIMIT_EXCEEDED", HttpStatus.TOO_MANY_REQUESTS);
+    }
+
+    @Test
+    void consumesCooldownAndSetsWindowTtlOnFirstRequest() {
+        when(redisTemplate.hasKey("verification:rl:cooldown:email:user@zyntro.com")).thenReturn(false);
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        when(valueOps.get("verification:rl:window:email:user@zyntro.com")).thenReturn(null);
+        when(valueOps.increment("verification:rl:window:email:user@zyntro.com")).thenReturn(1L);
+
+        rateLimiter.checkAndConsume("email", "user@zyntro.com");
+
+        verify(valueOps).set("verification:rl:cooldown:email:user@zyntro.com", "1", Duration.ofSeconds(60));
+        verify(redisTemplate).expire("verification:rl:window:email:user@zyntro.com", Duration.ofMinutes(15));
+    }
+}

@@ -1,0 +1,90 @@
+package com.zyntro.api.auth.controller;
+
+import com.zyntro.api.auth.config.JwtProperties;
+import com.zyntro.api.auth.dto.AuthResponse;
+import com.zyntro.api.auth.dto.RefreshRequest;
+import com.zyntro.api.auth.security.JwtAuthenticationFilter;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
+import org.springframework.stereotype.Component;
+
+import java.time.Duration;
+
+@Component
+@RequiredArgsConstructor
+public class AuthCookieHelper {
+
+    public static final String REFRESH_COOKIE_NAME = "zyntro_refresh_token";
+    public static final String AUTH_MODE_COOKIE = "cookie";
+
+    private final JwtProperties jwtProperties;
+
+    public void maybeAttachCookies(String authMode, HttpServletResponse response, AuthResponse auth) {
+        if (AUTH_MODE_COOKIE.equalsIgnoreCase(authMode)) {
+            attachCookies(response, auth);
+        }
+    }
+
+    public void attachCookies(HttpServletResponse response, AuthResponse auth) {
+        response.addHeader(HttpHeaders.SET_COOKIE, buildCookie(
+                JwtAuthenticationFilter.ACCESS_COOKIE_NAME,
+                auth.accessToken(),
+                "/",
+                Duration.ofMillis(jwtProperties.accessTokenExpirationMs())
+        ).toString());
+
+        response.addHeader(HttpHeaders.SET_COOKIE, buildCookie(
+                REFRESH_COOKIE_NAME,
+                auth.refreshToken(),
+                "/api/v1/auth",
+                Duration.ofMillis(jwtProperties.refreshTokenExpirationMs())
+        ).toString());
+    }
+
+    public void clearCookies(HttpServletResponse response) {
+        response.addHeader(HttpHeaders.SET_COOKIE, buildCookie(
+                JwtAuthenticationFilter.ACCESS_COOKIE_NAME, "", "/", Duration.ZERO
+        ).toString());
+        response.addHeader(HttpHeaders.SET_COOKIE, buildCookie(
+                REFRESH_COOKIE_NAME, "", "/api/v1/auth", Duration.ZERO
+        ).toString());
+    }
+
+    public String resolveRefreshToken(RefreshRequest body, HttpServletRequest request) {
+        if (body != null && body.refreshToken() != null && !body.refreshToken().isBlank()) {
+            return body.refreshToken().trim();
+        }
+        return findCookieValue(request, REFRESH_COOKIE_NAME);
+    }
+
+    public boolean hasRefreshCookie(HttpServletRequest request) {
+        return findCookieValue(request, REFRESH_COOKIE_NAME) != null;
+    }
+
+    private ResponseCookie buildCookie(String name, String value, String path, Duration maxAge) {
+        return ResponseCookie.from(name, value)
+                .httpOnly(true)
+                .secure(false) // Set true behind HTTPS in production via reverse proxy/profile
+                .sameSite("Lax")
+                .path(path)
+                .maxAge(maxAge)
+                .build();
+    }
+
+    private String findCookieValue(HttpServletRequest request, String name) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) {
+            return null;
+        }
+        for (Cookie cookie : cookies) {
+            if (name.equals(cookie.getName()) && cookie.getValue() != null && !cookie.getValue().isBlank()) {
+                return cookie.getValue().trim();
+            }
+        }
+        return null;
+    }
+}

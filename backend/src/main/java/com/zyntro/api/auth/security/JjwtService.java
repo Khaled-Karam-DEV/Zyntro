@@ -1,0 +1,76 @@
+package com.zyntro.api.auth.security;
+
+import com.zyntro.api.auth.config.JwtProperties;
+import com.zyntro.api.auth.domain.Role;
+import com.zyntro.api.common.exception.AppException;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
+import java.util.UUID;
+
+@Service
+public class JjwtService implements JwtService {
+
+    private static final String CLAIM_ROLE = "role";
+
+    private final SecretKey signingKey;
+    private final JwtProperties jwtProperties;
+
+    public JjwtService(JwtProperties jwtProperties) {
+        this.jwtProperties = jwtProperties;
+        byte[] keyBytes = jwtProperties.secret().getBytes(StandardCharsets.UTF_8);
+        this.signingKey = Keys.hmacShaKeyFor(keyBytes);
+    }
+
+    @Override
+    public GeneratedToken generateAccessToken(UUID userId, Role role) {
+        Instant now = Instant.now();
+        Instant expiresAt = now.plusMillis(jwtProperties.accessTokenExpirationMs());
+        String jti = UUID.randomUUID().toString();
+
+        String token = Jwts.builder()
+                .id(jti)
+                .subject(userId.toString())
+                .claim(CLAIM_ROLE, role.name())
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(expiresAt))
+                .signWith(signingKey)
+                .compact();
+
+        return new GeneratedToken(token, jti, expiresAt);
+    }
+
+    @Override
+    public ZyntroPrincipal parseAccessToken(String token) {
+        try {
+            Claims claims = Jwts.parser()
+                    .verifyWith(signingKey)
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+
+            UUID userId = UUID.fromString(claims.getSubject());
+            Role role = Role.valueOf(claims.get(CLAIM_ROLE, String.class));
+            String jti = claims.getId();
+            Instant expiresAt = claims.getExpiration().toInstant();
+
+            if (jti == null || jti.isBlank()) {
+                throw new AppException("INVALID_TOKEN", "Token missing identifier.", HttpStatus.UNAUTHORIZED);
+            }
+
+            return new ZyntroPrincipal(userId, role, jti, expiresAt);
+        } catch (AppException ex) {
+            throw ex;
+        } catch (JwtException | IllegalArgumentException ex) {
+            throw new AppException("INVALID_TOKEN", "Invalid or expired access token.", HttpStatus.UNAUTHORIZED);
+        }
+    }
+}

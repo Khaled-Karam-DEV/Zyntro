@@ -1,0 +1,197 @@
+"use client";
+
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { dictionary, Dictionary, Locale } from "@/lib/i18n";
+import { UserSummary } from "@/lib/api";
+
+export type ThemeMode = "light" | "dark";
+export interface ThemeOrigin {
+  x: number;
+  y: number;
+}
+
+interface ViewTransitionLike {
+  ready: Promise<void>;
+  finished: Promise<void>;
+}
+
+type DocumentWithViewTransition = Document & {
+  startViewTransition?: (updateCallback: () => void) => ViewTransitionLike;
+};
+
+interface AppContextValue {
+  theme: ThemeMode;
+  toggleTheme: (origin?: ThemeOrigin) => void;
+  locale: Locale;
+  toggleLocale: () => void;
+  t: Dictionary;
+  cartCount: number;
+  addToCart: (title: string) => void;
+  toastMessage: string | null;
+  searchQuery: string;
+  setSearchQuery: (q: string) => void;
+  accessToken: string | null;
+  user: UserSummary | null;
+  setSession: (token: string | null, user: UserSummary | null) => void;
+  clearSession: () => void;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [theme, setTheme] = useState<ThemeMode>("light");
+  const [locale, setLocale] = useState<Locale>("en");
+  const [cartCount, setCartCount] = useState<number>(2);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [user, setUser] = useState<UserSummary | null>(null);
+  const isTransitioningRef = useRef(false);
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem("zyntro_theme") as ThemeMode | null;
+    const savedLocale = localStorage.getItem("zyntro_locale") as Locale | null;
+    const savedToken = localStorage.getItem("zyntro_access_token");
+    const savedUser = localStorage.getItem("zyntro_user");
+
+    if (savedTheme === "dark" || savedTheme === "light") setTheme(savedTheme);
+    if (savedLocale === "ar" || savedLocale === "en") setLocale(savedLocale);
+    if (savedToken) setAccessToken(savedToken);
+    if (savedUser) {
+      try {
+        setUser(JSON.parse(savedUser) as UserSummary);
+      } catch {
+        localStorage.removeItem("zyntro_user");
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("dark", theme === "dark");
+    localStorage.setItem("zyntro_theme", theme);
+  }, [theme]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dir = locale === "ar" ? "rtl" : "ltr";
+    root.lang = locale;
+    localStorage.setItem("zyntro_locale", locale);
+  }, [locale]);
+
+  const toggleTheme = useCallback(
+    (origin?: ThemeOrigin) => {
+      if (isTransitioningRef.current) return;
+
+      const nextTheme: ThemeMode = theme === "light" ? "dark" : "light";
+      const isSuckingToLight = theme === "dark";
+      const doc = document as DocumentWithViewTransition;
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (typeof doc.startViewTransition !== "function" || reducedMotion) {
+        setTheme(nextTheme);
+        return;
+      }
+
+      isTransitioningRef.current = true;
+      const root = document.documentElement;
+      const x = origin?.x ?? window.innerWidth - 64;
+      const y = origin?.y ?? 56;
+      const maxRadius = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y)
+      );
+
+      root.classList.remove("theme-sucking", "theme-expanding");
+      root.classList.add(isSuckingToLight ? "theme-sucking" : "theme-expanding");
+
+      const transition = doc.startViewTransition(() => {
+        flushSync(() => {
+          setTheme(nextTheme);
+        });
+        root.classList.toggle("dark", nextTheme === "dark");
+      });
+
+      transition.ready
+        .then(() => {
+          const pseudo = isSuckingToLight
+            ? "::view-transition-old(root)"
+            : "::view-transition-new(root)";
+          const keyframes = isSuckingToLight
+            ? [
+                `circle(${maxRadius}px at ${x}px ${y}px)`,
+                `circle(0px at ${x}px ${y}px)`,
+              ]
+            : [
+                `circle(0px at ${x}px ${y}px)`,
+                `circle(${maxRadius}px at ${x}px ${y}px)`,
+              ];
+
+          document.documentElement.animate(
+            { clipPath: keyframes },
+            {
+              duration: 520,
+              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              fill: "forwards",
+              pseudoElement: pseudo,
+            }
+          );
+        })
+        .catch(() => {});
+
+      transition.finished.finally(() => {
+        root.classList.remove("theme-sucking", "theme-expanding");
+        isTransitioningRef.current = false;
+      });
+    },
+    [theme]
+  );
+
+  const addToCart = (title: string) => {
+    setCartCount((c) => c + 1);
+    const label = dictionary[locale].addedToast;
+    setToastMessage(`${label}: ${title}`);
+    setTimeout(() => setToastMessage(null), 2400);
+  };
+
+  const setSession = (token: string | null, nextUser: UserSummary | null) => {
+    setAccessToken(token);
+    setUser(nextUser);
+    if (token && nextUser) {
+      localStorage.setItem("zyntro_access_token", token);
+      localStorage.setItem("zyntro_user", JSON.stringify(nextUser));
+    } else {
+      localStorage.removeItem("zyntro_access_token");
+      localStorage.removeItem("zyntro_user");
+    }
+  };
+
+  const value = useMemo<AppContextValue>(
+    () => ({
+      theme,
+      toggleTheme,
+      locale,
+      toggleLocale: () => setLocale((prev) => (prev === "en" ? "ar" : "en")),
+      t: dictionary[locale],
+      cartCount,
+      addToCart,
+      toastMessage,
+      searchQuery,
+      setSearchQuery,
+      accessToken,
+      user,
+      setSession,
+      clearSession: () => setSession(null, null),
+    }),
+    [theme, toggleTheme, locale, cartCount, toastMessage, searchQuery, accessToken, user]
+  );
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error("useApp must be used inside AppProvider");
+  return ctx;
+}
