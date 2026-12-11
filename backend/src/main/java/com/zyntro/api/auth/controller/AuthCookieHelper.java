@@ -75,7 +75,7 @@ public class AuthCookieHelper {
                 .build();
     }
 
-    private String findCookieValue(HttpServletRequest request, String name) {
+    public static String findCookieValue(HttpServletRequest request, String name) {
         Cookie[] cookies = request.getCookies();
         if (cookies == null) {
             return null;

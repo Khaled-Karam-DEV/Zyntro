@@ -1,8 +1,8 @@
 package com.zyntro.api.auth.security;
 
+import com.zyntro.api.auth.controller.AuthCookieHelper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -61,14 +61,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
         }
 
-        Cookie[] cookies = request.getCookies();
-        if (cookies != null) {
-            for (Cookie cookie : cookies) {
-                if (ACCESS_COOKIE_NAME.equals(cookie.getName()) && cookie.getValue() != null && !cookie.getValue().isBlank()) {
-                    return cookie.getValue();
-                }
-            }
-        }
-        return null;
+        return AuthCookieHelper.findCookieValue(request, ACCESS_COOKIE_NAME);
     }
 }

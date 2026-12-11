@@ -2,6 +2,7 @@ package com.zyntro.api.verification.service;
 
 import com.zyntro.api.auth.repository.RefreshTokenRepository;
 import com.zyntro.api.common.config.AppProperties;
+import com.zyntro.api.common.util.EmailNormalizer;
 import com.zyntro.api.notification.service.NotificationDispatcher;
 import com.zyntro.api.user.domain.User;
 import com.zyntro.api.user.repository.UserRepository;
@@ -16,7 +17,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -35,7 +35,7 @@ public class PasswordResetService {
 
     @Transactional
     public void requestPasswordReset(String rawEmail) {
-        String email = rawEmail.trim().toLowerCase(Locale.ROOT);
+        String email = EmailNormalizer.normalize(rawEmail);
         rateLimiter.checkAndConsume(CHANNEL_EMAIL_RESET, email);
 
         userRepository.findByEmailIgnoreCaseAndDeletedFalse(email).ifPresent(user -> {

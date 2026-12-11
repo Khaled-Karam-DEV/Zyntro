@@ -7,7 +7,7 @@ import { AuthShell, inputClassName } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { useApp } from "@/context/AppContext";
-import { zyntroApi } from "@/lib/api";
+import { ApiClientError, zyntroApi } from "@/lib/api";
 
 export default function AccountPage() {
   const { accessToken, user, setSession, clearSession } = useApp();
@@ -27,8 +27,12 @@ export default function AccountPage() {
           if (res.data.phone) setPhone(res.data.phone);
         }
       })
-      .catch(() => {});
-  }, [accessToken]);
+      .catch((err) => {
+        if (err instanceof ApiClientError && err.status === 401) {
+          clearSession();
+        }
+      });
+  }, [accessToken, setSession, clearSession]);
 
   if (!accessToken || !user) {
     return (

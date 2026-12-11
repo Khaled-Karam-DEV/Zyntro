@@ -48,6 +48,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserSummary | null>(null);
   const isTransitioningRef = useRef(false);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("zyntro_theme") as ThemeMode | null;
@@ -148,14 +157,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [theme]
   );
 
-  const addToCart = (title: string) => {
-    setCartCount((c) => c + 1);
-    const label = dictionary[locale].addedToast;
-    setToastMessage(`${label}: ${title}`);
-    setTimeout(() => setToastMessage(null), 2400);
-  };
+  const addToCart = useCallback(
+    (title: string) => {
+      setCartCount((c) => c + 1);
+      const label = dictionary[locale].addedToast;
+      setToastMessage(`${label}: ${title}`);
+      if (toastTimerRef.current !== null) {
+        clearTimeout(toastTimerRef.current);
+      }
+      toastTimerRef.current = setTimeout(() => {
+        setToastMessage(null);
+        toastTimerRef.current = null;
+      }, 2400);
+    },
+    [locale]
+  );
 
-  const setSession = (token: string | null, nextUser: UserSummary | null) => {
+  const setSession = useCallback((token: string | null, nextUser: UserSummary | null) => {
     setAccessToken(token);
     setUser(nextUser);
     if (token && nextUser) {
@@ -165,7 +183,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       localStorage.removeItem("zyntro_access_token");
       localStorage.removeItem("zyntro_user");
     }
-  };
+  }, []);
+
+  const clearSession = useCallback(() => {
+    setSession(null, null);
+  }, [setSession]);
 
   const value = useMemo<AppContextValue>(
     () => ({
@@ -182,9 +204,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       accessToken,
       user,
       setSession,
-      clearSession: () => setSession(null, null),
+      clearSession,
     }),
-    [theme, toggleTheme, locale, cartCount, toastMessage, searchQuery, accessToken, user]
+    [theme, toggleTheme, locale, cartCount, addToCart, toastMessage, searchQuery, accessToken, user, setSession, clearSession]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

@@ -2,6 +2,7 @@ package com.zyntro.api.verification.service;
 
 import com.zyntro.api.common.config.AppProperties;
 import com.zyntro.api.common.exception.AppException;
+import com.zyntro.api.common.util.EmailNormalizer;
 import com.zyntro.api.notification.service.NotificationDispatcher;
 import com.zyntro.api.user.domain.User;
 import com.zyntro.api.user.repository.UserRepository;
@@ -15,7 +16,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -42,7 +42,7 @@ public class EmailVerificationService {
 
     @Transactional
     public void resendVerificationByEmail(String rawEmail) {
-        String email = normalizeEmail(rawEmail);
+        String email = EmailNormalizer.normalize(rawEmail);
         rateLimiter.checkAndConsume(CHANNEL_EMAIL, email);
 
         userRepository.findByEmailIgnoreCaseAndDeletedFalse(email)
@@ -103,9 +103,5 @@ public class EmailVerificationService {
         notificationDispatcher.sendVerificationEmailAsync(
                 user.getEmail(), user.getFullName(), verifyUrl, ttlMinutes
         );
-    }
-
-    private static String normalizeEmail(String email) {
-        return email.trim().toLowerCase(Locale.ROOT);
     }
 }

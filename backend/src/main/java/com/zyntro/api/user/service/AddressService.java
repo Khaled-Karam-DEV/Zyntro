@@ -1,6 +1,7 @@
 package com.zyntro.api.user.service;
 
 import com.zyntro.api.common.exception.AppException;
+import com.zyntro.api.common.util.PhoneNormalizer;
 import com.zyntro.api.user.domain.Address;
 import com.zyntro.api.user.dto.AddressDto;
 import com.zyntro.api.user.dto.AddressRequest;
@@ -88,7 +89,7 @@ public class AddressService {
     private void applyFields(Address address, AddressRequest request) {
         address.setLabel(request.label().trim());
         address.setRecipientName(request.recipientName().trim());
-        address.setPhone(request.phone().trim());
+        address.setPhone(PhoneNormalizer.normalizeRequired(request.phone()));
         address.setGovernorate(request.governorate().trim());
         address.setCity(request.city().trim());
         address.setArea(request.area() != null ? request.area().trim() : null);

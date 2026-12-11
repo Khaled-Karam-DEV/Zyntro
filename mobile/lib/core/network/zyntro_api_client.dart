@@ -24,16 +24,23 @@ class ZyntroApiClient {
     String? token,
   }) async {
     final uri = Uri.parse('$baseUrl$path');
-    final response = await _client.post(
-      uri,
-      headers: {
-        'Content-Type': 'application/json',
-        if (token != null) 'Authorization': 'Bearer $token',
-      },
-      body: jsonEncode(body),
-    );
+    final response = await _client
+        .post(
+          uri,
+          headers: {
+            'Content-Type': 'application/json',
+            if (token != null) 'Authorization': 'Bearer $token',
+          },
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 15));
 
-    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+    final Map<String, dynamic> decoded;
+    try {
+      decoded = jsonDecode(response.body) as Map<String, dynamic>;
+    } catch (_) {
+      throw ApiException('NETWORK_ERROR', 'Unable to parse server response.');
+    }
     if (response.statusCode < 200 ||
         response.statusCode >= 300 ||
         decoded['success'] != true) {
@@ -44,6 +51,8 @@ class ZyntroApiClient {
     }
     return decoded;
   }
+
+  void close() => _client.close();
 
   Future<UserSession> loginWithEmail(String email, String password) async {
     final res = await _post('/api/v1/auth/login', {

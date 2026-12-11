@@ -56,6 +56,24 @@ class AddressServiceTest {
     }
 
     @Test
+    void createNormalizesEgyptianLocalPhoneToE164() {
+        UUID userId = UUID.randomUUID();
+        when(addressRepository.countByUserId(userId)).thenReturn(0L);
+        when(addressRepository.save(any(Address.class))).thenAnswer(inv -> {
+            Address a = inv.getArgument(0);
+            a.setId(UUID.randomUUID());
+            return a;
+        });
+
+        AddressDto dto = addressService.create(userId, new AddressRequest(
+                "Home", "Ahmed", "0100 123 4567", "Cairo", "Nasr City", "Zone 6",
+                "12 Abbas El Akkad St", "Floor 3", null, null, false
+        ));
+
+        assertThat(dto.phone()).isEqualTo("+201001234567");
+    }
+
+    @Test
     void deleteDefaultAddressPromotesNewestRemainingAddress() {
         UUID userId = UUID.randomUUID();
         UUID defaultId = UUID.randomUUID();

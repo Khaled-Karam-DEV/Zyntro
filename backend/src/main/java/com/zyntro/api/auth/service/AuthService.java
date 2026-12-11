@@ -14,6 +14,7 @@ import com.zyntro.api.auth.security.TokenBlacklistService;
 import com.zyntro.api.auth.security.TokenHashUtil;
 import com.zyntro.api.auth.security.ZyntroPrincipal;
 import com.zyntro.api.common.exception.AppException;
+import com.zyntro.api.common.util.EmailNormalizer;
 import com.zyntro.api.common.util.PhoneNormalizer;
 import com.zyntro.api.user.domain.User;
 import com.zyntro.api.user.repository.UserRepository;
@@ -27,7 +28,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -46,7 +46,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        String normalizedEmail = normalizeEmail(request.email());
+        String normalizedEmail = EmailNormalizer.normalize(request.email());
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new AppException("EMAIL_IN_USE", "An account with this email already exists.", HttpStatus.CONFLICT);
         }
@@ -70,7 +70,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponse login(LoginRequest request, String clientIp) {
-        String normalizedEmail = normalizeEmail(request.email());
+        String normalizedEmail = EmailNormalizer.normalize(request.email());
         String attemptKey = normalizedEmail + ":" + (clientIp == null ? "unknown" : clientIp);
 
         loginAttemptService.assertNotLocked(attemptKey);
@@ -199,9 +199,5 @@ public class AuthService {
                 tokenBlacklistService.blacklist(principal.jti(), remainingTtl);
             }
         }
-    }
-
-    private static String normalizeEmail(String email) {
-        return email.trim().toLowerCase(Locale.ROOT);
     }
 }
