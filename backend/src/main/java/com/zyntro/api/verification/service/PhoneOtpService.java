@@ -47,12 +47,6 @@ public class PhoneOtpService {
             throw new AppException("PHONE_ALREADY_VERIFIED", "Phone number is already verified.", HttpStatus.BAD_REQUEST);
         }
 
-        if (!phoneE164.equals(user.getPhone())) {
-            user.setPhone(phoneE164);
-            user.setPhoneVerified(false);
-            userRepository.save(user);
-        }
-
         generateStoreAndSendOtp(OtpPurpose.PHONE_VERIFICATION, phoneE164);
     }
 

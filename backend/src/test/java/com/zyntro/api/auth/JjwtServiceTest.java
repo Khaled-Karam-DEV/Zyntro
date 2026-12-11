@@ -20,7 +20,7 @@ class JjwtServiceTest {
     private static final String TEST_SECRET = "zyntro-unit-test-secret-key-must-be-at-least-256-bits-long-12345";
 
     private JjwtService serviceWithExpiration(long accessMs) {
-        return new JjwtService(new JwtProperties(TEST_SECRET, accessMs, 2592000000L, 10));
+        return new JjwtService(new JwtProperties(TEST_SECRET, accessMs, 2592000000L, 10, false));
     }
 
     @Test

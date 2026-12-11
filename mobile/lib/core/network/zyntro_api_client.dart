@@ -53,6 +53,10 @@ class ZyntroApiClient {
     return _sessionFromAuth(res['data'] as Map<String, dynamic>);
   }
 
+  Future<void> logout(String token) async {
+    await _post('/api/v1/auth/logout', {}, token: token);
+  }
+
   Future<void> register({
     required String fullName,
     required String email,

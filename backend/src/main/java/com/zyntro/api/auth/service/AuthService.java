@@ -74,16 +74,19 @@ public class AuthService {
         String attemptKey = normalizedEmail + ":" + (clientIp == null ? "unknown" : clientIp);
 
         loginAttemptService.assertNotLocked(attemptKey);
+        loginAttemptService.assertNotLocked(normalizedEmail);
 
         User user = userRepository.findByEmailIgnoreCaseAndDeletedFalse(normalizedEmail).orElse(null);
         if (user == null
                 || user.getPasswordHash() == null
                 || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             loginAttemptService.recordFailure(attemptKey);
+            loginAttemptService.recordFailure(normalizedEmail);
             throw new AppException("INVALID_CREDENTIALS", "Invalid email or password.", HttpStatus.UNAUTHORIZED);
         }
 
         loginAttemptService.recordSuccess(attemptKey);
+        loginAttemptService.recordSuccess(normalizedEmail);
         if (verificationProperties.requireEmailVerificationOnLogin() && !user.isEmailVerified()) {
             throw new AppException(
                     "EMAIL_NOT_VERIFIED",

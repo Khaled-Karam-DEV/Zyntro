@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
-@ConditionalOnProperty(prefix = "zyntro.notification.sms", name = "provider", havingValue = "mock", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "zyntro.notification.sms", name = "provider", havingValue = "mock", matchIfMissing = false)
 @RequiredArgsConstructor
 public class MockSmsSender implements SmsSender {
 

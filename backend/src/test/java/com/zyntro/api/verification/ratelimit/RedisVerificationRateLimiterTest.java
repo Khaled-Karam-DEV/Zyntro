@@ -13,7 +13,9 @@ import org.springframework.http.HttpStatus;
 
 import java.time.Duration;
 
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -71,6 +73,20 @@ class RedisVerificationRateLimiterTest {
         rateLimiter.checkAndConsume("email", "user@zyntro.com");
 
         verify(valueOps).set("verification:rl:cooldown:email:user@zyntro.com", "1", Duration.ofSeconds(60));
+        verify(redisTemplate).expire("verification:rl:window:email:user@zyntro.com", Duration.ofMinutes(15));
+    }
+
+    @Test
+    void recordSendSetsCooldownAndIncrementsWindowWithoutThrowing() {
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        when(valueOps.increment("verification:rl:window:email:user@zyntro.com")).thenReturn(1L);
+
+        assertThatCode(() -> rateLimiter.recordSend("email", "user@zyntro.com"))
+                .doesNotThrowAnyException();
+
+        verify(redisTemplate, never()).hasKey("verification:rl:cooldown:email:user@zyntro.com");
+        verify(valueOps).set("verification:rl:cooldown:email:user@zyntro.com", "1", Duration.ofSeconds(60));
+        verify(valueOps).increment("verification:rl:window:email:user@zyntro.com");
         verify(redisTemplate).expire("verification:rl:window:email:user@zyntro.com", Duration.ofMinutes(15));
     }
 }

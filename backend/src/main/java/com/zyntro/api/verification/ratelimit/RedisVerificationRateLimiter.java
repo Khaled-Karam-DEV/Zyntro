@@ -53,6 +53,17 @@ public class RedisVerificationRateLimiter implements VerificationRateLimiter {
             }
         }
 
+        consume(cooldownKey, windowKey, rateLimit);
+    }
+
+    @Override
+    public void recordSend(String channel, String identifier) {
+        VerificationProperties.RateLimit rateLimit = verificationProperties.rateLimit();
+        String suffix = channel + ":" + identifier;
+        consume(COOLDOWN_PREFIX + suffix, WINDOW_PREFIX + suffix, rateLimit);
+    }
+
+    private void consume(String cooldownKey, String windowKey, VerificationProperties.RateLimit rateLimit) {
         redisTemplate.opsForValue().set(cooldownKey, "1", Duration.ofSeconds(rateLimit.cooldownSeconds()));
         Long updatedCount = redisTemplate.opsForValue().increment(windowKey);
         if (updatedCount != null && updatedCount == 1L) {

@@ -183,7 +183,12 @@ class _AuthScreenState extends State<AuthScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton(
-                      onPressed: () => widget.appState.setSession(null),
+                      onPressed: () async {
+                        try {
+                          await _api.logout(session.accessToken);
+                        } catch (_) {}
+                        widget.appState.setSession(null);
+                      },
                       child: Text(isAr ? 'تسجيل الخروج' : 'Sign out'),
                     ),
                   ),

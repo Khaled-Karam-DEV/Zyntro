@@ -36,6 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -63,7 +64,7 @@ class AuthServiceTest {
     @BeforeEach
     void setUp() {
         passwordEncoder = new BCryptPasswordEncoder();
-        JwtProperties jwtProperties = new JwtProperties("test-secret", 900_000L, 2_592_000_000L, 10L);
+        JwtProperties jwtProperties = new JwtProperties("test-secret", 900_000L, 2_592_000_000L, 10L, false);
         VerificationProperties verificationProperties = new VerificationProperties(
                 true,
                 new VerificationProperties.Otp(6, 300, 5),
@@ -124,6 +125,7 @@ class AuthServiceTest {
                 .containsExactly("EMAIL_NOT_VERIFIED", HttpStatus.FORBIDDEN);
 
         verify(loginAttemptService).recordSuccess("unverified@zyntro.com:1.2.3.4");
+        verify(loginAttemptService).recordSuccess("unverified@zyntro.com");
     }
 
     @Test
@@ -143,6 +145,7 @@ class AuthServiceTest {
         AuthResponse response = authService.login(new LoginRequest("verified@zyntro.com", "Secret123!"), "1.2.3.4");
         assertThat(response.accessToken()).isEqualTo("access-jwt");
         verify(loginAttemptService).recordSuccess("verified@zyntro.com:1.2.3.4");
+        verify(loginAttemptService).recordSuccess("verified@zyntro.com");
     }
 
     @Test
@@ -167,11 +170,21 @@ class AuthServiceTest {
                 .containsExactly("INVALID_CREDENTIALS", HttpStatus.UNAUTHORIZED);
 
         verify(loginAttemptService).recordFailure("user@zyntro.com:1.2.3.4");
+        verify(loginAttemptService).recordFailure("user@zyntro.com");
 
         doThrow(new AppException("ACCOUNT_LOCKED", "Locked", HttpStatus.TOO_MANY_REQUESTS))
                 .when(loginAttemptService).assertNotLocked("user@zyntro.com:1.2.3.4");
 
         assertThatThrownBy(() -> authService.login(new LoginRequest("user@zyntro.com", "wrong"), "1.2.3.4"))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode", "status")
+                .containsExactly("ACCOUNT_LOCKED", HttpStatus.TOO_MANY_REQUESTS);
+
+        doNothing().when(loginAttemptService).assertNotLocked("user@zyntro.com:5.6.7.8");
+        doThrow(new AppException("ACCOUNT_LOCKED", "Locked", HttpStatus.TOO_MANY_REQUESTS))
+                .when(loginAttemptService).assertNotLocked("user@zyntro.com");
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("user@zyntro.com", "wrong"), "5.6.7.8"))
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode", "status")
                 .containsExactly("ACCOUNT_LOCKED", HttpStatus.TOO_MANY_REQUESTS);

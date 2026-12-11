@@ -79,6 +79,8 @@ export const zyntroApi = {
   login: (body: { email: string; password: string }) =>
     request<AuthPayload>("/api/v1/auth/login", { method: "POST", body: JSON.stringify(body) }),
 
+  logout: (token: string) => request<void>("/api/v1/auth/logout", { method: "POST", token }),
+
   verifyEmail: (token: string) =>
     request<void>("/api/v1/auth/email/verify", { method: "POST", body: JSON.stringify({ token }) }),
 

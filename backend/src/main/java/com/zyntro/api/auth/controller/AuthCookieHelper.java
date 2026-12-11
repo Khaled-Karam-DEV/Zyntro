@@ -68,7 +68,7 @@ public class AuthCookieHelper {
     private ResponseCookie buildCookie(String name, String value, String path, Duration maxAge) {
         return ResponseCookie.from(name, value)
                 .httpOnly(true)
-                .secure(false) // Set true behind HTTPS in production via reverse proxy/profile
+                .secure(jwtProperties.cookieSecure())
                 .sameSite("Lax")
                 .path(path)
                 .maxAge(maxAge)

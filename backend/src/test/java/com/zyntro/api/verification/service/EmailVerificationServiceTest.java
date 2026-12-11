@@ -27,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -55,6 +56,25 @@ class EmailVerificationServiceTest {
         AppProperties appProps = new AppProperties("ZYNTRO", "http://localhost:3000", "zyntro");
         service = new EmailVerificationService(
                 userRepository, tokenRepository, rateLimiter, notificationDispatcher, props, appProps
+        );
+    }
+
+    @Test
+    void sendVerificationForNewUserRecordsSendWithoutBlocking() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setEmail("new@zyntro.com");
+        user.setFullName("New User");
+        user.setEmailVerified(false);
+
+        service.sendVerificationForNewUser(user);
+
+        verify(rateLimiter).recordSend("email", "new@zyntro.com");
+        verify(rateLimiter, never()).checkAndConsume(any(), any());
+        verify(tokenRepository).save(any(VerificationToken.class));
+        verify(notificationDispatcher).sendVerificationEmailAsync(
+                eq("new@zyntro.com"), eq("New User"), any(String.class), eq(30)
         );
     }
 

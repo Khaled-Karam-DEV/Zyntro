@@ -138,7 +138,14 @@ export default function AccountPage() {
           </form>
         )}
 
-        <Button variant="outline" className="w-full" onClick={clearSession}>
+        <Button
+          variant="outline"
+          className="w-full"
+          onClick={async () => {
+            await zyntroApi.logout(accessToken).catch(() => {});
+            clearSession();
+          }}
+        >
           <LogOut className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.5} />
           <span>Sign out</span>
         </Button>

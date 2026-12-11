@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: zyntro-api
+  config:
+    import: optional:file:../.env[.properties]
 
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:zyntro}
@@ -44,7 +46,7 @@ management:
         include: health,info
   endpoint:
     health:
-      show-details: always
+      show-details: when_authorized
 
 zyntro:
   app:
@@ -81,10 +83,11 @@ zyntro:
       window-minutes: 15
   security:
     jwt:
-      secret: ${JWT_SECRET:zyntro-super-secret-dev-key-change-me-in-production-min-256-bits-long}
+      secret: ${JWT_SECRET}
       access-token-expiration-ms: 900000
       refresh-token-expiration-ms: 2592000000
       rotation-grace-window-seconds: 10
+      cookie-secure: ${COOKIE_SECURE:true}
     rate-limit:
       max-login-attempts: 5
       lockout-minutes: 15

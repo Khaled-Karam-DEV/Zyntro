@@ -36,7 +36,7 @@ public class EmailVerificationService {
         if (user.getEmail() == null || user.isEmailVerified()) {
             return;
         }
-        rateLimiter.checkAndConsume(CHANNEL_EMAIL, user.getEmail());
+        rateLimiter.recordSend(CHANNEL_EMAIL, user.getEmail());
         issueAndDispatch(user);
     }
 

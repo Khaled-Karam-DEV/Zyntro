@@ -31,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -76,6 +77,8 @@ class PhoneOtpServiceTest {
 
         phoneOtpService.sendPhoneVerificationOtp(userId, "0101 234 5678");
 
+        verify(userRepository, never()).save(any());
+        assertThat(user.getPhone()).isNull();
         verify(rateLimiter).checkAndConsume("sms", "+201012345678");
         ArgumentCaptor<String> hashCaptor = ArgumentCaptor.forClass(String.class);
         verify(otpStore).save(eq(OtpPurpose.PHONE_VERIFICATION), eq("+201012345678"), hashCaptor.capture(), eq(Duration.ofSeconds(300)));
@@ -109,6 +112,29 @@ class PhoneOtpServiceTest {
         assertThat(profile.phoneVerified()).isTrue();
         assertThat(profile.phone()).isEqualTo("+201012345678");
         verify(otpStore).delete(OtpPurpose.PHONE_VERIFICATION, "+201012345678");
+    }
+
+    @Test
+    void verifyPhoneOtpPersistsNewPhoneOnlyAfterVerification() {
+        UUID userId = UUID.randomUUID();
+        User user = new User();
+        user.setId(userId);
+        user.setEmail("ahmed@zyntro.com");
+        user.setFullName("Ahmed");
+        user.setRole(Role.CUSTOMER);
+
+        String hash = OtpGenerator.hashOtp(OtpPurpose.PHONE_VERIFICATION, "+201012345678", "482910");
+        when(userRepository.findByIdAndDeletedFalse(userId)).thenReturn(Optional.of(user));
+        when(userRepository.existsByPhone("+201012345678")).thenReturn(false);
+        when(otpStore.find(OtpPurpose.PHONE_VERIFICATION, "+201012345678"))
+                .thenReturn(Optional.of(new OtpStore.OtpRecord(hash, 0)));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UserProfileDto profile = phoneOtpService.verifyPhoneOtp(userId, "01012345678", "482910");
+
+        assertThat(profile.phone()).isEqualTo("+201012345678");
+        assertThat(profile.phoneVerified()).isTrue();
+        verify(userRepository).save(user);
     }
 
     @Test

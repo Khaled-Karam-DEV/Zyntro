@@ -7,6 +7,7 @@ public record JwtProperties(
         String secret,
         long accessTokenExpirationMs,
         long refreshTokenExpirationMs,
-        long rotationGraceWindowSeconds
+        long rotationGraceWindowSeconds,
+        boolean cookieSecure
 ) {
 }
