@@ -13,4 +13,13 @@ public interface TokenBlacklistService {
     void revokeAllUserTokensBefore(UUID userId, Instant cutoff, Duration ttl);
 
     boolean isRevokedForUser(UUID userId, Instant issuedAt);
+
+    static void blacklistPrincipal(TokenBlacklistService service, ZyntroPrincipal principal, Instant now) {
+        if (principal != null && principal.jti() != null && principal.expiresAt() != null) {
+            Duration remainingTtl = Duration.between(now, principal.expiresAt());
+            if (!remainingTtl.isNegative() && !remainingTtl.isZero()) {
+                service.blacklist(principal.jti(), remainingTtl);
+            }
+        }
+    }
 }

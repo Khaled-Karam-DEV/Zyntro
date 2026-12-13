@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { BrandMark } from "@/components/ui/BrandMark";
 
 interface AuthShellProps {
   title: string;
@@ -22,28 +23,7 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
             <ArrowLeft className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.5} />
             <span>Back to store</span>
           </Link>
-          <Link href="/" className="inline-flex items-center gap-2">
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-              className="h-5 w-5 text-[var(--accent)]"
-            >
-              <rect x="2" y="2" width="20" height="20" rx="5" fill="currentColor" />
-              <path
-                d="M8 8.5H16L8 15.5H16"
-                stroke="var(--accent-ink)"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <span className="text-base font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
-              Zyntro
-            </span>
-          </Link>
+          <BrandMark label="Zyntro" />
         </div>
 
         <div className="rounded-[16px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 shadow-[var(--shadow-sm)]">

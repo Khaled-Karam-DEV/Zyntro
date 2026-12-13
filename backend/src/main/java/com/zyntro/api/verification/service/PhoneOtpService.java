@@ -17,6 +17,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Duration;
 import java.util.UUID;
@@ -105,7 +107,16 @@ public class PhoneOtpService {
 
         otpStore.save(purpose, phoneE164, hash, ttl);
         int ttlMinutes = Math.max(1, (int) Math.ceil(otpProps.ttlSeconds() / 60.0));
-        notificationDispatcher.sendOtpSmsAsync(phoneE164, code, ttlMinutes);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    notificationDispatcher.sendOtpSmsAsync(phoneE164, code, ttlMinutes);
+                }
+            });
+        } else {
+            notificationDispatcher.sendOtpSmsAsync(phoneE164, code, ttlMinutes);
+        }
     }
 
     private void verifyAndConsumeOtp(OtpPurpose purpose, String phoneE164, String rawCode) {

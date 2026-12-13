@@ -10,46 +10,16 @@ import { ProductCard } from "@/components/home/ProductCard";
 import { ProductGridSkeleton } from "@/components/ui/Skeleton";
 import { useApp } from "@/context/AppContext";
 import {
-  categories,
+  filterProductsByQuery,
   flashDeals,
   IllustrationKind,
+  mapDealToProduct,
   ProductItem,
   trendingProducts,
 } from "@/data/catalog";
-import { FlashDealItem, MegaMenuNode, zyntroApi } from "@/lib/api";
+import { ApiClientError, MegaMenuNode, zyntroApi } from "@/lib/api";
 
 const PAGE_SIZE = 12;
-
-const VALID_KINDS: Set<string> = new Set([
-  "smartphone",
-  "laptop",
-  "tv",
-  "appliance",
-  "audio",
-  "gaming",
-  "smartwatch",
-  "speaker",
-]);
-
-function toIllustrationKind(iconKey: string): IllustrationKind {
-  return VALID_KINDS.has(iconKey) ? (iconKey as IllustrationKind) : "smartphone";
-}
-
-function mapDealToProduct(deal: FlashDealItem): ProductItem {
-  return {
-    id: deal.id,
-    titleEn: deal.title,
-    titleAr: deal.title,
-    brand: deal.brand,
-    specChip: deal.specSummary,
-    priceEgp: deal.dealPrice,
-    oldPriceEgp: deal.originalPrice > deal.dealPrice ? deal.originalPrice : undefined,
-    monthlyInstallmentEgp: deal.monthlyInstallment,
-    rating: deal.rating,
-    discountBadge: deal.discountPercent > 0 ? `-${deal.discountPercent}%` : undefined,
-    kind: toIllustrationKind(deal.iconKey),
-  };
-}
 
 function findNodeAndParent(
   nodes: MegaMenuNode[],
@@ -70,75 +40,32 @@ function findNodeAndParent(
       }
     }
   }
-  return { dept: nodes[0] ?? null, selected: nodes[0] ?? null };
+  return { dept: null, selected: null };
 }
 
 function CategoriesContent() {
-  const { locale, t, searchQuery } = useApp();
+  const { locale, t, searchQuery, megaMenuNodes } = useApp();
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedDept = searchParams.get("dept") ?? "all";
 
-  const [menuNodes, setMenuNodes] = useState<MegaMenuNode[]>([]);
   const [items, setItems] = useState<ProductItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(0);
+  const [pageState, setPageState] = useState<{ dept: string; page: number }>({
+    dept: requestedDept,
+    page: 0,
+  });
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
 
-  const fallbackNodes = useMemo<MegaMenuNode[]>(
-    () =>
-      categories.map((cat) => ({
-        id: cat.id,
-        slug: cat.id,
-        name: locale === "ar" ? cat.nameAr : cat.nameEn,
-        iconKey: cat.kind,
-        itemCount: cat.count,
-        children: cat.subcategories.map((sub) => ({
-          id: sub.slug,
-          slug: sub.slug,
-          name: locale === "ar" ? sub.nameAr : sub.nameEn,
-          iconKey: cat.kind,
-          itemCount: Math.max(12, Math.floor(cat.count / 3)),
-          children: [],
-        })),
-      })),
-    [locale]
-  );
-
-  useEffect(() => {
-    let active = true;
-    zyntroApi
-      .getMegaMenu(locale)
-      .then((res) => {
-        if (!active) return;
-        setMenuNodes(res.data && res.data.length > 0 ? res.data : fallbackNodes);
-      })
-      .catch(() => {
-        if (active) setMenuNodes(fallbackNodes);
-      });
-    return () => {
-      active = false;
-    };
-  }, [locale, fallbackNodes]);
-
-  useEffect(() => {
-    setPage(0);
-  }, [requestedDept]);
-
-  const effectiveSlug = useMemo(() => {
-    if (requestedDept === "all") {
-      return menuNodes[0]?.slug ?? "phones";
-    }
-    return requestedDept;
-  }, [requestedDept, menuNodes]);
+  const page = pageState.dept === requestedDept ? pageState.page : 0;
 
   const { dept: activeDept } = useMemo(() => {
     if (requestedDept === "all") {
       return { dept: null, selected: null };
     }
-    return findNodeAndParent(menuNodes, requestedDept);
-  }, [menuNodes, requestedDept]);
+    return findNodeAndParent(megaMenuNodes, requestedDept);
+  }, [megaMenuNodes, requestedDept]);
 
   useEffect(() => {
     let active = true;
@@ -157,7 +84,7 @@ function CategoriesContent() {
       const allowedKinds =
         requestedDept === "all"
           ? null
-          : kindMap[activeDept?.slug ?? requestedDept] ?? null;
+          : kindMap[requestedDept] ?? null;
       const filtered = allowedKinds
         ? combined.filter((p) => allowedKinds.includes(p.kind))
         : combined;
@@ -168,21 +95,23 @@ function CategoriesContent() {
       setTotalPages(computedTotalPages);
     };
 
-    const slugToFetch = requestedDept === "all" ? "all" : effectiveSlug;
-
     zyntroApi
-      .getCategoryItems(slugToFetch, locale, page, PAGE_SIZE)
+      .getCategoryItems(requestedDept, locale, page, PAGE_SIZE)
       .then((res) => {
         if (!active || !res.data) return;
-        const mapped = res.data.items.map(mapDealToProduct);
-        setItems(mapped);
+        setItems(res.data.items.map(mapDealToProduct));
         setTotalItems(res.data.totalItems);
         setTotalPages(Math.max(1, res.data.totalPages));
       })
-      .catch(() => {
-        if (active) {
-          loadFallback();
+      .catch((err) => {
+        if (!active) return;
+        if (err instanceof ApiClientError && err.status === 404) {
+          setItems([]);
+          setTotalItems(0);
+          setTotalPages(1);
+          return;
         }
+        loadFallback();
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -191,28 +120,29 @@ function CategoriesContent() {
     return () => {
       active = false;
     };
-  }, [locale, page, requestedDept, effectiveSlug, activeDept]);
+  }, [locale, page, requestedDept]);
 
-  const visibleItems = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter(
-      (item) =>
-        item.titleEn.toLowerCase().includes(q) ||
-        item.titleAr.toLowerCase().includes(q) ||
-        item.brand.toLowerCase().includes(q) ||
-        item.specChip.toLowerCase().includes(q)
-    );
-  }, [items, searchQuery]);
+  const visibleItems = useMemo(
+    () => filterProductsByQuery(items, searchQuery),
+    [items, searchQuery]
+  );
 
   const selectCategory = (slug: string) => {
-    setPage(0);
+    setPageState({ dept: slug, page: 0 });
     if (slug === "all") {
       router.push("/categories");
     } else {
       router.push(`/categories?dept=${encodeURIComponent(slug)}`);
     }
   };
+
+  const changePage = (nextPage: number) => {
+    setPageState({ dept: requestedDept, page: nextPage });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const PrevIcon = locale === "ar" ? ChevronRight : ChevronLeft;
+  const NextIcon = locale === "ar" ? ChevronLeft : ChevronRight;
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
@@ -251,7 +181,7 @@ function CategoriesContent() {
         >
           {t.allDepartments}
         </button>
-        {menuNodes.map((dept) => {
+        {megaMenuNodes.map((dept) => {
           const isSelected = activeDept?.slug === dept.slug;
           return (
             <button
@@ -343,10 +273,10 @@ function CategoriesContent() {
           <button
             type="button"
             disabled={page <= 0}
-            onClick={() => setPage((p) => Math.max(0, p - 1))}
+            onClick={() => changePage(Math.max(0, page - 1))}
             className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed hover:border-[var(--border-strong)] transition-colors"
           >
-            <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
+            <PrevIcon className="h-4 w-4" strokeWidth={1.5} />
             <span>{t.previousPage}</span>
           </button>
 
@@ -357,11 +287,11 @@ function CategoriesContent() {
           <button
             type="button"
             disabled={page + 1 >= totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+            onClick={() => changePage(Math.min(totalPages - 1, page + 1))}
             className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed hover:border-[var(--border-strong)] transition-colors"
           >
             <span>{t.nextPage}</span>
-            <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
+            <NextIcon className="h-4 w-4" strokeWidth={1.5} />
           </button>
         </div>
       )}

@@ -12,7 +12,6 @@ class ZyntroColors {
   static const Color lightCanvas = Color(0xFFF5F7FA);
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightRaised = Color(0xFFECEFF4);
-  static const Color lightSubtle = lightRaised;
   static const Color lightBorder = Color.fromRGBO(15, 17, 22, 0.08);
   static const Color lightText = Color(0xFF0F1116);
   static const Color lightMuted = Color(0xFF5B6270);
@@ -20,7 +19,6 @@ class ZyntroColors {
   static const Color darkCanvas = Color(0xFF0F1116);
   static const Color darkSurface = Color(0xFF17191F);
   static const Color darkRaised = Color(0xFF1E212A);
-  static const Color darkSubtle = darkRaised;
   static const Color darkBorder = Color.fromRGBO(255, 255, 255, 0.08);
   static const Color darkText = Color(0xFFEEF0F5);
   static const Color darkMuted = Color(0xFF8B93A5);

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'core/network/zyntro_api_client.dart';
 import 'core/state/app_state.dart';
 import 'core/theme/zyntro_theme.dart';
 import 'features/auth/auth_screen.dart';
@@ -11,7 +12,9 @@ void main() {
 }
 
 class ZyntroApp extends StatefulWidget {
-  const ZyntroApp({super.key});
+  const ZyntroApp({super.key, this.apiClient});
+
+  final ZyntroApiClient? apiClient;
 
   @override
   State<ZyntroApp> createState() => _ZyntroAppState();
@@ -53,6 +56,7 @@ class _ZyntroAppState extends State<ZyntroApp> {
               child: _ZyntroShell(
                 appState: _appState,
                 onToggleTheme: _handleThemeToggle,
+                apiClient: widget.apiClient,
               ),
             ),
           );
@@ -66,51 +70,55 @@ class _ZyntroShell extends StatelessWidget {
   const _ZyntroShell({
     required this.appState,
     required this.onToggleTheme,
+    this.apiClient,
   });
 
   final AppState appState;
   final ValueChanged<Offset> onToggleTheme;
+  final ZyntroApiClient? apiClient;
 
   @override
   Widget build(BuildContext context) {
     final isAr = appState.isArabic;
     final idx = appState.navIndex;
 
-    Widget body;
-    if (idx == 3) {
-      body = AuthScreen(appState: appState);
-    } else if (idx == 1) {
-      body = CategoriesScreen(appState: appState);
-    } else if (idx == 2) {
-      body = Center(
-        child: Padding(
-          padding: const EdgeInsetsDirectional.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.shopping_bag_rounded, size: 52, color: ZyntroColors.primary),
-              const SizedBox(height: 12),
-              Text(
-                isAr
-                    ? 'لديك ${appState.cartCount} منتجات في السلة'
-                    : '${appState.cartCount} items in your cart',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 12),
-              ElevatedButton(
-                onPressed: () => appState.setNavIndex(0),
-                child: Text(isAr ? 'متابعة التسوق' : 'Continue Shopping'),
-              ),
-            ],
+    final body = IndexedStack(
+      index: idx,
+      children: [
+        HomeScreen(
+          appState: appState,
+          onToggleTheme: onToggleTheme,
+        ),
+        CategoriesScreen(
+          appState: appState,
+          apiClient: apiClient,
+        ),
+        Center(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.shopping_bag_rounded, size: 52, color: ZyntroColors.primary),
+                const SizedBox(height: 12),
+                Text(
+                  isAr
+                      ? 'لديك ${appState.cartCount} منتجات في السلة'
+                      : '${appState.cartCount} items in your cart',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 12),
+                ElevatedButton(
+                  onPressed: () => appState.setNavIndex(0),
+                  child: Text(isAr ? 'متابعة التسوق' : 'Continue Shopping'),
+                ),
+              ],
+            ),
           ),
         ),
-      );
-    } else {
-      body = HomeScreen(
-        appState: appState,
-        onToggleTheme: onToggleTheme,
-      );
-    }
+        AuthScreen(appState: appState),
+      ],
+    );
 
     return Scaffold(
       body: SafeArea(bottom: false, child: body),

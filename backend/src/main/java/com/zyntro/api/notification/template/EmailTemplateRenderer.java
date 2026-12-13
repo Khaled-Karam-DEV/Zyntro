@@ -91,54 +91,6 @@ public class EmailTemplateRenderer {
         );
     }
 
-    public EmailMessage renderOrderConfirmation(
-            String toEmail,
-            String fullName,
-            String orderNumber,
-            String formattedTotal,
-            String itemSummary
-    ) {
-        String safeName = escape(fullName);
-        String safeOrderNumber = escape(orderNumber);
-        String safeTotal = escape(formattedTotal);
-        String safeSummary = escape(itemSummary);
-        String subject = "Order Confirmed — #" + orderNumber + " | ZYNTRO";
-
-        String bodyHtml = """
-                <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#334155;">
-                  Hi <strong>%s</strong>, thank you for your order with ZYNTRO Electronics!
-                </p>
-                <div style="background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:16px;margin:20px 0;">
-                  <p style="margin:0 0 8px;font-size:13px;color:#64748B;">Order Number</p>
-                  <p style="margin:0 0 14px;font-size:16px;font-weight:700;color:#0F172A;">#%s</p>
-                  <p style="margin:0 0 8px;font-size:13px;color:#64748B;">Items</p>
-                  <p style="margin:0 0 14px;font-size:14px;color:#334155;">%s</p>
-                  <p style="margin:0 0 4px;font-size:13px;color:#64748B;">Total</p>
-                  <p style="margin:0;font-size:18px;font-weight:700;color:#2563EB;">%s</p>
-                </div>
-                <p style="margin:0;font-size:13px;line-height:1.6;color:#64748B;">
-                  We will notify you by SMS and email as soon as your items ship.
-                </p>
-                """.formatted(safeName, safeOrderNumber, safeSummary, safeTotal);
-
-        String plainText = """
-                Hi %s,
-
-                Thank you for your ZYNTRO order #%s.
-                Items: %s
-                Total: %s
-
-                We will notify you once your order ships.
-                """.formatted(fullName, orderNumber, itemSummary, formattedTotal);
-
-        return new EmailMessage(
-                toEmail,
-                subject,
-                renderLayout("Order Confirmed", bodyHtml),
-                plainText
-        );
-    }
-
     private String renderLayout(String heading, String innerHtml) {
         return """
                 <!DOCTYPE html>

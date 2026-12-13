@@ -97,11 +97,6 @@ public class UserService {
                 now,
                 Duration.ofMillis(jwtProperties.accessTokenExpirationMs())
         );
-        if (principal.jti() != null && principal.expiresAt() != null) {
-            Duration remainingTtl = Duration.between(now, principal.expiresAt());
-            if (!remainingTtl.isNegative() && !remainingTtl.isZero()) {
-                tokenBlacklistService.blacklist(principal.jti(), remainingTtl);
-            }
-        }
+        TokenBlacklistService.blacklistPrincipal(tokenBlacklistService, principal, now);
     }
 }

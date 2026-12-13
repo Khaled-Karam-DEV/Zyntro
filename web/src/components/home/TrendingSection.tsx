@@ -2,25 +2,14 @@
 
 import React from "react";
 import { ArrowRight } from "lucide-react";
-import { trendingProducts } from "@/data/catalog";
+import { filterProductsByQuery, trendingProducts } from "@/data/catalog";
 import { useApp } from "@/context/AppContext";
 import { ProductCard } from "@/components/home/ProductCard";
 
 export function TrendingSection() {
   const { locale, t, searchQuery, setSearchQuery } = useApp();
 
-  const filtered = searchQuery.trim()
-    ? trendingProducts.filter((p) => {
-        const q = searchQuery.trim().toLowerCase();
-        return (
-          p.titleEn.toLowerCase().includes(q) ||
-          p.titleAr.toLowerCase().includes(q) ||
-          p.brand.toLowerCase().includes(q) ||
-          p.specChip.toLowerCase().includes(q)
-        );
-      })
-    : trendingProducts;
-
+  const filtered = filterProductsByQuery(trendingProducts, searchQuery);
   const list = filtered.length > 0 ? filtered : trendingProducts;
 
   return (

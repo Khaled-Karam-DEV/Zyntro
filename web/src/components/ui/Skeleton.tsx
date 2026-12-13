@@ -21,23 +21,6 @@ export function HeroSkeleton() {
   );
 }
 
-export function CategoryGridSkeleton({ count = 6 }: { count?: number }) {
-  return (
-    <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-6">
-      {Array.from({ length: count }).map((_, i) => (
-        <div
-          key={i}
-          className="rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 space-y-3"
-        >
-          <div className="h-3.5 w-16 rounded-[6px] bg-[var(--bg-raised)] animate-pulse" />
-          <div className="mx-auto h-20 w-20 rounded-[8px] bg-[var(--bg-raised)] animate-pulse" />
-          <div className="h-4 w-24 rounded-[6px] bg-[var(--bg-raised)] animate-pulse" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function ProductGridSkeleton({ count = 8 }: { count?: number }) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

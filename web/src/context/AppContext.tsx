@@ -3,7 +3,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { dictionary, Dictionary, Locale } from "@/lib/i18n";
-import { UserSummary, zyntroApi } from "@/lib/api";
+import { buildFallbackMegaMenu } from "@/data/catalog";
+import { MegaMenuNode, UserSummary, zyntroApi } from "@/lib/api";
 
 export type ThemeMode = "light" | "dark";
 export interface ThemeOrigin {
@@ -31,6 +32,7 @@ interface AppContextValue {
   toastMessage: string | null;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
+  megaMenuNodes: MegaMenuNode[];
   user: UserSummary | null;
   setSession: (user: UserSummary | null) => void;
   clearSession: () => void;
@@ -44,6 +46,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [cartCount, setCartCount] = useState<number>(2);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [megaMenuNodes, setMegaMenuNodes] = useState<MegaMenuNode[]>(() => buildFallbackMegaMenu("en"));
   const [user, setUser] = useState<UserSummary | null>(null);
   const isTransitioningRef = useRef(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -88,6 +91,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     root.dir = locale === "ar" ? "rtl" : "ltr";
     root.lang = locale;
     localStorage.setItem("zyntro_locale", locale);
+  }, [locale]);
+
+  useEffect(() => {
+    let active = true;
+    const fallback = buildFallbackMegaMenu(locale);
+    zyntroApi
+      .getMegaMenu(locale)
+      .then((res) => {
+        if (!active) return;
+        setMegaMenuNodes(res.data && res.data.length > 0 ? res.data : fallback);
+      })
+      .catch(() => {
+        if (active) setMegaMenuNodes(fallback);
+      });
+    return () => {
+      active = false;
+    };
   }, [locale]);
 
   const toggleTheme = useCallback(
@@ -194,11 +214,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       toastMessage,
       searchQuery,
       setSearchQuery,
+      megaMenuNodes,
       user,
       setSession,
       clearSession,
     }),
-    [theme, toggleTheme, locale, cartCount, addToCart, toastMessage, searchQuery, user, setSession, clearSession]
+    [theme, toggleTheme, locale, cartCount, addToCart, toastMessage, searchQuery, megaMenuNodes, user, setSession, clearSession]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

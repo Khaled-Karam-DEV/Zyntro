@@ -16,6 +16,7 @@ import com.zyntro.api.storefront.dto.MegaMenuNodeDto;
 import com.zyntro.api.storefront.repository.FlashDealRepository;
 import com.zyntro.api.storefront.repository.HeroBannerRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,10 +26,13 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
 public class HomepageService {
+
+    private static final int MAX_HOMEPAGE_DEALS = 50;
 
     private final HeroBannerRepository heroBannerRepository;
     private final FlashDealRepository flashDealRepository;
@@ -51,17 +55,28 @@ public class HomepageService {
         );
 
         Instant now = Instant.now();
+        List<HeroBannerDto> liveBanners = cached.banners().stream()
+                .filter(b -> b.endsAt() == null || b.endsAt().isAfter(now))
+                .toList();
+        if (liveBanners.isEmpty()) {
+            liveBanners = heroBannerRepository.findAllByActiveTrueOrderBySortOrderAscCreatedAtDesc().stream()
+                    .filter(HeroBanner::isDefaultBanner)
+                    .map(b -> HeroBannerDto.from(b, arabic))
+                    .toList();
+        }
         List<FlashDealDto> liveDeals = cached.flashDeals().stream()
                 .filter(d -> d.endsAt() != null && d.endsAt().isAfter(now))
                 .toList();
 
-        return new HomepageResponse(now, cached.locale(), cached.banners(), cached.megaMenu(), liveDeals);
+        return new HomepageResponse(now, cached.locale(), liveBanners, cached.megaMenu(), liveDeals);
     }
 
     @Transactional(readOnly = true)
     public List<FlashDealDto> getActiveFlashDeals(String rawLocale) {
         boolean arabic = "ar".equals(MegaMenuService.normalizeLocale(rawLocale));
-        return flashDealRepository.findAllActiveAt(Instant.now()).stream()
+        return flashDealRepository.findPageActiveAt(Instant.now(), PageRequest.of(0, MAX_HOMEPAGE_DEALS))
+                .getContent()
+                .stream()
                 .map(deal -> FlashDealDto.from(deal, arabic))
                 .toList();
     }
@@ -140,7 +155,10 @@ public class HomepageService {
 
         List<MegaMenuNodeDto> menuDtos = megaMenuService.buildTree(arabic);
 
-        List<FlashDealDto> dealDtos = flashDealRepository.findAllActiveAt(now).stream()
+        List<FlashDealDto> dealDtos = flashDealRepository
+                .findPageActiveAt(now, PageRequest.of(0, MAX_HOMEPAGE_DEALS))
+                .getContent()
+                .stream()
                 .map(d -> FlashDealDto.from(d, arabic))
                 .toList();
 
@@ -149,17 +167,28 @@ public class HomepageService {
 
     private Duration computeNextDealBoundaryTtl(HomepageResponse response) {
         Instant now = Instant.now();
-        Instant earliestExpiry = response.flashDeals().stream()
-                .map(FlashDealDto::endsAt)
+        Stream<Instant> activeBannerEnds = response.banners().stream()
+                .map(HeroBannerDto::endsAt);
+        Stream<Instant> activeDealEnds = response.flashDeals().stream()
+                .map(FlashDealDto::endsAt);
+        Stream<Instant> upcomingBannerStarts = heroBannerRepository.findAllByActiveTrueOrderBySortOrderAscCreatedAtDesc()
+                .stream()
+                .map(HeroBanner::getStartsAt);
+        Stream<Instant> upcomingDealStarts = flashDealRepository.findAllByActiveTrueAndStartsAtAfter(now)
+                .stream()
+                .map(FlashDeal::getStartsAt);
+
+        Instant earliestBoundary = Stream.of(activeBannerEnds, activeDealEnds, upcomingBannerStarts, upcomingDealStarts)
+                .flatMap(s -> s)
                 .filter(Objects::nonNull)
-                .filter(end -> end.isAfter(now))
+                .filter(t -> t.isAfter(now))
                 .min(Instant::compareTo)
                 .orElse(null);
 
-        if (earliestExpiry == null) {
+        if (earliestBoundary == null) {
             return null;
         }
-        return Duration.between(now, earliestExpiry);
+        return Duration.between(now, earliestBoundary);
     }
 
     private static void applyBannerRequest(HeroBanner banner, HeroBannerRequest req) {

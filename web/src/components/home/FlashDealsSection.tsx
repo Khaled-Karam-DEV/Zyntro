@@ -1,43 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Clock } from "lucide-react";
-import { flashDeals, IllustrationKind, ProductItem } from "@/data/catalog";
+import { flashDeals, mapDealToProduct, ProductItem } from "@/data/catalog";
 import { useApp } from "@/context/AppContext";
 import { ProductCard } from "@/components/home/ProductCard";
 import { ProductGridSkeleton } from "@/components/ui/Skeleton";
-import { FlashDealItem, zyntroApi } from "@/lib/api";
-
-const VALID_KINDS: Set<string> = new Set([
-  "smartphone",
-  "laptop",
-  "tv",
-  "appliance",
-  "audio",
-  "gaming",
-  "smartwatch",
-  "speaker",
-]);
-
-function toIllustrationKind(iconKey: string): IllustrationKind {
-  return VALID_KINDS.has(iconKey) ? (iconKey as IllustrationKind) : "smartphone";
-}
-
-function mapDealToProduct(deal: FlashDealItem): ProductItem {
-  return {
-    id: deal.id,
-    titleEn: deal.title,
-    titleAr: deal.title,
-    brand: deal.brand,
-    specChip: deal.specSummary,
-    priceEgp: deal.dealPrice,
-    oldPriceEgp: deal.originalPrice > deal.dealPrice ? deal.originalPrice : undefined,
-    monthlyInstallmentEgp: deal.monthlyInstallment,
-    rating: deal.rating,
-    discountBadge: deal.discountPercent > 0 ? `-${deal.discountPercent}%` : undefined,
-    kind: toIllustrationKind(deal.iconKey),
-  };
-}
+import { zyntroApi } from "@/lib/api";
 
 export function FlashDealsSection() {
   const { locale, t } = useApp();
@@ -45,52 +14,62 @@ export function FlashDealsSection() {
   const [deals, setDeals] = useState<ProductItem[]>([]);
   const [hidden, setHidden] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(5 * 3600 + 42 * 60 + 18);
+  const [reloadTick, setReloadTick] = useState(0);
+  const hasRefetchedForExpiry = useRef(false);
+
+  const loadHomepageDeals = useCallback(async (currentLocale: string, isCancelled: () => boolean) => {
+    setLoading(true);
+    try {
+      const res = await zyntroApi.getHomepage(currentLocale);
+      if (isCancelled() || !res.data) return;
+      const liveDeals = res.data.flashDeals ?? [];
+      if (liveDeals.length === 0) {
+        setHidden(true);
+        setDeals([]);
+        return;
+      }
+      setHidden(false);
+      setDeals(liveDeals.map(mapDealToProduct));
+
+      const serverMs = Date.parse(res.data.serverTime);
+      const offsetMs = Number.isNaN(serverMs) ? 0 : serverMs - Date.now();
+      const endTimestamps = liveDeals
+        .map((d) => Date.parse(d.endsAt))
+        .filter((ms) => !Number.isNaN(ms));
+      if (endTimestamps.length > 0) {
+        const earliestEndMs = Math.min(...endTimestamps);
+        const remainingSecs = Math.max(0, Math.floor((earliestEndMs - (Date.now() + offsetMs)) / 1000));
+        setSecondsLeft(remainingSecs);
+        hasRefetchedForExpiry.current = remainingSecs === 0;
+      }
+    } catch {
+      if (isCancelled()) return;
+      setHidden(false);
+      setDeals(flashDeals);
+    } finally {
+      if (!isCancelled()) setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-
-    zyntroApi
-      .getHomepage(locale)
-      .then((res) => {
-        if (!active || !res.data) return;
-        const liveDeals = res.data.flashDeals ?? [];
-        if (liveDeals.length === 0) {
-          setHidden(true);
-          setDeals([]);
-          return;
-        }
-        setHidden(false);
-        setDeals(liveDeals.map(mapDealToProduct));
-
-        const serverMs = Date.parse(res.data.serverTime);
-        const offsetMs = Number.isNaN(serverMs) ? 0 : serverMs - Date.now();
-        const endTimestamps = liveDeals
-          .map((d) => Date.parse(d.endsAt))
-          .filter((ms) => !Number.isNaN(ms));
-        if (endTimestamps.length > 0) {
-          const earliestEndMs = Math.min(...endTimestamps);
-          const remainingSecs = Math.max(0, Math.floor((earliestEndMs - (Date.now() + offsetMs)) / 1000));
-          setSecondsLeft(remainingSecs);
-        }
-      })
-      .catch(() => {
-        if (!active) return;
-        setHidden(false);
-        setDeals(flashDeals);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
+    hasRefetchedForExpiry.current = false;
+    loadHomepageDeals(locale, () => !active);
     return () => {
       active = false;
     };
-  }, [locale]);
+  }, [locale, reloadTick, loadHomepageDeals]);
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+      setSecondsLeft((prev) => {
+        if (prev > 1) return prev - 1;
+        if (prev === 1 && !hasRefetchedForExpiry.current) {
+          hasRefetchedForExpiry.current = true;
+          setReloadTick((t) => t + 1);
+        }
+        return 0;
+      });
     }, 1000);
     return () => clearInterval(timer);
   }, []);

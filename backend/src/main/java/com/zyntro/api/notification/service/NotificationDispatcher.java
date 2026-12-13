@@ -23,24 +23,6 @@ public class NotificationDispatcher {
     private final EmailTemplateRenderer emailTemplateRenderer;
 
     @Async("notificationExecutor")
-    public CompletableFuture<Boolean> sendEmailAsync(EmailMessage message) {
-        boolean delivered = retryExecutor.executeWithRetry(
-                "send-email:" + message.subject(),
-                () -> emailSender.send(message)
-        );
-        return CompletableFuture.completedFuture(delivered);
-    }
-
-    @Async("notificationExecutor")
-    public CompletableFuture<Boolean> sendSmsAsync(SmsMessage message) {
-        boolean delivered = retryExecutor.executeWithRetry(
-                "send-sms:" + PhoneNormalizer.mask(message.toPhoneE164()),
-                () -> smsSender.send(message)
-        );
-        return CompletableFuture.completedFuture(delivered);
-    }
-
-    @Async("notificationExecutor")
     public CompletableFuture<Boolean> sendVerificationEmailAsync(
             String toEmail,
             String fullName,
@@ -76,40 +58,5 @@ public class NotificationDispatcher {
                         () -> smsSender.send(sms)
                 )
         );
-    }
-
-    @Async("notificationExecutor")
-    public CompletableFuture<Boolean> sendOrderConfirmationAsync(
-            String toEmail,
-            String phoneE164,
-            String fullName,
-            String orderNumber,
-            String formattedTotal,
-            String itemSummary
-    ) {
-        boolean emailDelivered = true;
-        if (toEmail != null && !toEmail.isBlank()) {
-            EmailMessage email = emailTemplateRenderer.renderOrderConfirmation(
-                    toEmail, fullName, orderNumber, formattedTotal, itemSummary
-            );
-            emailDelivered = retryExecutor.executeWithRetry(
-                    "send-order-email:" + orderNumber,
-                    () -> emailSender.send(email)
-            );
-        }
-
-        boolean smsDelivered = true;
-        if (phoneE164 != null && !phoneE164.isBlank()) {
-            SmsMessage sms = new SmsMessage(
-                    phoneE164,
-                    "ZYNTRO Order #" + orderNumber + " confirmed! Total: " + formattedTotal + ". Thank you for shopping with us."
-            );
-            smsDelivered = retryExecutor.executeWithRetry(
-                    "send-order-sms:" + orderNumber,
-                    () -> smsSender.send(sms)
-            );
-        }
-
-        return CompletableFuture.completedFuture(emailDelivered && smsDelivered);
     }
 }

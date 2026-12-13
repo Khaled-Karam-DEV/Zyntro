@@ -6,10 +6,12 @@ import com.zyntro.api.storefront.config.StorefrontCacheProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -22,6 +24,18 @@ public class RedisStorefrontCacheService implements StorefrontCacheService {
     public static final String HOMEPAGE_KEY_PREFIX = "zyntro:homepage:v1:";
     public static final String MEGAMENU_KEY_PREFIX = "zyntro:megamenu:v1:";
     private static final String LOCK_PREFIX = "zyntro:lock:";
+    private static final int MAX_LOCK_WAIT_ATTEMPTS = 3;
+    private static final long LOCK_WAIT_MILLIS = 50L;
+
+    private static final DefaultRedisScript<Long> RELEASE_LOCK_SCRIPT = new DefaultRedisScript<>(
+            """
+            if redis.call('GET', KEYS[1]) == ARGV[1] then
+              return redis.call('DEL', KEYS[1])
+            end
+            return 0
+            """,
+            Long.class
+    );
 
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
@@ -41,12 +55,19 @@ public class RedisStorefrontCacheService implements StorefrontCacheService {
         }
 
         String lockKey = LOCK_PREFIX + key;
-        boolean acquiredLock = tryAcquireLock(lockKey);
+        String lockToken = UUID.randomUUID().toString();
+        boolean acquiredLock = tryAcquireLock(lockKey, lockToken);
         if (!acquiredLock) {
-            sleepBriefly();
-            T afterWait = tryRead(key, typeRef);
-            if (afterWait != null) {
-                return afterWait;
+            for (int attempt = 0; attempt < MAX_LOCK_WAIT_ATTEMPTS; attempt++) {
+                sleepBriefly();
+                T afterWait = tryRead(key, typeRef);
+                if (afterWait != null) {
+                    return afterWait;
+                }
+                if (tryAcquireLock(lockKey, lockToken)) {
+                    acquiredLock = true;
+                    break;
+                }
             }
         }
 
@@ -59,7 +80,7 @@ public class RedisStorefrontCacheService implements StorefrontCacheService {
             return loaded;
         } finally {
             if (acquiredLock) {
-                tryReleaseLock(lockKey);
+                tryReleaseLock(lockKey, lockToken);
             }
         }
     }
@@ -100,10 +121,10 @@ public class RedisStorefrontCacheService implements StorefrontCacheService {
         }
     }
 
-    private boolean tryAcquireLock(String lockKey) {
+    private boolean tryAcquireLock(String lockKey, String lockToken) {
         try {
             Boolean acquired = redisTemplate.opsForValue().setIfAbsent(
-                    lockKey, "1", Duration.ofSeconds(Math.max(1, cacheProperties.lockTtlSeconds()))
+                    lockKey, lockToken, Duration.ofSeconds(Math.max(1, cacheProperties.lockTtlSeconds()))
             );
             return Boolean.TRUE.equals(acquired);
         } catch (RuntimeException ex) {
@@ -111,9 +132,9 @@ public class RedisStorefrontCacheService implements StorefrontCacheService {
         }
     }
 
-    private void tryReleaseLock(String lockKey) {
+    private void tryReleaseLock(String lockKey, String lockToken) {
         try {
-            redisTemplate.delete(lockKey);
+            redisTemplate.execute(RELEASE_LOCK_SCRIPT, List.of(lockKey), lockToken);
         } catch (RuntimeException ignored) {
         }
     }
@@ -133,7 +154,7 @@ public class RedisStorefrontCacheService implements StorefrontCacheService {
 
     private void sleepBriefly() {
         try {
-            Thread.sleep(60);
+            Thread.sleep(LOCK_WAIT_MILLIS);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
         }

@@ -1,3 +1,5 @@
+import type { FlashDealItem, MegaMenuNode } from "@/lib/api";
+
 export type IllustrationKind =
   | "smartphone"
   | "laptop"
@@ -19,6 +21,7 @@ export interface CategoryItem {
 
 export interface ProductItem {
   id: string;
+  title?: string;
   titleEn: string;
   titleAr: string;
   brand: string;
@@ -29,6 +32,71 @@ export interface ProductItem {
   rating: number;
   discountBadge?: string;
   kind: IllustrationKind;
+}
+
+const VALID_KINDS: Set<string> = new Set([
+  "smartphone",
+  "laptop",
+  "tv",
+  "appliance",
+  "audio",
+  "gaming",
+  "smartwatch",
+  "speaker",
+]);
+
+export function toIllustrationKind(iconKey: string): IllustrationKind {
+  return VALID_KINDS.has(iconKey) ? (iconKey as IllustrationKind) : "smartphone";
+}
+
+export function mapDealToProduct(deal: FlashDealItem): ProductItem {
+  return {
+    id: deal.id,
+    title: deal.title,
+    titleEn: deal.title,
+    titleAr: deal.title,
+    brand: deal.brand,
+    specChip: deal.specSummary,
+    priceEgp: deal.dealPrice,
+    oldPriceEgp: deal.originalPrice > deal.dealPrice ? deal.originalPrice : undefined,
+    monthlyInstallmentEgp: deal.monthlyInstallment,
+    rating: deal.rating,
+    discountBadge: deal.discountPercent > 0 ? `-${deal.discountPercent}%` : undefined,
+    kind: toIllustrationKind(deal.iconKey),
+  };
+}
+
+export function buildFallbackMegaMenu(locale: "en" | "ar"): MegaMenuNode[] {
+  return categories.map((cat) => ({
+    id: cat.id,
+    slug: cat.id,
+    name: locale === "ar" ? cat.nameAr : cat.nameEn,
+    iconKey: cat.kind,
+    itemCount: cat.count,
+    children: cat.subcategories.map((sub) => ({
+      id: sub.slug,
+      slug: sub.slug,
+      name: locale === "ar" ? sub.nameAr : sub.nameEn,
+      iconKey: cat.kind,
+      itemCount: Math.max(12, Math.floor(cat.count / 3)),
+      children: [],
+    })),
+  }));
+}
+
+export function filterProductsByQuery(items: ProductItem[], query: string): ProductItem[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return items;
+  return items.filter((item) => {
+    const titleMatch = item.title ? item.title.toLowerCase().includes(q) : false;
+    return (
+      titleMatch ||
+      item.titleEn.toLowerCase().includes(q) ||
+      item.titleAr.toLowerCase().includes(q) ||
+      item.brand.toLowerCase().includes(q) ||
+      item.specChip.toLowerCase().includes(q)
+    );
+  });
 }
 
 export const categories: CategoryItem[] = [

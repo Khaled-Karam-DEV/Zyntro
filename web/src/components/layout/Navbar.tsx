@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   Search,
   ShoppingCart,
@@ -15,10 +16,10 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { MegaMenuNode, zyntroApi } from "@/lib/api";
-import { categories } from "@/data/catalog";
+import { BrandMark } from "@/components/ui/BrandMark";
 
 export function Navbar() {
+  const pathname = usePathname();
   const {
     theme,
     toggleTheme,
@@ -28,50 +29,11 @@ export function Navbar() {
     cartCount,
     searchQuery,
     setSearchQuery,
+    megaMenuNodes,
     user,
   } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [megaMenuOpen, setMegaMenuOpen] = useState(false);
-  const [megaMenuNodes, setMegaMenuNodes] = useState<MegaMenuNode[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    const fallbackNodes: MegaMenuNode[] = categories.map((cat) => ({
-      id: cat.id,
-      slug: cat.id,
-      name: locale === "ar" ? cat.nameAr : cat.nameEn,
-      iconKey: cat.kind,
-      itemCount: cat.count,
-      children: cat.subcategories.map((sub) => ({
-        id: sub.slug,
-        slug: sub.slug,
-        name: locale === "ar" ? sub.nameAr : sub.nameEn,
-        iconKey: cat.kind,
-        itemCount: Math.max(12, Math.floor(cat.count / 3)),
-        children: [],
-      })),
-    }));
-
-    zyntroApi
-      .getMegaMenu(locale)
-      .then((res) => {
-        if (!active) return;
-        if (res.data && res.data.length > 0) {
-          setMegaMenuNodes(res.data);
-        } else {
-          setMegaMenuNodes(fallbackNodes);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setMegaMenuNodes(fallbackNodes);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [locale]);
 
   return (
     <header className="sticky top-0 z-40">
@@ -98,26 +60,7 @@ export function Navbar() {
       {/* Main Sticky Header */}
       <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-4 px-4 py-3 sm:px-6">
-          {/* Flat Solid-Color Mark + Wordmark */}
-          <Link href="/" className="flex items-center gap-2.5 shrink-0">
-            <span
-              aria-hidden="true"
-              className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#1d4ed8] text-white dark:bg-[#eef0f5] dark:text-[#0f1116]"
-            >
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                <path
-                  d="M2.5 3H11.5L4.5 11H11.5"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinecap="square"
-                  strokeLinejoin="miter"
-                />
-              </svg>
-            </span>
-            <span className="text-base font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
-              {t.brandName}
-            </span>
-          </Link>
+          <BrandMark label={t.brandName} />
 
           {/* Desktop Nav Links */}
           <nav className="hidden lg:flex items-center gap-6 text-sm font-medium">
@@ -225,8 +168,8 @@ export function Navbar() {
             <button
               type="button"
               onClick={toggleLocale}
-              title="Switch language (EN / AR)"
-              aria-label="Switch language"
+              title={t.ariaSwitchLang}
+              aria-label={t.ariaSwitchLang}
               className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 sm:px-2.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
             >
               <Languages className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.5} />
@@ -242,8 +185,8 @@ export function Navbar() {
                   y: rect.top + rect.height / 2,
                 });
               }}
-              title="Toggle light or dark mode"
-              aria-label="Toggle light or dark mode"
+              title={t.ariaToggleTheme}
+              aria-label={t.ariaToggleTheme}
               className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
             >
               {theme === "light" ? (
@@ -255,7 +198,7 @@ export function Navbar() {
 
             <Link
               href={user ? "/account" : "/login"}
-              aria-label="Account"
+              aria-label={t.ariaAccount}
               className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors"
             >
               <User className="h-4 w-4 text-[var(--text-secondary)]" strokeWidth={1.5} />
@@ -263,7 +206,7 @@ export function Navbar() {
 
             <Link
               href="/#trending"
-              aria-label="Shopping cart"
+              aria-label={t.ariaCart}
               className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 sm:px-3 text-sm font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
             >
               <ShoppingCart className="h-4 w-4 text-[var(--text-secondary)]" strokeWidth={1.5} />
@@ -275,7 +218,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => setMobileOpen((prev) => !prev)}
-              aria-label="Toggle menu"
+              aria-label={t.ariaToggleMenu}
               className="inline-flex lg:hidden h-9 w-9 items-center justify-center rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
             >
               {mobileOpen ? (
@@ -310,14 +253,22 @@ export function Navbar() {
             <Link
               href="/"
               onClick={() => setMobileOpen(false)}
-              className="block rounded-[8px] bg-[var(--bg-raised)] px-3 py-2 text-sm font-medium text-[var(--text-primary)]"
+              className={`block rounded-[8px] px-3 py-2 text-sm ${
+                pathname === "/"
+                  ? "bg-[var(--bg-raised)] font-medium text-[var(--text-primary)]"
+                  : "font-normal text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
             >
               {t.navHome}
             </Link>
             <Link
               href="/categories"
               onClick={() => setMobileOpen(false)}
-              className="block rounded-[8px] px-3 py-2 text-sm font-normal text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              className={`block rounded-[8px] px-3 py-2 text-sm ${
+                pathname.startsWith("/categories")
+                  ? "bg-[var(--bg-raised)] font-medium text-[var(--text-primary)]"
+                  : "font-normal text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
             >
               {t.navShop}
             </Link>

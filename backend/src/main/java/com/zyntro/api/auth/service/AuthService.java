@@ -208,11 +208,6 @@ public class AuthService {
     }
 
     private void blacklistAccessToken(ZyntroPrincipal principal) {
-        if (principal != null && principal.jti() != null && principal.expiresAt() != null) {
-            Duration remainingTtl = Duration.between(Instant.now(), principal.expiresAt());
-            if (!remainingTtl.isNegative() && !remainingTtl.isZero()) {
-                tokenBlacklistService.blacklist(principal.jti(), remainingTtl);
-            }
-        }
+        TokenBlacklistService.blacklistPrincipal(tokenBlacklistService, principal, Instant.now());
     }
 }

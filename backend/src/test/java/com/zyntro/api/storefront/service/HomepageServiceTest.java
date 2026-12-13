@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -102,7 +103,8 @@ class HomepageServiceTest {
         when(bannerRepository.findAllByActiveTrueOrderBySortOrderAscCreatedAtDesc())
                 .thenReturn(List.of(expiredBanner, fallbackBanner));
         when(megaMenuService.buildTree(false)).thenReturn(List.of());
-        when(dealRepository.findAllActiveAt(any())).thenReturn(List.of(activeDeal));
+        when(dealRepository.findPageActiveAt(any(), any())).thenReturn(new PageImpl<>(List.of(activeDeal)));
+        when(dealRepository.findAllByActiveTrueAndStartsAtAfter(any())).thenReturn(List.of());
 
         when(cacheService.getOrLoad(any(), any(TypeReference.class), any(), any(), any()))
                 .thenAnswer(inv -> {

@@ -15,6 +15,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.UUID;
 
@@ -100,8 +102,23 @@ public class EmailVerificationService {
         String verifyUrl = VerificationTokenHelper.buildFrontendUrl(
                 appProperties.frontendBaseUrl(), "/verify-email", rawToken
         );
-        notificationDispatcher.sendVerificationEmailAsync(
-                user.getEmail(), user.getFullName(), verifyUrl, ttlMinutes
-        );
+        String email = user.getEmail();
+        String fullName = user.getFullName();
+        runAfterCommit(() -> notificationDispatcher.sendVerificationEmailAsync(
+                email, fullName, verifyUrl, ttlMinutes
+        ));
+    }
+
+    private static void runAfterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
     }
 }

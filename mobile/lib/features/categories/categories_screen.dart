@@ -33,11 +33,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   int _page = 0;
   int _totalPages = 1;
   int _totalItems = 0;
+  int _requestSeq = 0;
   bool _loading = true;
   String? _lastLocale;
-
-  bool get _isWidgetTest =>
-      WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
   @override
   void initState() {
@@ -129,18 +127,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Future<void> _loadMenuAndItems() async {
     final isAr = widget.appState.isArabic;
     final locale = widget.appState.locale.languageCode;
-    if (_isWidgetTest && widget.apiClient == null) {
-      _menuNodes = _buildFallbackMenu(isAr);
-      final fallback = _buildFallbackItems(_selectedSlug, _page);
-      setState(() {
-        _items = fallback.items;
-        _totalPages = fallback.totalPages;
-        _totalItems = fallback.totalItems;
-        _loading = false;
-      });
-      return;
-    }
-
     setState(() => _loading = true);
     try {
       final menu = await _api.fetchMegaMenu(locale);
@@ -155,17 +141,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   Future<void> _loadItems() async {
     final locale = widget.appState.locale.languageCode;
-    if (_isWidgetTest && widget.apiClient == null) {
-      final fallback = _buildFallbackItems(_selectedSlug, _page);
-      if (!mounted) return;
-      setState(() {
-        _items = fallback.items;
-        _totalPages = fallback.totalPages;
-        _totalItems = fallback.totalItems;
-        _loading = false;
-      });
-      return;
-    }
+    final seq = ++_requestSeq;
 
     setState(() => _loading = true);
     try {
@@ -175,7 +151,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         page: _page,
         size: _pageSize,
       );
-      if (!mounted) return;
+      if (!mounted || seq != _requestSeq) return;
       setState(() {
         _items = result.items;
         _totalPages = result.totalPages < 1 ? 1 : result.totalPages;
@@ -183,7 +159,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         _loading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || seq != _requestSeq) return;
       final fallback = _buildFallbackItems(_selectedSlug, _page);
       setState(() {
         _items = fallback.items;
@@ -346,7 +322,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                         crossAxisCount: 2,
                         crossAxisSpacing: 12,
                         mainAxisSpacing: 12,
-                        childAspectRatio: 0.62,
+                        childAspectRatio: 0.58,
                       ),
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {

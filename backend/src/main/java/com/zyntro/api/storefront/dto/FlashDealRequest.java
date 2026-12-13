@@ -1,5 +1,6 @@
 package com.zyntro.api.storefront.dto;
 
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -24,4 +25,13 @@ public record FlashDealRequest(
         int sortOrder,
         boolean active
 ) {
+    @AssertTrue(message = "endsAt must be after startsAt")
+    public boolean isWindowValid() {
+        return startsAt == null || endsAt == null || endsAt.isAfter(startsAt);
+    }
+
+    @AssertTrue(message = "dealPrice must not exceed originalPrice")
+    public boolean isDealPriceValid() {
+        return originalPrice == null || dealPrice == null || dealPrice.compareTo(originalPrice) <= 0;
+    }
 }

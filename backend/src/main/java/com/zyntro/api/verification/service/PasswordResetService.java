@@ -17,6 +17,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -55,9 +57,18 @@ public class PasswordResetService {
             String resetUrl = VerificationTokenHelper.buildFrontendUrl(
                     appProperties.frontendBaseUrl(), "/reset-password", rawToken
             );
-            notificationDispatcher.sendPasswordResetEmailAsync(
-                    user.getEmail(), user.getFullName(), resetUrl, ttlMinutes
-            );
+            String emailAddr = user.getEmail();
+            String fullName = user.getFullName();
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        notificationDispatcher.sendPasswordResetEmailAsync(emailAddr, fullName, resetUrl, ttlMinutes);
+                    }
+                });
+            } else {
+                notificationDispatcher.sendPasswordResetEmailAsync(emailAddr, fullName, resetUrl, ttlMinutes);
+            }
         });
     }
 

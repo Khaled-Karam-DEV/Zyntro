@@ -221,7 +221,7 @@ class HomeScreen extends StatelessWidget {
                   Row(
                     children: [
                       ElevatedButton(
-                        onPressed: () {},
+                        onPressed: () => appState.setNavIndex(1),
                         child: Text(isAr ? 'تسوق الآن' : 'Shop flagships'),
                       ),
                       const SizedBox(width: 10),

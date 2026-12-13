@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { useApp } from "@/context/AppContext";
+import { BrandMark } from "@/components/ui/BrandMark";
 
 export function Footer() {
   const { t } = useApp();
@@ -11,25 +12,7 @@ export function Footer() {
     <footer className="mt-16 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4 sm:px-6">
         <div>
-          <div className="flex items-center gap-2.5">
-            <span
-              aria-hidden="true"
-              className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#1d4ed8] text-white dark:bg-[#eef0f5] dark:text-[#0f1116]"
-            >
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                <path
-                  d="M2.5 3H11.5L4.5 11H11.5"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinecap="square"
-                  strokeLinejoin="miter"
-                />
-              </svg>
-            </span>
-            <span className="text-base font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
-              {t.brandName}
-            </span>
-          </div>
+          <BrandMark label={t.brandName} />
           <p className="mt-3 text-sm font-normal leading-relaxed text-[var(--text-secondary)]">
             {t.footerAbout}
           </p>
@@ -39,23 +22,23 @@ export function Footer() {
           <h3 className="text-sm font-medium text-[var(--text-primary)]">{t.footerShop}</h3>
           <ul className="mt-3 space-y-2 text-sm font-normal text-[var(--text-secondary)]">
             <li>
-              <Link href="/#categories" className="hover:text-[var(--text-primary)] transition-colors">
-                Smartphones and tablets
+              <Link href="/categories?dept=phones" className="hover:text-[var(--text-primary)] transition-colors">
+                {t.footerPhones}
               </Link>
             </li>
             <li>
-              <Link href="/#categories" className="hover:text-[var(--text-primary)] transition-colors">
-                4K OLED TVs
+              <Link href="/categories?dept=tvs" className="hover:text-[var(--text-primary)] transition-colors">
+                {t.footerTvs}
               </Link>
             </li>
             <li>
-              <Link href="/#categories" className="hover:text-[var(--text-primary)] transition-colors">
-                Home appliances
+              <Link href="/categories?dept=appliances" className="hover:text-[var(--text-primary)] transition-colors">
+                {t.footerAppliances}
               </Link>
             </li>
             <li>
-              <Link href="/#categories" className="hover:text-[var(--text-primary)] transition-colors">
-                Gaming hardware
+              <Link href="/categories?dept=gaming" className="hover:text-[var(--text-primary)] transition-colors">
+                {t.footerGaming}
               </Link>
             </li>
           </ul>
@@ -76,7 +59,7 @@ export function Footer() {
             </li>
             <li>
               <Link href="/forgot-password" className="hover:text-[var(--text-primary)] transition-colors">
-                Reset password
+                {t.resetPassword}
               </Link>
             </li>
             <li>

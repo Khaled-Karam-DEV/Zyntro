@@ -60,16 +60,8 @@ public class MegaMenuService {
     @Transactional(readOnly = true)
     public List<MegaMenuNodeDto> buildTree(boolean arabic) {
         List<MegaMenuNode> nodes = megaMenuNodeRepository.findAllByActiveTrueOrderBySortOrderAscNameEnAsc();
-        Map<UUID, List<MegaMenuNode>> childrenByParent = new HashMap<>();
-        List<MegaMenuNode> roots = new ArrayList<>();
-
-        for (MegaMenuNode node : nodes) {
-            if (node.getParentId() == null) {
-                roots.add(node);
-            } else {
-                childrenByParent.computeIfAbsent(node.getParentId(), k -> new ArrayList<>()).add(node);
-            }
-        }
+        Map<UUID, List<MegaMenuNode>> childrenByParent = groupByParent(nodes);
+        List<MegaMenuNode> roots = childrenByParent.getOrDefault(null, List.of());
 
         return roots.stream()
                 .map(root -> toDto(root, arabic, childrenByParent, 1))
@@ -83,16 +75,20 @@ public class MegaMenuService {
         int safeSize = Math.min(MAX_PAGE_SIZE, Math.max(1, size));
         PageRequest pageable = PageRequest.of(safePage, safeSize);
         Instant now = Instant.now();
+        String normalizedSlug = slug.trim().toLowerCase(Locale.ROOT);
 
-        if ("all".equalsIgnoreCase(slug)) {
+        if ("all".equals(normalizedSlug)) {
             Page<FlashDeal> allPage = flashDealRepository.findPageActiveAt(now, pageable);
             return PagedResponse.from(allPage, deal -> FlashDealDto.from(deal, arabic));
         }
 
-        MegaMenuNode target = megaMenuNodeRepository.findBySlugAndActiveTrue(slug.trim())
-                .orElseThrow(() -> new AppException("CATEGORY_NOT_FOUND", "Category not found.", HttpStatus.NOT_FOUND));
+        Set<String> targetSlugs = findSlugsFromCachedTree(normalizedSlug);
+        if (targetSlugs == null) {
+            MegaMenuNode target = megaMenuNodeRepository.findBySlugAndActiveTrue(normalizedSlug)
+                    .orElseThrow(() -> new AppException("CATEGORY_NOT_FOUND", "Category not found.", HttpStatus.NOT_FOUND));
+            targetSlugs = collectDescendantSlugs(target);
+        }
 
-        Set<String> targetSlugs = collectDescendantSlugs(target);
         Page<FlashDeal> categoryPage = flashDealRepository.findPageActiveByCategorySlugs(targetSlugs, now, pageable);
         return PagedResponse.from(categoryPage, deal -> FlashDealDto.from(deal, arabic));
     }
@@ -127,7 +123,12 @@ public class MegaMenuService {
         applyRequest(node, request, slug);
         MegaMenuNode saved = megaMenuNodeRepository.save(node);
         cacheService.evictAll();
-        return MegaMenuNodeDto.from(saved, false, List.of());
+        Map<UUID, List<MegaMenuNode>> childrenByParent =
+                groupByParent(megaMenuNodeRepository.findAllByActiveTrueOrderBySortOrderAscNameEnAsc());
+        List<MegaMenuNodeDto> children = childrenByParent.getOrDefault(saved.getId(), List.of()).stream()
+                .map(child -> toDto(child, false, childrenByParent, 2))
+                .toList();
+        return MegaMenuNodeDto.from(saved, false, children);
     }
 
     @Transactional
@@ -159,14 +160,51 @@ public class MegaMenuService {
         return MegaMenuNodeDto.from(node, arabic, childDtos);
     }
 
-    private Set<String> collectDescendantSlugs(MegaMenuNode root) {
-        List<MegaMenuNode> allActive = megaMenuNodeRepository.findAllByActiveTrueOrderBySortOrderAscNameEnAsc();
+    private static Map<UUID, List<MegaMenuNode>> groupByParent(List<MegaMenuNode> nodes) {
         Map<UUID, List<MegaMenuNode>> childrenByParent = new HashMap<>();
-        for (MegaMenuNode node : allActive) {
-            if (node.getParentId() != null) {
-                childrenByParent.computeIfAbsent(node.getParentId(), k -> new ArrayList<>()).add(node);
+        for (MegaMenuNode node : nodes) {
+            childrenByParent.computeIfAbsent(node.getParentId(), k -> new ArrayList<>()).add(node);
+        }
+        return childrenByParent;
+    }
+
+    private Set<String> findSlugsFromCachedTree(String slug) {
+        List<MegaMenuNodeDto> tree = getMegaMenu("en");
+        if (tree == null || tree.isEmpty()) {
+            return null;
+        }
+        MegaMenuNodeDto found = findNodeInDtoTree(tree, slug);
+        if (found == null) {
+            return null;
+        }
+        Set<String> slugs = new HashSet<>();
+        ArrayDeque<MegaMenuNodeDto> queue = new ArrayDeque<>();
+        queue.add(found);
+        while (!queue.isEmpty()) {
+            MegaMenuNodeDto curr = queue.poll();
+            if (slugs.add(curr.slug())) {
+                queue.addAll(curr.children());
             }
         }
+        return slugs;
+    }
+
+    private static MegaMenuNodeDto findNodeInDtoTree(List<MegaMenuNodeDto> nodes, String slug) {
+        for (MegaMenuNodeDto node : nodes) {
+            if (slug.equalsIgnoreCase(node.slug())) {
+                return node;
+            }
+            MegaMenuNodeDto nested = findNodeInDtoTree(node.children(), slug);
+            if (nested != null) {
+                return nested;
+            }
+        }
+        return null;
+    }
+
+    private Set<String> collectDescendantSlugs(MegaMenuNode root) {
+        List<MegaMenuNode> allActive = megaMenuNodeRepository.findAllByActiveTrueOrderBySortOrderAscNameEnAsc();
+        Map<UUID, List<MegaMenuNode>> childrenByParent = groupByParent(allActive);
 
         Set<String> slugs = new HashSet<>();
         ArrayDeque<MegaMenuNode> queue = new ArrayDeque<>();
@@ -188,21 +226,47 @@ public class MegaMenuService {
             throw new AppException("INVALID_CATEGORY_HIERARCHY", "Category cannot be its own parent.", HttpStatus.BAD_REQUEST);
         }
 
-        int depth = 1;
+        int ancestorDepth = 1;
         UUID cursorId = parentId;
         Set<UUID> visited = new HashSet<>();
         while (cursorId != null) {
             if (!visited.add(cursorId) || (nodeId != null && nodeId.equals(cursorId))) {
                 throw new AppException("INVALID_CATEGORY_HIERARCHY", "Circular category parent hierarchy detected.", HttpStatus.BAD_REQUEST);
             }
-            depth++;
-            if (depth > MAX_DEPTH) {
+            ancestorDepth++;
+            if (ancestorDepth > MAX_DEPTH) {
                 throw new AppException("INVALID_CATEGORY_HIERARCHY", "Mega-menu depth cannot exceed 3 levels.", HttpStatus.BAD_REQUEST);
             }
             MegaMenuNode parent = megaMenuNodeRepository.findById(cursorId)
                     .orElseThrow(() -> new AppException("CATEGORY_NOT_FOUND", "Parent category not found.", HttpStatus.BAD_REQUEST));
             cursorId = parent.getParentId();
         }
+
+        if (nodeId != null) {
+            int descendantDepth = maxDescendantDepth(nodeId);
+            if (ancestorDepth + descendantDepth > MAX_DEPTH) {
+                throw new AppException("INVALID_CATEGORY_HIERARCHY", "Reparenting would exceed 3 mega-menu levels.", HttpStatus.BAD_REQUEST);
+            }
+        }
+    }
+
+    private int maxDescendantDepth(UUID rootId) {
+        Map<UUID, List<MegaMenuNode>> byParent = groupByParent(megaMenuNodeRepository.findAll());
+        int maxDepth = 0;
+        ArrayDeque<Map.Entry<UUID, Integer>> stack = new ArrayDeque<>();
+        stack.push(Map.entry(rootId, 0));
+        Set<UUID> seen = new HashSet<>();
+        while (!stack.isEmpty()) {
+            var entry = stack.pop();
+            if (!seen.add(entry.getKey())) {
+                continue;
+            }
+            maxDepth = Math.max(maxDepth, entry.getValue());
+            for (MegaMenuNode child : byParent.getOrDefault(entry.getKey(), List.of())) {
+                stack.push(Map.entry(child.getId(), entry.getValue() + 1));
+            }
+        }
+        return maxDepth;
     }
 
     private static void applyRequest(MegaMenuNode node, MegaMenuNodeRequest request, String normalizedSlug) {

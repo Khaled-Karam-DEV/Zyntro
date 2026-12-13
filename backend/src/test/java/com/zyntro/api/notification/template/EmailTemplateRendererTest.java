@@ -27,17 +27,11 @@ class EmailTemplateRendererTest {
     }
 
     @Test
-    void rendersPasswordResetAndOrderConfirmation() {
+    void rendersPasswordReset() {
         EmailMessage reset = renderer.renderPasswordReset(
                 "user@zyntro.com", "Sara", "http://localhost:3000/reset-password?token=xyz", 30
         );
         assertThat(reset.subject()).contains("Reset");
         assertThat(reset.htmlBody()).contains("http://localhost:3000/reset-password?token=xyz");
-
-        EmailMessage order = renderer.renderOrderConfirmation(
-                "user@zyntro.com", "Sara", "ZYN-1001", "12,500.00 EGP", "Samsung 55\" 4K TV"
-        );
-        assertThat(order.subject()).contains("ZYN-1001");
-        assertThat(order.htmlBody()).contains("12,500.00 EGP");
     }
 }

@@ -110,6 +110,10 @@ class ZyntroApiClient {
       throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
     }
 
+    return _decodeEnvelope(response);
+  }
+
+  Map<String, dynamic> _decodeEnvelope(http.Response response) {
     final Map<String, dynamic> decoded;
     try {
       decoded = jsonDecode(response.body) as Map<String, dynamic>;
@@ -211,21 +215,7 @@ class ZyntroApiClient {
       throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
     }
 
-    final Map<String, dynamic> decoded;
-    try {
-      decoded = jsonDecode(response.body) as Map<String, dynamic>;
-    } catch (_) {
-      throw ApiException('NETWORK_ERROR', 'Unable to parse server response.');
-    }
-    if (response.statusCode < 200 ||
-        response.statusCode >= 300 ||
-        decoded['success'] != true) {
-      throw ApiException(
-        (decoded['errorCode'] as String?) ?? 'REQUEST_FAILED',
-        (decoded['message'] as String?) ?? 'Request failed',
-      );
-    }
-    return decoded;
+    return _decodeEnvelope(response);
   }
 
   Future<List<MegaMenuNodeItem>> fetchMegaMenu(String locale) async {

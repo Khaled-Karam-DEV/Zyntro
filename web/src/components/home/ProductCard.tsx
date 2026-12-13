@@ -12,7 +12,7 @@ export function ProductCard({ product }: { product: ProductItem }) {
   const { locale, t, addToCart } = useApp();
   const [liked, setLiked] = useState(false);
 
-  const title = locale === "ar" ? product.titleAr : product.titleEn;
+  const title = product.title ?? (locale === "ar" ? product.titleAr : product.titleEn);
 
   return (
     <article className="unslop-card flex flex-col justify-between p-3">
@@ -27,7 +27,7 @@ export function ProductCard({ product }: { product: ProductItem }) {
           <button
             type="button"
             onClick={() => setLiked((prev) => !prev)}
-            aria-label="Toggle wishlist"
+            aria-label={t.ariaWishlist}
             className="absolute end-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
           >
             <Heart

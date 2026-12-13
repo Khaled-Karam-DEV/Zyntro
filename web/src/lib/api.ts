@@ -20,7 +20,7 @@ export interface AuthPayload {
   accessToken: string;
   refreshToken: string;
   tokenType: string;
-  expiresAt: string;
+  accessTokenExpiresAt: string;
   user: UserSummary;
 }
 
@@ -101,8 +101,14 @@ async function request<T>(
   const { token, authModeCookie, headers, ...rest } = options;
   const method = (rest.method ?? "GET").toUpperCase();
   const isMutating = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
+  const signal =
+    rest.signal ??
+    (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+      ? AbortSignal.timeout(10000)
+      : undefined);
   const response = await fetch(`${API_BASE}${path}`, {
     ...rest,
+    signal,
     credentials: "include",
     headers: {
       ...(rest.body ? { "Content-Type": "application/json" } : {}),

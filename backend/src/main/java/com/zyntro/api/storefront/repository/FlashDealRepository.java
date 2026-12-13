@@ -45,4 +45,6 @@ public interface FlashDealRepository extends JpaRepository<FlashDeal, UUID> {
             @Param("now") Instant now,
             Pageable pageable
     );
+
+    List<FlashDeal> findAllByActiveTrueAndStartsAtAfter(Instant now);
 }

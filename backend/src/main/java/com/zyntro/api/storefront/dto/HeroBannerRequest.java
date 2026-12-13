@@ -45,4 +45,9 @@ public record HeroBannerRequest(
     private static boolean isSafeRelativePath(String value) {
         return value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\");
     }
+
+    @AssertTrue(message = "endsAt must be after startsAt")
+    public boolean isScheduleValid() {
+        return startsAt == null || endsAt == null || endsAt.isAfter(startsAt);
+    }
 }
