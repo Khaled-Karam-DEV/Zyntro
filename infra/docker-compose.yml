@@ -66,7 +66,7 @@ services:
       retries: 5
 
   minio:
-    image: pgsty/silo:latest
+    image: pgsty/silo@sha256:03a0c8c46c8d171499b7a7765aaea4e868b1efa6c2706b792f863ceffcf3a293
     container_name: zyntro-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
@@ -85,7 +85,7 @@ services:
       retries: 5
 
   mailpit:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit@sha256:e8e223dffcee725fc0e54371980e4c640a8994bcc38426a381f71988ef0749ec
     container_name: zyntro-mailpit
     restart: unless-stopped
     ports:
