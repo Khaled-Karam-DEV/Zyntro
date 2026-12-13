@@ -15,7 +15,7 @@ import { extractErrorMessage } from "@/components/admin/adminStyles";
 type AdminTab = "categories" | "brands" | "templates";
 
 export default function AdminCatalogPage() {
-  const { user } = useApp();
+  const { user, authReady } = useApp();
   const isCatalogAdmin = user?.role === "CATALOG_MANAGER" || user?.role === "SUPER_ADMIN";
 
   const [tab, setTab] = useState<AdminTab>("categories");
@@ -45,12 +45,15 @@ export default function AdminCatalogPage() {
   }, []);
 
   useEffect(() => {
+    if (!authReady) {
+      return;
+    }
     if (isCatalogAdmin) {
       refreshAll();
     } else {
       setLoading(false);
     }
-  }, [isCatalogAdmin, refreshAll]);
+  }, [authReady, isCatalogAdmin, refreshAll]);
 
   const handleFeedback = (msg: string | null, err: string | null) => {
     setStatusMsg(msg);
@@ -61,7 +64,11 @@ export default function AdminCatalogPage() {
     <div className="min-h-screen flex flex-col">
       <Navbar />
       <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 space-y-6">
-        {!isCatalogAdmin ? (
+        {!authReady ? (
+          <div className="mx-auto max-w-md rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 text-center text-xs text-[var(--text-muted)]">
+            Checking session...
+          </div>
+        ) : !isCatalogAdmin ? (
           <div className="mx-auto max-w-md rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 text-center space-y-4">
             <h1 className="text-lg font-medium text-[var(--text-primary)]">Catalog Admin Access Required</h1>
             <p className="text-xs text-[var(--text-secondary)]">

@@ -34,6 +34,7 @@ export function CategoriesManager({ categories, templates, onChanged, onFeedback
   const [moveTargetId, setMoveTargetId] = useState<string | null>(null);
   const [moveParentId, setMoveParentId] = useState<string>("");
   const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const templateMap = useMemo(() => {
     const map = new Map<string, AdminSpecTemplate>();
@@ -136,6 +137,7 @@ export function CategoriesManager({ categories, templates, onChanged, onFeedback
   }
 
   async function handleToggleActive(cat: AdminCatalogCategory, cascade: boolean) {
+    setBusyId(cat.id);
     onFeedback(null, null);
     try {
       await zyntroApi.adminSetCategoryActive(cat.id, !cat.active, cascade, cat.version);
@@ -143,10 +145,13 @@ export function CategoriesManager({ categories, templates, onChanged, onFeedback
       await onChanged();
     } catch (err) {
       onFeedback(null, extractErrorMessage(err));
+    } finally {
+      setBusyId(null);
     }
   }
 
   async function handleDelete(cat: AdminCatalogCategory) {
+    setBusyId(cat.id);
     onFeedback(null, null);
     try {
       await zyntroApi.adminDeleteCategory(cat.id);
@@ -155,6 +160,8 @@ export function CategoriesManager({ categories, templates, onChanged, onFeedback
       await onChanged();
     } catch (err) {
       onFeedback(null, extractErrorMessage(err));
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -237,17 +244,19 @@ export function CategoriesManager({ categories, templates, onChanged, onFeedback
                           </button>
                           <button
                             type="button"
+                            disabled={busyId === cat.id}
                             title={cat.active ? "Disable (with children)" : "Enable"}
                             onClick={() => handleToggleActive(cat, cat.active)}
-                            className="rounded p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] cursor-pointer"
+                            className="rounded p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             <Power className="h-3.5 w-3.5" />
                           </button>
                           <button
                             type="button"
+                            disabled={busyId === cat.id}
                             title="Delete"
                             onClick={() => handleDelete(cat)}
-                            className="rounded p-1.5 text-[var(--negative)] hover:bg-red-500/10 cursor-pointer"
+                            className="rounded p-1.5 text-[var(--negative)] hover:bg-red-500/10 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

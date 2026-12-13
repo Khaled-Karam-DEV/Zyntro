@@ -108,6 +108,13 @@ public class SpecTemplateService {
         List<SpecFieldDefinition> normalizedFields = specValidationService.validateTemplateDefinition(request.fields());
         boolean inUse = categoryRepository.existsBySpecTemplateId(id);
         if (inUse) {
+            if (!request.active()) {
+                throw new AppException(
+                        "TEMPLATE_IN_USE",
+                        "Cannot deactivate spec template while it is assigned to one or more categories.",
+                        HttpStatus.CONFLICT
+                );
+            }
             specValidationService.validateCompatibilityOnInUseUpdate(existing, normalizedFields);
         }
 

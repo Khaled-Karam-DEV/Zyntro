@@ -180,24 +180,23 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   }
 
   Future<void> _loadCatalogMetadata(String slug, String locale, int seq) async {
-    try {
-      final brandsFuture = _api.fetchCatalogBrands(categorySlug: slug, locale: locale);
-      final detailFuture = slug == 'all'
-          ? Future<CatalogCategoryDetail?>.value(null)
-          : _api.fetchCategoryDetail(slug: slug, locale: locale);
-      final results = await Future.wait([brandsFuture, detailFuture]);
-      if (!mounted || seq != _requestSeq) return;
-      setState(() {
-        _brands = results[0] as List<CatalogBrandItem>;
-        _categoryDetail = results[1] as CatalogCategoryDetail?;
-      });
-    } catch (_) {
-      if (!mounted || seq != _requestSeq) return;
-      setState(() {
-        _brands = const [];
-        _categoryDetail = null;
-      });
-    }
+    final brandsFuture = _api
+        .fetchCatalogBrands(categorySlug: slug, locale: locale)
+        .catchError((_) => const <CatalogBrandItem>[]);
+    final detailFuture = slug == 'all'
+        ? Future<CatalogCategoryDetail?>.value(null)
+        : _api
+            .fetchCategoryDetail(slug: slug, locale: locale)
+            .then<CatalogCategoryDetail?>((value) => value)
+            .catchError((_) => null);
+
+    final brands = await brandsFuture;
+    final detail = await detailFuture;
+    if (!mounted || seq != _requestSeq) return;
+    setState(() {
+      _brands = brands;
+      _categoryDetail = detail;
+    });
   }
 
   void _selectSlug(String slug) {

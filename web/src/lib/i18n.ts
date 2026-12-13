@@ -70,7 +70,6 @@ export const dictionary = {
     keySpecsLabel: "Spec template",
     inheritedFrom: "Inherited from",
     filterableLabel: "Filterable",
-    requiredLabel: "Required",
     catalogAdminLink: "Catalog studio",
   },
   ar: {
@@ -142,7 +141,6 @@ export const dictionary = {
     keySpecsLabel: "قالب المواصفات",
     inheritedFrom: "موروث من",
     filterableLabel: "قابل للتصفية",
-    requiredLabel: "إلزامي",
     catalogAdminLink: "إدارة الكتالوج",
   },
 } as const;

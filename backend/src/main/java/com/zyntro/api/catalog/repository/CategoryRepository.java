@@ -23,5 +23,7 @@ public interface CategoryRepository extends MongoRepository<CategoryDocument, St
 
     List<CategoryDocument> findAllByAncestorsContaining(String ancestorId);
 
+    List<CategoryDocument> findAllByAncestorsContainingAndActiveTrueOrderBySortOrderAscNameEnAsc(String ancestorId);
+
     List<CategoryDocument> findAllByIdIn(Collection<String> ids);
 }

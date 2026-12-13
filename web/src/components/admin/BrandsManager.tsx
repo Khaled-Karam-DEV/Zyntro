@@ -31,6 +31,7 @@ export function BrandsManager({ brands, onChanged, onFeedback }: Props) {
   const [editing, setEditing] = useState<AdminCatalogBrand | null>(null);
   const [form, setForm] = useState(EMPTY_BRAND);
   const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   function startCreate() {
     setEditing(null);
@@ -93,6 +94,7 @@ export function BrandsManager({ brands, onChanged, onFeedback }: Props) {
   }
 
   async function handleDelete(brand: AdminCatalogBrand) {
+    setBusyId(brand.id);
     onFeedback(null, null);
     try {
       await zyntroApi.adminDeleteBrand(brand.id);
@@ -101,6 +103,8 @@ export function BrandsManager({ brands, onChanged, onFeedback }: Props) {
       await onChanged();
     } catch (err) {
       onFeedback(null, extractErrorMessage(err));
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -163,8 +167,9 @@ export function BrandsManager({ brands, onChanged, onFeedback }: Props) {
                       </button>
                       <button
                         type="button"
+                        disabled={busyId === brand.id}
                         onClick={() => handleDelete(brand)}
-                        className="rounded p-1.5 text-[var(--negative)] hover:bg-red-500/10 cursor-pointer"
+                        className="rounded p-1.5 text-[var(--negative)] hover:bg-red-500/10 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

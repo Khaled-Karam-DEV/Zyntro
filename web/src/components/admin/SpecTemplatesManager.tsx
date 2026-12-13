@@ -23,6 +23,7 @@ interface Props {
 }
 
 interface EditableField {
+  uid: string;
   key: string;
   labelEn: string;
   labelAr: string;
@@ -40,7 +41,14 @@ interface EditableField {
   sortOrder: number;
 }
 
+let fieldUidCounter = 0;
+function nextFieldUid(): string {
+  fieldUidCounter += 1;
+  return `spec-field-${fieldUidCounter}`;
+}
+
 const NEW_FIELD = (sortOrder: number): EditableField => ({
+  uid: nextFieldUid(),
   key: "",
   labelEn: "",
   labelAr: "",
@@ -91,6 +99,7 @@ export function SpecTemplatesManager({ templates, categories, onChanged, onFeedb
   const [active, setActive] = useState(true);
   const [fields, setFields] = useState<EditableField[]>([NEW_FIELD(1)]);
   const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const [dryRunCategoryId, setDryRunCategoryId] = useState(categories[0]?.id ?? "");
   const [dryRunJson, setDryRunJson] = useState(
@@ -120,6 +129,7 @@ export function SpecTemplatesManager({ templates, categories, onChanged, onFeedb
     setActive(tmpl.active);
     setFields(
       tmpl.fields.map((f) => ({
+        uid: nextFieldUid(),
         key: f.key,
         labelEn: f.labelEn,
         labelAr: f.labelAr,
@@ -192,6 +202,7 @@ export function SpecTemplatesManager({ templates, categories, onChanged, onFeedb
   }
 
   async function handleDelete(tmpl: AdminSpecTemplate) {
+    setBusyId(tmpl.id);
     onFeedback(null, null);
     try {
       await zyntroApi.adminDeleteSpecTemplate(tmpl.id);
@@ -200,6 +211,8 @@ export function SpecTemplatesManager({ templates, categories, onChanged, onFeedb
       await onChanged();
     } catch (err) {
       onFeedback(null, extractErrorMessage(err));
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -269,8 +282,9 @@ export function SpecTemplatesManager({ templates, categories, onChanged, onFeedb
                     </button>
                     <button
                       type="button"
+                      disabled={busyId === tmpl.id}
                       onClick={() => handleDelete(tmpl)}
-                      className="rounded p-1.5 text-[var(--negative)] hover:bg-red-500/10 cursor-pointer"
+                      className="rounded p-1.5 text-[var(--negative)] hover:bg-red-500/10 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -310,6 +324,17 @@ export function SpecTemplatesManager({ templates, categories, onChanged, onFeedb
             </div>
           </div>
 
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className={adminLabelClass}>Description (EN)</label>
+              <input value={descriptionEn} onChange={(e) => setDescriptionEn(e.target.value)} className={adminInputClass} />
+            </div>
+            <div>
+              <label className={adminLabelClass}>Description (AR)</label>
+              <input dir="rtl" value={descriptionAr} onChange={(e) => setDescriptionAr(e.target.value)} className={adminInputClass} />
+            </div>
+          </div>
+
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-[var(--text-primary)]">Dynamic Spec Fields</span>
@@ -326,7 +351,7 @@ export function SpecTemplatesManager({ templates, categories, onChanged, onFeedb
 
             {fields.map((field, idx) => (
               <div
-                key={idx}
+                key={field.uid}
                 className="rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 space-y-2"
               >
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

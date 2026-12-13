@@ -61,10 +61,11 @@ class CatalogCategoryServiceTest {
             public void evictAll() {
             }
         };
+        CatalogBrandService brandService = new CatalogBrandService(brandRepository, categoryRepository, passThroughCache);
         service = new CatalogCategoryService(
                 categoryRepository,
                 specTemplateRepository,
-                brandRepository,
+                brandService,
                 new SpecValidationService(),
                 passThroughCache
         );
@@ -113,7 +114,6 @@ class CatalogCategoryServiceTest {
         ).getErrorCode());
 
         // Valid move: moving "flagships" (+ child "5g") to root ("laptops" replaced by null) becomes level 1 + level 2
-        when(categoryRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(categoryRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
         AdminCategoryDto moved = service.moveCategory("flagships", new CategoryMoveRequest(null, 5, null));
         assertEquals(1, moved.level());
@@ -157,7 +157,10 @@ class CatalogCategoryServiceTest {
         when(categoryRepository.findAllByIdIn(List.of("phones"))).thenReturn(List.of(phones));
         when(specTemplateRepository.findById("tmpl-phone")).thenReturn(Optional.of(phoneTmpl));
         when(brandRepository.findAllByActiveTrueOrderByFeaturedDescSortOrderAscNameEnAsc()).thenReturn(List.of(samsung));
-        when(categoryRepository.findAllByActiveTrueOrderBySortOrderAscNameEnAsc()).thenReturn(List.of(phones, leaf, watch));
+        when(categoryRepository.findAllByAncestorsContainingAndActiveTrueOrderBySortOrderAscNameEnAsc("leaf-5g"))
+                .thenReturn(List.of());
+        when(categoryRepository.findAllByAncestorsContainingAndActiveTrueOrderBySortOrderAscNameEnAsc("watch"))
+                .thenReturn(List.of());
 
         CategoryDetailDto detailViaOldSlug = service.getCategoryDetail("old-5g", "ar");
         assertEquals("5g-flagships", detailViaOldSlug.canonicalSlug());
@@ -200,5 +203,24 @@ class CatalogCategoryServiceTest {
                 "smartphone", null, null, 1, true, 1L
         );
         assertThrows(OptimisticLockingFailureException.class, () -> service.updateCategory("p1", staleUpdate));
+        assertThrows(OptimisticLockingFailureException.class, () -> service.setActive("p1", false, true, 1L));
+    }
+
+    @Test
+    void updateCategoryCapsPreviousSlugsAtTenEntries() {
+        List<String> existingPrevious = List.of("s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9", "s10");
+        CategoryDocument existing = CategoryDocument.builder()
+                .id("c1").slug("current-slug").previousSlugs(existingPrevious).level(1).ancestors(List.of()).version(1L).build();
+        when(categoryRepository.findById("c1")).thenReturn(Optional.of(existing));
+        when(categoryRepository.findBySlug("new-slug")).thenReturn(Optional.empty());
+        when(categoryRepository.findByPreviousSlugsContaining("new-slug")).thenReturn(Optional.empty());
+        when(categoryRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        AdminCategoryDto updated = service.updateCategory("c1", new CategoryRequest(
+                "new-slug", null, "New", "جديد", null, null, "smartphone", null, null, 1, true, 1L
+        ));
+        assertEquals(10, updated.previousSlugs().size());
+        assertEquals("current-slug", updated.previousSlugs().get(9));
+        assertEquals("s2", updated.previousSlugs().get(0));
     }
 }

@@ -16,8 +16,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -31,29 +33,39 @@ public class CatalogBrandService {
 
     public List<BrandDto> getActiveBrands(String rawCategorySlug, String rawLocale) {
         String locale = CatalogValidationSupport.normalizeLocale(rawLocale);
-        boolean arabic = "ar".equals(locale);
-
         String cleanSlug = CatalogValidationSupport.cleanOptionalText(rawCategorySlug);
         String targetCategory = (cleanSlug == null || "all".equalsIgnoreCase(cleanSlug))
                 ? "all"
                 : CatalogValidationSupport.normalizeSlug(cleanSlug);
 
-        List<BrandDto> allBrands = cacheService.getOrLoad(
+        if ("all".equals(targetCategory)) {
+            return getAllActiveBrands(locale);
+        }
+
+        Set<String> targetSlugs = resolveCategoryAndAncestorSlugs(targetCategory);
+        return getActiveBrandsForLineageSlugs(targetSlugs, locale);
+    }
+
+    public List<BrandDto> getActiveBrandsForLineageSlugs(Set<String> lineageSlugs, String rawLocale) {
+        if (lineageSlugs == null || lineageSlugs.isEmpty()) {
+            return List.of();
+        }
+        String locale = CatalogValidationSupport.normalizeLocale(rawLocale);
+        return getAllActiveBrands(locale).stream()
+                .filter(brand -> brand.categorySlugs() != null
+                        && brand.categorySlugs().stream().anyMatch(lineageSlugs::contains))
+                .toList();
+    }
+
+    private List<BrandDto> getAllActiveBrands(String locale) {
+        boolean arabic = "ar".equals(locale);
+        return cacheService.getOrLoad(
                 "brands:" + locale + ":all",
                 new TypeReference<List<BrandDto>>() {},
                 () -> brandRepository.findAllByActiveTrueOrderByFeaturedDescSortOrderAscNameEnAsc().stream()
                         .map(b -> BrandDto.from(b, arabic))
                         .toList()
         );
-        if ("all".equals(targetCategory)) {
-            return allBrands;
-        }
-
-        Set<String> targetSlugs = resolveCategoryAndAncestorSlugs(targetCategory);
-        return allBrands.stream()
-                .filter(brand -> brand.categorySlugs() != null
-                        && brand.categorySlugs().stream().anyMatch(targetSlugs::contains))
-                .toList();
     }
 
     public List<AdminBrandDto> listAllAdmin() {
@@ -141,18 +153,26 @@ public class CatalogBrandService {
     }
 
     private Set<String> resolveCategoryAndAncestorSlugs(String categorySlug) {
-        Set<String> slugs = new LinkedHashSet<>();
-        slugs.add(categorySlug);
-
         CategoryDocument cat = categoryRepository.findBySlug(categorySlug)
                 .or(() -> categoryRepository.findByPreviousSlugsContaining(categorySlug))
                 .orElse(null);
-        if (cat != null) {
-            slugs.add(cat.getSlug());
-            if (cat.getAncestors() != null && !cat.getAncestors().isEmpty()) {
-                for (CategoryDocument anc : categoryRepository.findAllByIdIn(cat.getAncestors())) {
-                    slugs.add(anc.getSlug());
+        if (cat == null || !cat.isActive()) {
+            return Set.of();
+        }
+
+        Set<String> slugs = new LinkedHashSet<>();
+        slugs.add(cat.getSlug());
+        if (cat.getAncestors() != null && !cat.getAncestors().isEmpty()) {
+            Map<String, CategoryDocument> ancestorsById = new HashMap<>();
+            for (CategoryDocument anc : categoryRepository.findAllByIdIn(cat.getAncestors())) {
+                ancestorsById.put(anc.getId(), anc);
+            }
+            for (String ancId : cat.getAncestors()) {
+                CategoryDocument anc = ancestorsById.get(ancId);
+                if (anc == null || !anc.isActive()) {
+                    return Set.of();
                 }
+                slugs.add(anc.getSlug());
             }
         }
         return slugs;

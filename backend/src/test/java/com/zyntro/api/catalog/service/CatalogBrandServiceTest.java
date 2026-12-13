@@ -76,6 +76,15 @@ class CatalogBrandServiceTest {
         assertEquals(1, brands.size());
         assertEquals("أبل", brands.get(0).name());
         assertEquals("brands:ar:all", lastCacheKey);
+
+        // Disabled parent ancestor hides active child brands cleanly
+        root.setActive(false);
+        assertEquals(0, service.getActiveBrands("5g-flagships", "ar").size());
+
+        // Disabled target category returns empty brand list
+        root.setActive(true);
+        leaf.setActive(false);
+        assertEquals(0, service.getActiveBrands("5g-flagships", "ar").size());
     }
 
     @Test

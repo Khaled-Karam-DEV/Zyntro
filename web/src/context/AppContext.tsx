@@ -34,6 +34,7 @@ interface AppContextValue {
   setSearchQuery: (q: string) => void;
   megaMenuNodes: MegaMenuNode[];
   user: UserSummary | null;
+  authReady: boolean;
   setSession: (user: UserSummary | null) => void;
   clearSession: () => void;
 }
@@ -48,6 +49,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [megaMenuNodes, setMegaMenuNodes] = useState<MegaMenuNode[]>(() => buildFallbackMegaMenu("en"));
   const [user, setUser] = useState<UserSummary | null>(null);
+  const [authReady, setAuthReady] = useState<boolean>(false);
   const isTransitioningRef = useRef(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -74,7 +76,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setUser(res.data);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (active) setAuthReady(true);
+      });
     return () => {
       active = false;
     };
@@ -216,10 +221,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setSearchQuery,
       megaMenuNodes,
       user,
+      authReady,
       setSession,
       clearSession,
     }),
-    [theme, toggleTheme, locale, cartCount, addToCart, toastMessage, searchQuery, megaMenuNodes, user, setSession, clearSession]
+    [theme, toggleTheme, locale, cartCount, addToCart, toastMessage, searchQuery, megaMenuNodes, user, authReady, setSession, clearSession]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

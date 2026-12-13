@@ -2,7 +2,6 @@ package com.zyntro.api.catalog.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.zyntro.api.catalog.cache.CatalogCacheService;
-import com.zyntro.api.catalog.domain.BrandDocument;
 import com.zyntro.api.catalog.domain.CategoryDocument;
 import com.zyntro.api.catalog.domain.SpecTemplateDocument;
 import com.zyntro.api.catalog.dto.AdminCategoryDto;
@@ -15,7 +14,6 @@ import com.zyntro.api.catalog.dto.CategoryTreeNodeDto;
 import com.zyntro.api.catalog.dto.SpecTemplateDto;
 import com.zyntro.api.catalog.dto.SpecValidationRequest;
 import com.zyntro.api.catalog.dto.SpecValidationResultDto;
-import com.zyntro.api.catalog.repository.BrandRepository;
 import com.zyntro.api.catalog.repository.CategoryRepository;
 import com.zyntro.api.catalog.repository.SpecTemplateRepository;
 import com.zyntro.api.common.exception.AppException;
@@ -29,6 +27,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -40,7 +39,7 @@ public class CatalogCategoryService {
 
     private final CategoryRepository categoryRepository;
     private final SpecTemplateRepository specTemplateRepository;
-    private final BrandRepository brandRepository;
+    private final CatalogBrandService brandService;
     private final SpecValidationService specValidationService;
     private final CatalogCacheService cacheService;
 
@@ -162,16 +161,11 @@ public class CatalogCategoryService {
 
         List<CategoryDocument> movedDescendants = List.of();
         String nextParentId = CatalogValidationSupport.cleanOptionalText(request.parentId());
-        if (!java.util.Objects.equals(nextParentId, existing.getParentId())) {
+        if (!Objects.equals(nextParentId, existing.getParentId())) {
             movedDescendants = reparentNode(existing, nextParentId);
         }
 
-        CategoryDocument saved = categoryRepository.save(existing);
-        if (!movedDescendants.isEmpty()) {
-            categoryRepository.saveAll(movedDescendants);
-        }
-        cacheService.evictAll();
-        return AdminCategoryDto.from(saved);
+        return saveWithDescendantsAndEvict(existing, movedDescendants);
     }
 
     public AdminCategoryDto moveCategory(String id, CategoryMoveRequest request) {
@@ -182,7 +176,7 @@ public class CatalogCategoryService {
 
         String nextParentId = CatalogValidationSupport.cleanOptionalText(request.newParentId());
         List<CategoryDocument> movedDescendants = List.of();
-        if (!java.util.Objects.equals(nextParentId, node.getParentId())) {
+        if (!Objects.equals(nextParentId, node.getParentId())) {
             movedDescendants = reparentNode(node, nextParentId);
         }
         if (request.sortOrder() != null) {
@@ -190,9 +184,25 @@ public class CatalogCategoryService {
         }
         node.setUpdatedAt(Instant.now());
 
-        CategoryDocument saved = categoryRepository.save(node);
-        if (!movedDescendants.isEmpty()) {
-            categoryRepository.saveAll(movedDescendants);
+        return saveWithDescendantsAndEvict(node, movedDescendants);
+    }
+
+    private AdminCategoryDto saveWithDescendantsAndEvict(
+            CategoryDocument node,
+            List<CategoryDocument> movedDescendants
+    ) {
+        CategoryDocument saved;
+        if (movedDescendants.isEmpty()) {
+            saved = categoryRepository.save(node);
+        } else {
+            List<CategoryDocument> batch = new ArrayList<>(movedDescendants.size() + 1);
+            batch.add(node);
+            batch.addAll(movedDescendants);
+            List<CategoryDocument> savedAll = categoryRepository.saveAll(batch);
+            saved = savedAll.stream()
+                    .filter(doc -> node.getId().equals(doc.getId()))
+                    .findFirst()
+                    .orElse(node);
         }
         cacheService.evictAll();
         return AdminCategoryDto.from(saved);
@@ -293,13 +303,13 @@ public class CatalogCategoryService {
         String inheritedFromSlug = resolved == null ? null : resolved.inheritedFromCategorySlug();
 
         Set<String> lookupBrandSlugs = collectLineageSlugs(category, ancestorsById);
-        List<BrandDto> brands = brandRepository.findAllByActiveTrueOrderByFeaturedDescSortOrderAscNameEnAsc().stream()
-                .filter(brand -> matchesAnySlug(brand, lookupBrandSlugs))
-                .map(brand -> BrandDto.from(brand, arabic))
-                .toList();
+        List<BrandDto> brands = brandService.getActiveBrandsForLineageSlugs(
+                lookupBrandSlugs, arabic ? "ar" : "en"
+        );
 
-        List<CategoryDocument> allActive = categoryRepository.findAllByActiveTrueOrderBySortOrderAscNameEnAsc();
-        Map<String, List<CategoryDocument>> childrenByParent = groupByParent(allActive);
+        List<CategoryDocument> descendants = categoryRepository
+                .findAllByAncestorsContainingAndActiveTrueOrderBySortOrderAscNameEnAsc(category.getId());
+        Map<String, List<CategoryDocument>> childrenByParent = groupByParent(descendants);
         List<CategoryTreeNodeDto> childDtos = childrenByParent.getOrDefault(category.getId(), List.of()).stream()
                 .map(child -> toTreeDto(child, arabic, childrenByParent))
                 .toList();
@@ -489,18 +499,6 @@ public class CatalogCategoryService {
             }
         }
         return slugs;
-    }
-
-    private boolean matchesAnySlug(BrandDocument brand, Set<String> slugs) {
-        if (brand.getCategorySlugs() == null) {
-            return false;
-        }
-        for (String catSlug : brand.getCategorySlugs()) {
-            if (slugs.contains(catSlug)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private record ResolvedTemplate(SpecTemplateDocument template, String inheritedFromCategorySlug) {
