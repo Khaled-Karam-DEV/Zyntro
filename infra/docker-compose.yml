@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-zyntro_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zyntro_dev_password}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - zyntro_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -26,7 +26,7 @@ services:
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-zyntro_dev_password}
       MONGO_INITDB_DATABASE: ${MONGO_DB:-zyntro_catalog}
     ports:
-      - "${MONGO_PORT:-27018}:27017"
+      - "127.0.0.1:${MONGO_PORT:-27018}:27017"
     volumes:
       - zyntro_mongo_data:/data/db
     healthcheck:
@@ -41,7 +41,7 @@ services:
     restart: unless-stopped
     command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-zyntro_dev_password}
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - zyntro_redis_data:/data
     healthcheck:
@@ -56,7 +56,7 @@ services:
     restart: unless-stopped
     command: "--data-dir /data --api-key=${TYPESENSE_API_KEY:-zyntro_dev_search_key} --enable-cors"
     ports:
-      - "${TYPESENSE_PORT:-8108}:8108"
+      - "127.0.0.1:${TYPESENSE_PORT:-8108}:8108"
     volumes:
       - zyntro_typesense_data:/data
     healthcheck:
@@ -74,8 +74,8 @@ services:
       MINIO_ROOT_USER: ${MINIO_USER:-zyntro_minio}
       MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:-zyntro_dev_password}
     ports:
-      - "${MINIO_API_PORT:-9000}:9000"
-      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
     volumes:
       - zyntro_minio_data:/data
     healthcheck:
@@ -89,8 +89,8 @@ services:
     container_name: zyntro-mailpit
     restart: unless-stopped
     ports:
-      - "${MAILPIT_SMTP_PORT:-1025}:1025"
-      - "${MAILPIT_UI_PORT:-8025}:8025"
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
 
 volumes:
   zyntro_postgres_data:

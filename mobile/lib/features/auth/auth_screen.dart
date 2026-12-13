@@ -39,6 +39,11 @@ class _AuthScreenState extends State<AuthScreen> {
     super.dispose();
   }
 
+  String _friendlyError(Object ex) {
+    if (ex is ApiException) return ex.message;
+    return 'Something went wrong. Please try again.';
+  }
+
   Future<void> _submitEmailLogin() async {
     setState(() {
       _loading = true;
@@ -55,7 +60,7 @@ class _AuthScreenState extends State<AuthScreen> {
         _needsEmailVerify = ex.errorCode == 'EMAIL_NOT_VERIFIED';
       });
     } catch (ex) {
-      setState(() => _error = ex.toString());
+      setState(() => _error = _friendlyError(ex));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -73,7 +78,7 @@ class _AuthScreenState extends State<AuthScreen> {
         _info = 'Verification link sent. Check your inbox.';
       });
     } catch (ex) {
-      setState(() => _error = ex.toString());
+      setState(() => _error = _friendlyError(ex));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -92,7 +97,7 @@ class _AuthScreenState extends State<AuthScreen> {
         _info = '6-digit SMS code sent. Check the server SMS log.';
       });
     } catch (ex) {
-      setState(() => _error = ex.toString());
+      setState(() => _error = _friendlyError(ex));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -107,7 +112,7 @@ class _AuthScreenState extends State<AuthScreen> {
       final session = await _api.verifyLoginOtp(_phoneCtrl.text, _otpCtrl.text);
       widget.appState.setSession(session);
     } catch (ex) {
-      setState(() => _error = ex.toString());
+      setState(() => _error = _friendlyError(ex));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -131,7 +136,7 @@ class _AuthScreenState extends State<AuthScreen> {
         _info = 'Account created. Check your email for the 30-minute confirmation link.';
       });
     } catch (ex) {
-      setState(() => _error = ex.toString());
+      setState(() => _error = _friendlyError(ex));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -186,7 +191,10 @@ class _AuthScreenState extends State<AuthScreen> {
                     child: OutlinedButton(
                       onPressed: () async {
                         try {
-                          await _api.logout(session.accessToken);
+                          await _api.logout(
+                            session.accessToken,
+                            refreshToken: session.refreshToken,
+                          );
                         } catch (_) {}
                         widget.appState.setSession(null);
                       },

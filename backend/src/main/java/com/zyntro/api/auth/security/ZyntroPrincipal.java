@@ -9,6 +9,10 @@ public record ZyntroPrincipal(
         UUID userId,
         Role role,
         String jti,
-        Instant expiresAt
+        Instant expiresAt,
+        Instant issuedAt
 ) {
+    public ZyntroPrincipal(UUID userId, Role role, String jti, Instant expiresAt) {
+        this(userId, role, jti, expiresAt, Instant.now());
+    }
 }

@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../../data/mock_catalog.dart';
 import '../state/app_state.dart';
@@ -66,8 +69,17 @@ class ApiException implements Exception {
 }
 
 class ZyntroApiClient {
-  ZyntroApiClient({this.baseUrl = 'http://localhost:8080', http.Client? client})
-      : _client = client ?? http.Client();
+  ZyntroApiClient({
+    this.baseUrl = const String.fromEnvironment(
+      'API_BASE_URL',
+      defaultValue: 'http://localhost:8080',
+    ),
+    http.Client? client,
+  }) : _client = client ?? http.Client() {
+    if (kReleaseMode && !baseUrl.startsWith('https://')) {
+      throw StateError('Release builds must use an HTTPS API_BASE_URL');
+    }
+  }
 
   final String baseUrl;
   final http.Client _client;
@@ -78,16 +90,25 @@ class ZyntroApiClient {
     String? token,
   }) async {
     final uri = Uri.parse('$baseUrl$path');
-    final response = await _client
-        .post(
-          uri,
-          headers: {
-            'Content-Type': 'application/json',
-            if (token != null) 'Authorization': 'Bearer $token',
-          },
-          body: jsonEncode(body),
-        )
-        .timeout(const Duration(seconds: 15));
+    final http.Response response;
+    try {
+      response = await _client
+          .post(
+            uri,
+            headers: {
+              'Content-Type': 'application/json',
+              if (token != null) 'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 15));
+    } on TimeoutException {
+      throw ApiException('NETWORK_TIMEOUT', 'Request timed out. Please try again.');
+    } on SocketException {
+      throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
+    } on http.ClientException {
+      throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
+    }
 
     final Map<String, dynamic> decoded;
     try {
@@ -116,8 +137,12 @@ class ZyntroApiClient {
     return _sessionFromAuth(res['data'] as Map<String, dynamic>);
   }
 
-  Future<void> logout(String token) async {
-    await _post('/api/v1/auth/logout', {}, token: token);
+  Future<void> logout(String token, {String? refreshToken}) async {
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      await _post('/api/v1/auth/logout', {'refreshToken': refreshToken}, token: token);
+    } else {
+      await _post('/api/v1/auth/logout-all', {}, token: token);
+    }
   }
 
   Future<void> register({
@@ -173,12 +198,18 @@ class ZyntroApiClient {
 
   Future<Map<String, dynamic>> _get(String path) async {
     final uri = Uri.parse('$baseUrl$path');
-    final response = await _client
-        .get(
-          uri,
-          headers: const {'Content-Type': 'application/json'},
-        )
-        .timeout(const Duration(seconds: 8));
+    final http.Response response;
+    try {
+      response = await _client
+          .get(uri)
+          .timeout(const Duration(seconds: 8));
+    } on TimeoutException {
+      throw ApiException('NETWORK_TIMEOUT', 'Request timed out. Please try again.');
+    } on SocketException {
+      throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
+    } on http.ClientException {
+      throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
+    }
 
     final Map<String, dynamic> decoded;
     try {
@@ -262,6 +293,7 @@ class ZyntroApiClient {
     final user = data['user'] as Map<String, dynamic>;
     return UserSession(
       accessToken: data['accessToken'] as String,
+      refreshToken: data['refreshToken'] as String?,
       fullName: user['fullName'] as String,
       email: user['email'] as String,
       phone: user['phone'] as String?,

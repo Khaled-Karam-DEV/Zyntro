@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 class UserSession {
   const UserSession({
     required this.accessToken,
+    this.refreshToken,
     required this.fullName,
     required this.email,
     this.phone,
@@ -11,6 +12,7 @@ class UserSession {
   });
 
   final String accessToken;
+  final String? refreshToken;
   final String fullName;
   final String email;
   final String? phone;

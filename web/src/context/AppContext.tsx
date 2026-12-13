@@ -3,7 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { dictionary, Dictionary, Locale } from "@/lib/i18n";
-import { UserSummary } from "@/lib/api";
+import { UserSummary, zyntroApi } from "@/lib/api";
 
 export type ThemeMode = "light" | "dark";
 export interface ThemeOrigin {
@@ -31,9 +31,8 @@ interface AppContextValue {
   toastMessage: string | null;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
-  accessToken: string | null;
   user: UserSummary | null;
-  setSession: (token: string | null, user: UserSummary | null) => void;
+  setSession: (user: UserSummary | null) => void;
   clearSession: () => void;
 }
 
@@ -45,7 +44,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [cartCount, setCartCount] = useState<number>(2);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [accessToken, setAccessToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserSummary | null>(null);
   const isTransitioningRef = useRef(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -61,19 +59,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const savedTheme = localStorage.getItem("zyntro_theme") as ThemeMode | null;
     const savedLocale = localStorage.getItem("zyntro_locale") as Locale | null;
-    const savedToken = localStorage.getItem("zyntro_access_token");
-    const savedUser = localStorage.getItem("zyntro_user");
 
     if (savedTheme === "dark" || savedTheme === "light") setTheme(savedTheme);
     if (savedLocale === "ar" || savedLocale === "en") setLocale(savedLocale);
-    if (savedToken) setAccessToken(savedToken);
-    if (savedUser) {
-      try {
-        setUser(JSON.parse(savedUser) as UserSummary);
-      } catch {
-        localStorage.removeItem("zyntro_user");
-      }
-    }
+
+    let active = true;
+    zyntroApi
+      .getProfile()
+      .then((res) => {
+        if (active && res.data) {
+          setUser(res.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -173,21 +174,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [locale]
   );
 
-  const setSession = useCallback((token: string | null, nextUser: UserSummary | null) => {
-    setAccessToken(token);
+  const setSession = useCallback((nextUser: UserSummary | null) => {
     setUser(nextUser);
-    if (token && nextUser) {
-      localStorage.setItem("zyntro_access_token", token);
-      localStorage.setItem("zyntro_user", JSON.stringify(nextUser));
-    } else {
-      localStorage.removeItem("zyntro_access_token");
-      localStorage.removeItem("zyntro_user");
-    }
   }, []);
 
   const clearSession = useCallback(() => {
-    setSession(null, null);
-  }, [setSession]);
+    setUser(null);
+  }, []);
 
   const value = useMemo<AppContextValue>(
     () => ({
@@ -201,12 +194,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       toastMessage,
       searchQuery,
       setSearchQuery,
-      accessToken,
       user,
       setSession,
       clearSession,
     }),
-    [theme, toggleTheme, locale, cartCount, addToCart, toastMessage, searchQuery, accessToken, user, setSession, clearSession]
+    [theme, toggleTheme, locale, cartCount, addToCart, toastMessage, searchQuery, user, setSession, clearSession]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

@@ -10,7 +10,7 @@ import { useApp } from "@/context/AppContext";
 import { ApiClientError, zyntroApi } from "@/lib/api";
 
 export default function AccountPage() {
-  const { accessToken, user, setSession, clearSession } = useApp();
+  const { user, setSession, clearSession } = useApp();
   const [phone, setPhone] = useState(user?.phone ?? "");
   const [code, setCode] = useState("");
   const [otpSent, setOtpSent] = useState(false);
@@ -18,12 +18,11 @@ export default function AccountPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!accessToken) return;
     zyntroApi
-      .getProfile(accessToken)
+      .getProfile()
       .then((res) => {
         if (res.data) {
-          setSession(accessToken, res.data);
+          setSession(res.data);
           if (res.data.phone) setPhone(res.data.phone);
         }
       })
@@ -32,9 +31,9 @@ export default function AccountPage() {
           clearSession();
         }
       });
-  }, [accessToken, setSession, clearSession]);
+  }, [setSession, clearSession]);
 
-  if (!accessToken || !user) {
+  if (!user) {
     return (
       <AuthShell title="My account" subtitle="Sign in to view verification status and manage your profile.">
         <Link href="/login" className="block">
@@ -45,11 +44,10 @@ export default function AccountPage() {
   }
 
   async function sendOtp() {
-    if (!accessToken) return;
     setErrorMsg(null);
     setStatusMsg(null);
     try {
-      await zyntroApi.sendPhoneVerificationOtp(accessToken, phone);
+      await zyntroApi.sendPhoneVerificationOtp(phone);
       setOtpSent(true);
       setStatusMsg("6-digit OTP sent. Check Spring Boot Mock SMS log.");
     } catch (err) {
@@ -59,13 +57,12 @@ export default function AccountPage() {
 
   async function verifyOtp(e: React.FormEvent) {
     e.preventDefault();
-    if (!accessToken) return;
     setErrorMsg(null);
     setStatusMsg(null);
     try {
-      const res = await zyntroApi.verifyPhoneOtp(accessToken, phone, code);
+      const res = await zyntroApi.verifyPhoneOtp(phone, code);
       if (res.data) {
-        setSession(accessToken, res.data);
+        setSession(res.data);
         setStatusMsg("Phone number verified.");
         setCode("");
       }
@@ -146,7 +143,7 @@ export default function AccountPage() {
           variant="outline"
           className="w-full"
           onClick={async () => {
-            await zyntroApi.logout(accessToken).catch(() => {});
+            await zyntroApi.logout().catch(() => {});
             clearSession();
           }}
         >

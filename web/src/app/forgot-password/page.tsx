@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
@@ -18,6 +18,12 @@ function ForgotPasswordInner() {
   const [step, setStep] = useState<"request" | "confirm" | "done">(tokenFromUrl ? "confirm" : "request");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (tokenFromUrl) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [tokenFromUrl]);
 
   async function handleRequest(e: React.FormEvent) {
     e.preventDefault();

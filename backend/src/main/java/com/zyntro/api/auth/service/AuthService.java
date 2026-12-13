@@ -65,6 +65,9 @@ public class AuthService {
 
         User savedUser = userRepository.save(user);
         emailVerificationService.sendVerificationForNewUser(savedUser);
+        if (verificationProperties.requireEmailVerificationOnLogin() && !savedUser.isEmailVerified()) {
+            return AuthResponse.pendingVerification(UserSummaryDto.from(savedUser));
+        }
         return issueTokenPair(savedUser, UUID.randomUUID());
     }
 
@@ -126,6 +129,13 @@ public class AuthService {
         }
 
         User user = findActiveUserOrThrow(existing.getUserId());
+        if (verificationProperties.requireEmailVerificationOnLogin() && !user.isEmailVerified()) {
+            throw new AppException(
+                    "EMAIL_NOT_VERIFIED",
+                    "Please verify your email address before signing in. You can request a new verification email.",
+                    HttpStatus.FORBIDDEN
+            );
+        }
         String newRawRefresh = TokenHashUtil.generateOpaqueToken();
         String newHash = TokenHashUtil.sha256Hex(newRawRefresh);
         existing.revoke(newHash);
@@ -148,6 +158,11 @@ public class AuthService {
     @Transactional
     public void logoutAll(ZyntroPrincipal principal) {
         blacklistAccessToken(principal);
+        tokenBlacklistService.revokeAllUserTokensBefore(
+                principal.userId(),
+                Instant.now(),
+                Duration.ofMillis(jwtProperties.accessTokenExpirationMs())
+        );
         refreshTokenRepository.revokeAllByUserId(principal.userId(), Instant.now());
     }
 

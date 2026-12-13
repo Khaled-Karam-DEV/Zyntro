@@ -1,5 +1,6 @@
 package com.zyntro.api.user.service;
 
+import com.zyntro.api.auth.config.JwtProperties;
 import com.zyntro.api.auth.repository.RefreshTokenRepository;
 import com.zyntro.api.auth.repository.UserOAuthLinkRepository;
 import com.zyntro.api.auth.security.TokenBlacklistService;
@@ -33,6 +34,7 @@ public class UserService {
     private final UserOAuthLinkRepository oAuthLinkRepository;
     private final VerificationTokenRepository verificationTokenRepository;
     private final TokenBlacklistService tokenBlacklistService;
+    private final JwtProperties jwtProperties;
     private final PasswordEncoder passwordEncoder;
 
     @Transactional(readOnly = true)
@@ -88,9 +90,15 @@ public class UserService {
     }
 
     private void invalidateAllSessions(ZyntroPrincipal principal) {
-        refreshTokenRepository.revokeAllByUserId(principal.userId(), Instant.now());
+        Instant now = Instant.now();
+        refreshTokenRepository.revokeAllByUserId(principal.userId(), now);
+        tokenBlacklistService.revokeAllUserTokensBefore(
+                principal.userId(),
+                now,
+                Duration.ofMillis(jwtProperties.accessTokenExpirationMs())
+        );
         if (principal.jti() != null && principal.expiresAt() != null) {
-            Duration remainingTtl = Duration.between(Instant.now(), principal.expiresAt());
+            Duration remainingTtl = Duration.between(now, principal.expiresAt());
             if (!remainingTtl.isNegative() && !remainingTtl.isZero()) {
                 tokenBlacklistService.blacklist(principal.jti(), remainingTtl);
             }

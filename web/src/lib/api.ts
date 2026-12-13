@@ -96,13 +96,18 @@ export class ApiClientError extends Error {
 
 async function request<T>(
   path: string,
-  options: RequestInit & { token?: string } = {}
+  options: RequestInit & { token?: string; authModeCookie?: boolean } = {}
 ): Promise<ApiEnvelope<T>> {
-  const { token, headers, ...rest } = options;
+  const { token, authModeCookie, headers, ...rest } = options;
+  const method = (rest.method ?? "GET").toUpperCase();
+  const isMutating = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
   const response = await fetch(`${API_BASE}${path}`, {
     ...rest,
+    credentials: "include",
     headers: {
-      "Content-Type": "application/json",
+      ...(rest.body ? { "Content-Type": "application/json" } : {}),
+      ...(isMutating ? { "X-Requested-With": "XMLHttpRequest" } : {}),
+      ...(authModeCookie ? { "X-Auth-Mode": "cookie" } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(headers ?? {}),
     },
@@ -127,12 +132,23 @@ async function request<T>(
 
 export const zyntroApi = {
   register: (body: { fullName: string; email: string; phone?: string; password: string }) =>
-    request<AuthPayload>("/api/v1/auth/register", { method: "POST", body: JSON.stringify(body) }),
+    request<AuthPayload>("/api/v1/auth/register", {
+      method: "POST",
+      authModeCookie: true,
+      body: JSON.stringify(body),
+    }),
 
   login: (body: { email: string; password: string }) =>
-    request<AuthPayload>("/api/v1/auth/login", { method: "POST", body: JSON.stringify(body) }),
+    request<AuthPayload>("/api/v1/auth/login", {
+      method: "POST",
+      authModeCookie: true,
+      body: JSON.stringify(body),
+    }),
 
-  logout: (token: string) => request<void>("/api/v1/auth/logout", { method: "POST", token }),
+  refresh: () =>
+    request<AuthPayload>("/api/v1/auth/refresh", { method: "POST", authModeCookie: true }),
+
+  logout: (token?: string) => request<void>("/api/v1/auth/logout", { method: "POST", token }),
 
   verifyEmail: (token: string) =>
     request<void>("/api/v1/auth/email/verify", { method: "POST", body: JSON.stringify({ token }) }),
@@ -152,19 +168,20 @@ export const zyntroApi = {
   verifyLoginOtp: (phone: string, code: string) =>
     request<AuthPayload>("/api/v1/auth/otp/login/verify", {
       method: "POST",
+      authModeCookie: true,
       body: JSON.stringify({ phone, code }),
     }),
 
-  getProfile: (token: string) => request<UserProfile>("/api/v1/users/me", { token }),
+  getProfile: (token?: string) => request<UserProfile>("/api/v1/users/me", { token }),
 
-  sendPhoneVerificationOtp: (token: string, phone: string) =>
+  sendPhoneVerificationOtp: (phone: string, token?: string) =>
     request<void>("/api/v1/verification/phone/send", {
       method: "POST",
       token,
       body: JSON.stringify({ phone }),
     }),
 
-  verifyPhoneOtp: (token: string, phone: string, code: string) =>
+  verifyPhoneOtp: (phone: string, code: string, token?: string) =>
     request<UserProfile>("/api/v1/verification/phone/verify", {
       method: "POST",
       token,

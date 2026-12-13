@@ -19,6 +19,7 @@ function VerifyEmailInner() {
 
   useEffect(() => {
     if (!token) return;
+    window.history.replaceState(null, "", window.location.pathname);
     zyntroApi
       .verifyEmail(token)
       .then(() => {

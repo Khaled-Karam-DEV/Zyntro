@@ -1,6 +1,8 @@
 package com.zyntro.api.verification.service;
 
+import com.zyntro.api.auth.config.JwtProperties;
 import com.zyntro.api.auth.repository.RefreshTokenRepository;
+import com.zyntro.api.auth.security.TokenBlacklistService;
 import com.zyntro.api.common.config.AppProperties;
 import com.zyntro.api.common.util.EmailNormalizer;
 import com.zyntro.api.notification.service.NotificationDispatcher;
@@ -16,6 +18,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 
 @Service
@@ -27,6 +30,8 @@ public class PasswordResetService {
     private final UserRepository userRepository;
     private final VerificationTokenRepository verificationTokenRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final TokenBlacklistService tokenBlacklistService;
+    private final JwtProperties jwtProperties;
     private final VerificationRateLimiter rateLimiter;
     private final NotificationDispatcher notificationDispatcher;
     private final PasswordEncoder passwordEncoder;
@@ -71,6 +76,12 @@ public class PasswordResetService {
         token.markUsed();
         verificationTokenRepository.save(token);
 
-        refreshTokenRepository.revokeAllByUserId(user.getId(), Instant.now());
+        Instant now = Instant.now();
+        refreshTokenRepository.revokeAllByUserId(user.getId(), now);
+        tokenBlacklistService.revokeAllUserTokensBefore(
+                user.getId(),
+                now,
+                Duration.ofMillis(jwtProperties.accessTokenExpirationMs())
+        );
     }
 }

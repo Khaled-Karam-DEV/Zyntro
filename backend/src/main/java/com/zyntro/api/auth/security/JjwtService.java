@@ -20,6 +20,7 @@ import java.util.UUID;
 public class JjwtService implements JwtService {
 
     private static final String CLAIM_ROLE = "role";
+    private static final String CLAIM_IAT_MS = "iat_ms";
 
     private final SecretKey signingKey;
     private final JwtProperties jwtProperties;
@@ -40,6 +41,7 @@ public class JjwtService implements JwtService {
                 .id(jti)
                 .subject(userId.toString())
                 .claim(CLAIM_ROLE, role.name())
+                .claim(CLAIM_IAT_MS, now.toEpochMilli())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiresAt))
                 .signWith(signingKey)
@@ -61,12 +63,16 @@ public class JjwtService implements JwtService {
             Role role = Role.valueOf(claims.get(CLAIM_ROLE, String.class));
             String jti = claims.getId();
             Instant expiresAt = claims.getExpiration().toInstant();
+            Number iatMs = claims.get(CLAIM_IAT_MS, Number.class);
+            Instant issuedAt = iatMs != null
+                    ? Instant.ofEpochMilli(iatMs.longValue())
+                    : (claims.getIssuedAt() != null ? claims.getIssuedAt().toInstant() : Instant.EPOCH);
 
             if (jti == null || jti.isBlank()) {
                 throw new AppException("INVALID_TOKEN", "Token missing identifier.", HttpStatus.UNAUTHORIZED);
             }
 
-            return new ZyntroPrincipal(userId, role, jti, expiresAt);
+            return new ZyntroPrincipal(userId, role, jti, expiresAt, issuedAt);
         } catch (AppException ex) {
             throw ex;
         } catch (JwtException | IllegalArgumentException ex) {

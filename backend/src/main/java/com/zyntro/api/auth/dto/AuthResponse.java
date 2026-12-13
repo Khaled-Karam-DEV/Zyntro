@@ -17,4 +17,8 @@ public record AuthResponse(
     ) {
         return new AuthResponse(accessToken, refreshToken, "Bearer", accessTokenExpiresAt, user);
     }
+
+    public static AuthResponse pendingVerification(UserSummaryDto user) {
+        return new AuthResponse(null, null, null, null, user);
+    }
 }

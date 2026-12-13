@@ -1,6 +1,8 @@
 package com.zyntro.api.verification.service;
 
+import com.zyntro.api.auth.config.JwtProperties;
 import com.zyntro.api.auth.repository.RefreshTokenRepository;
+import com.zyntro.api.auth.security.TokenBlacklistService;
 import com.zyntro.api.auth.security.TokenHashUtil;
 import com.zyntro.api.common.config.AppProperties;
 import com.zyntro.api.common.exception.AppException;
@@ -43,6 +45,8 @@ class PasswordResetServiceTest {
     @Mock
     private RefreshTokenRepository refreshTokenRepository;
     @Mock
+    private TokenBlacklistService tokenBlacklistService;
+    @Mock
     private VerificationRateLimiter rateLimiter;
     @Mock
     private NotificationDispatcher notificationDispatcher;
@@ -60,10 +64,13 @@ class PasswordResetServiceTest {
                 new VerificationProperties.RateLimit(60, 3, 15)
         );
         AppProperties appProps = new AppProperties("ZYNTRO", "http://localhost:3000", "zyntro");
+        JwtProperties jwtProps = new JwtProperties("test-secret", 900_000L, 2_592_000_000L, 10L, false);
         service = new PasswordResetService(
                 userRepository,
                 tokenRepository,
                 refreshTokenRepository,
+                tokenBlacklistService,
+                jwtProps,
                 rateLimiter,
                 notificationDispatcher,
                 passwordEncoder,
@@ -120,6 +127,7 @@ class PasswordResetServiceTest {
         assertThat(passwordEncoder.matches("NewStrongPass456!", user.getPasswordHash())).isTrue();
         assertThat(token.isUsed()).isTrue();
         verify(refreshTokenRepository).revokeAllByUserId(eq(userId), any(Instant.class));
+        verify(tokenBlacklistService).revokeAllUserTokensBefore(eq(userId), any(Instant.class), any());
     }
 
     @Test

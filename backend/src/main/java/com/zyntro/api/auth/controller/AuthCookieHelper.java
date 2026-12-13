@@ -30,10 +30,14 @@ public class AuthCookieHelper {
     }
 
     public void attachCookies(HttpServletResponse response, AuthResponse auth) {
+        if (auth == null || auth.accessToken() == null || auth.refreshToken() == null) {
+            return;
+        }
         response.addHeader(HttpHeaders.SET_COOKIE, buildCookie(
                 JwtAuthenticationFilter.ACCESS_COOKIE_NAME,
                 auth.accessToken(),
                 "/",
+                "Lax",
                 Duration.ofMillis(jwtProperties.accessTokenExpirationMs())
         ).toString());
 
@@ -41,16 +45,17 @@ public class AuthCookieHelper {
                 REFRESH_COOKIE_NAME,
                 auth.refreshToken(),
                 "/api/v1/auth",
+                "Strict",
                 Duration.ofMillis(jwtProperties.refreshTokenExpirationMs())
         ).toString());
     }
 
     public void clearCookies(HttpServletResponse response) {
         response.addHeader(HttpHeaders.SET_COOKIE, buildCookie(
-                JwtAuthenticationFilter.ACCESS_COOKIE_NAME, "", "/", Duration.ZERO
+                JwtAuthenticationFilter.ACCESS_COOKIE_NAME, "", "/", "Lax", Duration.ZERO
         ).toString());
         response.addHeader(HttpHeaders.SET_COOKIE, buildCookie(
-                REFRESH_COOKIE_NAME, "", "/api/v1/auth", Duration.ZERO
+                REFRESH_COOKIE_NAME, "", "/api/v1/auth", "Strict", Duration.ZERO
         ).toString());
     }
 
@@ -65,11 +70,11 @@ public class AuthCookieHelper {
         return findCookieValue(request, REFRESH_COOKIE_NAME) != null;
     }
 
-    private ResponseCookie buildCookie(String name, String value, String path, Duration maxAge) {
+    private ResponseCookie buildCookie(String name, String value, String path, String sameSite, Duration maxAge) {
         return ResponseCookie.from(name, value)
                 .httpOnly(true)
                 .secure(jwtProperties.cookieSecure())
-                .sameSite("Lax")
+                .sameSite(sameSite)
                 .path(path)
                 .maxAge(maxAge)
                 .build();

@@ -85,7 +85,7 @@ class AuthServiceTest {
     }
 
     @Test
-    void registerNormalizesEmailAndIssuesTokens() {
+    void registerPendingVerificationOmitsTokensWhenVerificationRequired() {
         when(userRepository.existsByEmailIgnoreCase("ahmed@zyntro.com")).thenReturn(false);
         when(userRepository.existsByPhone("+201001234567")).thenReturn(false);
         when(userRepository.save(any(User.class))).thenAnswer(inv -> {
@@ -93,18 +93,16 @@ class AuthServiceTest {
             u.setId(UUID.randomUUID());
             return u;
         });
-        when(jwtService.generateAccessToken(any(), eq(Role.CUSTOMER)))
-                .thenReturn(new JwtService.GeneratedToken("access-jwt", "jti-1", Instant.now().plusSeconds(900)));
 
         AuthResponse response = authService.register(
                 new RegisterRequest("Ahmed Ali", "  AHMED@ZYNTRO.COM ", "+201001234567", "Secret123!")
         );
 
-        assertThat(response.accessToken()).isEqualTo("access-jwt");
-        assertThat(response.refreshToken()).isNotBlank();
+        assertThat(response.accessToken()).isNull();
+        assertThat(response.refreshToken()).isNull();
         assertThat(response.user().email()).isEqualTo("ahmed@zyntro.com");
         assertThat(response.user().role()).isEqualTo(Role.CUSTOMER);
-        verify(refreshTokenRepository).save(any(RefreshToken.class));
+        verify(refreshTokenRepository, never()).save(any(RefreshToken.class));
         verify(emailVerificationService).sendVerificationForNewUser(any(User.class));
     }
 
@@ -206,6 +204,7 @@ class AuthServiceTest {
         user.setId(userId);
         user.setEmail("user@zyntro.com");
         user.setFullName("User");
+        user.setEmailVerified(true);
         user.setRole(Role.CUSTOMER);
 
         when(refreshTokenRepository.findByTokenHash(existing.getTokenHash())).thenReturn(Optional.of(existing));
@@ -265,6 +264,7 @@ class AuthServiceTest {
         user.setId(userId);
         user.setEmail("user@zyntro.com");
         user.setFullName("User");
+        user.setEmailVerified(true);
         user.setRole(Role.CUSTOMER);
 
         when(refreshTokenRepository.findByTokenHash(existing.getTokenHash())).thenReturn(Optional.of(existing));
@@ -276,6 +276,31 @@ class AuthServiceTest {
 
         assertThat(response.accessToken()).isEqualTo("grace-access");
         verify(refreshTokenRepository, never()).revokeFamilyByFamilyId(any(), any());
+    }
+
+    @Test
+    void refreshRejectsUnverifiedUserWhenVerificationRequired() {
+        UUID userId = UUID.randomUUID();
+        String rawRefresh = "unverified-refresh";
+        RefreshToken existing = new RefreshToken();
+        existing.setUserId(userId);
+        existing.setFamilyId(UUID.randomUUID());
+        existing.setTokenHash(TokenHashUtil.sha256Hex(rawRefresh));
+        existing.setExpiresAt(Instant.now().plusSeconds(3600));
+
+        User user = new User();
+        user.setId(userId);
+        user.setEmail("unverified@zyntro.com");
+        user.setEmailVerified(false);
+        user.setRole(Role.CUSTOMER);
+
+        when(refreshTokenRepository.findByTokenHash(existing.getTokenHash())).thenReturn(Optional.of(existing));
+        when(userRepository.findByIdAndDeletedFalse(userId)).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> authService.refresh(rawRefresh))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode", "status")
+                .containsExactly("EMAIL_NOT_VERIFIED", HttpStatus.FORBIDDEN);
     }
 
     @Test

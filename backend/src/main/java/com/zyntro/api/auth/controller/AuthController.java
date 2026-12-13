@@ -4,9 +4,12 @@ import com.zyntro.api.auth.dto.AuthResponse;
 import com.zyntro.api.auth.dto.LoginRequest;
 import com.zyntro.api.auth.dto.RefreshRequest;
 import com.zyntro.api.auth.dto.RegisterRequest;
+import com.zyntro.api.auth.security.JwtAuthenticationFilter;
 import com.zyntro.api.auth.security.ZyntroPrincipal;
 import com.zyntro.api.auth.service.AuthService;
 import com.zyntro.api.common.api.ApiResponse;
+import com.zyntro.api.common.exception.AppException;
+import com.zyntro.api.verification.ratelimit.VerificationRateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -27,14 +30,17 @@ public class AuthController {
 
     private final AuthService authService;
     private final AuthCookieHelper cookieHelper;
+    private final VerificationRateLimiter rateLimiter;
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<AuthResponse> register(
             @Valid @RequestBody RegisterRequest request,
             @RequestHeader(value = "X-Auth-Mode", required = false) String authMode,
+            HttpServletRequest httpRequest,
             HttpServletResponse response
     ) {
+        rateLimiter.checkIpLimit("register", extractClientIp(httpRequest));
         AuthResponse auth = authService.register(request);
         cookieHelper.maybeAttachCookies(authMode, response, auth);
         return ApiResponse.ok(auth, "Account registered successfully. Please check your email to verify your account.");
@@ -59,6 +65,12 @@ public class AuthController {
             HttpServletRequest httpRequest,
             HttpServletResponse response
     ) {
+        boolean hasBodyToken = request != null && request.refreshToken() != null && !request.refreshToken().isBlank();
+        if (!hasBodyToken && cookieHelper.hasRefreshCookie(httpRequest)
+                && !JwtAuthenticationFilter.CSRF_HEADER_VALUE.equalsIgnoreCase(
+                        httpRequest.getHeader(JwtAuthenticationFilter.CSRF_HEADER_NAME))) {
+            throw new AppException("CSRF_REQUIRED", "Missing required CSRF header for cookie refresh.", HttpStatus.FORBIDDEN);
+        }
         String refreshToken = cookieHelper.resolveRefreshToken(request, httpRequest);
         AuthResponse auth = authService.refresh(refreshToken);
         if (AuthCookieHelper.AUTH_MODE_COOKIE.equalsIgnoreCase(authMode)

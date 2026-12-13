@@ -7,14 +7,18 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.http.HttpStatus;
 
-import java.time.Duration;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -64,29 +68,56 @@ class RedisVerificationRateLimiterTest {
     }
 
     @Test
-    void consumesCooldownAndSetsWindowTtlOnFirstRequest() {
+    void consumesCooldownAndSetsWindowTtlAtomicallyViaLua() {
         when(redisTemplate.hasKey("verification:rl:cooldown:email:user@zyntro.com")).thenReturn(false);
         when(redisTemplate.opsForValue()).thenReturn(valueOps);
         when(valueOps.get("verification:rl:window:email:user@zyntro.com")).thenReturn(null);
-        when(valueOps.increment("verification:rl:window:email:user@zyntro.com")).thenReturn(1L);
+        when(redisTemplate.execute(
+                any(RedisScript.class),
+                eq(List.of("verification:rl:cooldown:email:user@zyntro.com", "verification:rl:window:email:user@zyntro.com")),
+                eq("60"),
+                eq("900")
+        )).thenReturn(1L);
 
         rateLimiter.checkAndConsume("email", "user@zyntro.com");
 
-        verify(valueOps).set("verification:rl:cooldown:email:user@zyntro.com", "1", Duration.ofSeconds(60));
-        verify(redisTemplate).expire("verification:rl:window:email:user@zyntro.com", Duration.ofMinutes(15));
+        verify(redisTemplate).execute(
+                any(RedisScript.class),
+                eq(List.of("verification:rl:cooldown:email:user@zyntro.com", "verification:rl:window:email:user@zyntro.com")),
+                eq("60"),
+                eq("900")
+        );
     }
 
     @Test
     void recordSendSetsCooldownAndIncrementsWindowWithoutThrowing() {
-        when(redisTemplate.opsForValue()).thenReturn(valueOps);
-        when(valueOps.increment("verification:rl:window:email:user@zyntro.com")).thenReturn(1L);
+        when(redisTemplate.execute(
+                any(RedisScript.class),
+                eq(List.of("verification:rl:cooldown:email:user@zyntro.com", "verification:rl:window:email:user@zyntro.com")),
+                eq("60"),
+                eq("900")
+        )).thenReturn(1L);
 
         assertThatCode(() -> rateLimiter.recordSend("email", "user@zyntro.com"))
                 .doesNotThrowAnyException();
 
         verify(redisTemplate, never()).hasKey("verification:rl:cooldown:email:user@zyntro.com");
-        verify(valueOps).set("verification:rl:cooldown:email:user@zyntro.com", "1", Duration.ofSeconds(60));
-        verify(valueOps).increment("verification:rl:window:email:user@zyntro.com");
-        verify(redisTemplate).expire("verification:rl:window:email:user@zyntro.com", Duration.ofMinutes(15));
+        verify(redisTemplate).execute(
+                any(RedisScript.class),
+                eq(List.of("verification:rl:cooldown:email:user@zyntro.com", "verification:rl:window:email:user@zyntro.com")),
+                eq("60"),
+                eq("900")
+        );
+    }
+
+    @Test
+    void throwsServiceUnavailableWhenRedisFails() {
+        when(redisTemplate.hasKey("verification:rl:cooldown:sms:+201001234567"))
+                .thenThrow(new RedisConnectionFailureException("Redis down"));
+
+        assertThatThrownBy(() -> rateLimiter.checkAndConsume("sms", "+201001234567"))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode", "status")
+                .containsExactly("SERVICE_UNAVAILABLE", HttpStatus.SERVICE_UNAVAILABLE);
     }
 }

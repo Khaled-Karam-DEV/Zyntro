@@ -34,7 +34,7 @@ export default function LoginPage() {
     try {
       const res = await zyntroApi.login({ email, password });
       if (res.data) {
-        setSession(res.data.accessToken, res.data.user);
+        setSession(res.data.user);
         router.push("/account");
       }
     } catch (err) {
@@ -83,7 +83,7 @@ export default function LoginPage() {
     try {
       const res = await zyntroApi.verifyLoginOtp(phone, otpCode);
       if (res.data) {
-        setSession(res.data.accessToken, res.data.user);
+        setSession(res.data.user);
         router.push("/account");
       }
     } catch (err) {
