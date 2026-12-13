@@ -15,7 +15,7 @@ public record SpecTemplateRequest(
         @Size(max = 500) String descriptionEn,
         @Size(max = 500) String descriptionAr,
         boolean active,
-        @NotEmpty List<@Valid SpecFieldRequest> fields,
+        @NotEmpty @Size(max = 100) List<@Valid SpecFieldRequest> fields,
         Long version
 ) {
     @AssertTrue(message = "slug must contain lowercase letters, numbers, and hyphens only")

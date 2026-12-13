@@ -141,6 +141,9 @@ public class CatalogCategoryService {
             if (!prev.contains(existing.getSlug())) {
                 prev.add(existing.getSlug());
             }
+            while (prev.size() > 10) {
+                prev.remove(0);
+            }
             existing.setPreviousSlugs(prev);
             existing.setSlug(nextSlug);
         }
@@ -195,9 +198,11 @@ public class CatalogCategoryService {
         return AdminCategoryDto.from(saved);
     }
 
-    public AdminCategoryDto setActive(String id, boolean active, boolean cascade) {
+    public AdminCategoryDto setActive(String id, boolean active, boolean cascade, Long version) {
         CategoryDocument node = categoryRepository.findById(id)
                 .orElseThrow(() -> new AppException("CATEGORY_NOT_FOUND", "Category not found.", HttpStatus.NOT_FOUND));
+
+        CatalogValidationSupport.verifyOptimisticVersion(version, node.getVersion());
 
         Instant now = Instant.now();
         node.setActive(active);

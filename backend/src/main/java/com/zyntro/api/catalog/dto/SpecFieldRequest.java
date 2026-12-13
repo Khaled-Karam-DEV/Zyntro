@@ -21,7 +21,7 @@ public record SpecFieldRequest(
         boolean required,
         boolean filterable,
         boolean comparable,
-        List<@Valid SpecOptionRequest> allowedValues,
+        @Size(max = 100) List<@Valid SpecOptionRequest> allowedValues,
         BigDecimal minValue,
         BigDecimal maxValue,
         int sortOrder

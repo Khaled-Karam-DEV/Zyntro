@@ -33,14 +33,18 @@ class CatalogBrandServiceTest {
     private CategoryRepository categoryRepository;
 
     private int evictions;
+    private String lastCacheKey;
+    private CatalogCacheService cache;
     private CatalogBrandService service;
 
     @BeforeEach
     void setUp() {
         evictions = 0;
-        CatalogCacheService cache = new CatalogCacheService() {
+        lastCacheKey = null;
+        cache = new CatalogCacheService() {
             @Override
             public <T> T getOrLoad(String keySuffix, TypeReference<T> typeRef, Supplier<T> loader) {
+                lastCacheKey = keySuffix;
                 return loader.get();
             }
 
@@ -71,6 +75,7 @@ class CatalogBrandServiceTest {
         List<BrandDto> brands = service.getActiveBrands("5g-flagships", "ar");
         assertEquals(1, brands.size());
         assertEquals("أبل", brands.get(0).name());
+        assertEquals("brands:ar:all", lastCacheKey);
     }
 
     @Test

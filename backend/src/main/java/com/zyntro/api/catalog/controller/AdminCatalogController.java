@@ -72,9 +72,10 @@ public class AdminCatalogController {
     public ApiResponse<AdminCategoryDto> setCategoryActive(
             @PathVariable String id,
             @RequestParam boolean active,
-            @RequestParam(defaultValue = "false") boolean cascade
+            @RequestParam(defaultValue = "false") boolean cascade,
+            @RequestParam(required = false) Long version
     ) {
-        return ApiResponse.ok(categoryService.setActive(id, active, cascade), "Category status updated.");
+        return ApiResponse.ok(categoryService.setActive(id, active, cascade, version), "Category status updated.");
     }
 
     @DeleteMapping("/categories/{id}")

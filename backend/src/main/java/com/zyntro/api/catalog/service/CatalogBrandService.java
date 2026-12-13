@@ -34,15 +34,26 @@ public class CatalogBrandService {
         boolean arabic = "ar".equals(locale);
 
         String cleanSlug = CatalogValidationSupport.cleanOptionalText(rawCategorySlug);
-        String cacheSlug = (cleanSlug == null || "all".equalsIgnoreCase(cleanSlug))
+        String targetCategory = (cleanSlug == null || "all".equalsIgnoreCase(cleanSlug))
                 ? "all"
                 : CatalogValidationSupport.normalizeSlug(cleanSlug);
 
-        return cacheService.getOrLoad(
-                "brands:" + locale + ":" + cacheSlug,
+        List<BrandDto> allBrands = cacheService.getOrLoad(
+                "brands:" + locale + ":all",
                 new TypeReference<List<BrandDto>>() {},
-                () -> loadActiveBrands(cacheSlug, arabic)
+                () -> brandRepository.findAllByActiveTrueOrderByFeaturedDescSortOrderAscNameEnAsc().stream()
+                        .map(b -> BrandDto.from(b, arabic))
+                        .toList()
         );
+        if ("all".equals(targetCategory)) {
+            return allBrands;
+        }
+
+        Set<String> targetSlugs = resolveCategoryAndAncestorSlugs(targetCategory);
+        return allBrands.stream()
+                .filter(brand -> brand.categorySlugs() != null
+                        && brand.categorySlugs().stream().anyMatch(targetSlugs::contains))
+                .toList();
     }
 
     public List<AdminBrandDto> listAllAdmin() {
@@ -127,20 +138,6 @@ public class CatalogBrandService {
 
         brandRepository.delete(existing);
         cacheService.evictAll();
-    }
-
-    private List<BrandDto> loadActiveBrands(String categorySlug, boolean arabic) {
-        List<BrandDocument> activeBrands = brandRepository.findAllByActiveTrueOrderByFeaturedDescSortOrderAscNameEnAsc();
-        if ("all".equals(categorySlug)) {
-            return activeBrands.stream().map(b -> BrandDto.from(b, arabic)).toList();
-        }
-
-        Set<String> targetSlugs = resolveCategoryAndAncestorSlugs(categorySlug);
-        return activeBrands.stream()
-                .filter(brand -> brand.getCategorySlugs() != null
-                        && brand.getCategorySlugs().stream().anyMatch(targetSlugs::contains))
-                .map(b -> BrandDto.from(b, arabic))
-                .toList();
     }
 
     private Set<String> resolveCategoryAndAncestorSlugs(String categorySlug) {

@@ -14,7 +14,7 @@ public record BrandRequest(
         @Size(max = 80) String countryOfOrigin,
         @Size(max = 240) String officialWarrantyEn,
         @Size(max = 240) String officialWarrantyAr,
-        List<@NotBlank @Size(max = 120) String> categorySlugs,
+        @Size(max = 100) List<@NotBlank @Size(max = 120) String> categorySlugs,
         boolean featured,
         int sortOrder,
         boolean active,

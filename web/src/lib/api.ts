@@ -440,11 +440,14 @@ export const zyntroApi = {
       body: JSON.stringify(body),
     }),
 
-  adminSetCategoryActive: (id: string, active: boolean, cascade = false) =>
-    request<AdminCatalogCategory>(
-      `/api/v1/admin/catalog/categories/${encodeURIComponent(id)}/active?active=${active}&cascade=${cascade}`,
+  adminSetCategoryActive: (id: string, active: boolean, cascade = false, version?: number | null) => {
+    const versionParam =
+      version !== null && version !== undefined ? `&version=${encodeURIComponent(String(version))}` : "";
+    return request<AdminCatalogCategory>(
+      `/api/v1/admin/catalog/categories/${encodeURIComponent(id)}/active?active=${active}&cascade=${cascade}${versionParam}`,
       { method: "PATCH" }
-    ),
+    );
+  },
 
   adminDeleteCategory: (id: string) =>
     request<void>(`/api/v1/admin/catalog/categories/${encodeURIComponent(id)}`, { method: "DELETE" }),

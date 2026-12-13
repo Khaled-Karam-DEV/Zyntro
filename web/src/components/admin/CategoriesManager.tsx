@@ -138,7 +138,7 @@ export function CategoriesManager({ categories, templates, onChanged, onFeedback
   async function handleToggleActive(cat: AdminCatalogCategory, cascade: boolean) {
     onFeedback(null, null);
     try {
-      await zyntroApi.adminSetCategoryActive(cat.id, !cat.active, cascade);
+      await zyntroApi.adminSetCategoryActive(cat.id, !cat.active, cascade, cat.version);
       onFeedback(`${!cat.active ? "Enabled" : "Disabled"} "${cat.slug}".`, null);
       await onChanged();
     } catch (err) {

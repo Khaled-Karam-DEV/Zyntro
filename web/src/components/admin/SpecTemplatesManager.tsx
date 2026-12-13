@@ -210,8 +210,15 @@ export function SpecTemplatesManager({ templates, categories, onChanged, onFeedb
     setDryRunResult(null);
     onFeedback(null, null);
     try {
-      const parsed = JSON.parse(dryRunJson) as Record<string, unknown>;
-      const res = await zyntroApi.adminValidateCategorySpecs(targetId, { specs: parsed, strict: true });
+      const parsed: unknown = JSON.parse(dryRunJson);
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+        onFeedback(null, 'Specs payload must be a JSON object (e.g. {"ram_gb": 12}).');
+        return;
+      }
+      const res = await zyntroApi.adminValidateCategorySpecs(targetId, {
+        specs: parsed as Record<string, unknown>,
+        strict: true,
+      });
       if (res.data) setDryRunResult(res.data);
     } catch (err) {
       onFeedback(null, extractErrorMessage(err, "Invalid JSON payload or validation error."));
