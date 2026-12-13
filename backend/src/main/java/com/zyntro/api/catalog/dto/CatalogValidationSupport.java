@@ -1,0 +1,87 @@
+package com.zyntro.api.catalog.dto;
+
+import com.zyntro.api.common.exception.AppException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpStatus;
+
+import java.util.Locale;
+import java.util.Objects;
+import java.util.regex.Pattern;
+
+/** Shared validation and normalization helpers for catalog slugs, field keys, URLs, and locales. */
+public final class CatalogValidationSupport {
+
+    private static final Pattern KEBAB_SLUG = Pattern.compile("^[a-z0-9]+(?:-[a-z0-9]+)*$");
+    private static final Pattern SNAKE_KEY = Pattern.compile("^[a-z][a-z0-9_]{1,63}$");
+
+    private CatalogValidationSupport() {
+    }
+
+    public static String normalizeLocale(String rawLocale) {
+        return rawLocale != null && "ar".equalsIgnoreCase(rawLocale.trim()) ? "ar" : "en";
+    }
+
+    public static String normalizeSlug(String rawSlug) {
+        if (rawSlug == null) {
+            throw new AppException("INVALID_SLUG", "Slug is required.", HttpStatus.BAD_REQUEST);
+        }
+        String normalized = rawSlug.trim().toLowerCase(Locale.ROOT);
+        if (!KEBAB_SLUG.matcher(normalized).matches()) {
+            throw new AppException(
+                    "INVALID_SLUG",
+                    "Slug '" + normalized + "' must use lowercase letters, numbers, and hyphens only.",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+        return normalized;
+    }
+
+    public static boolean isValidKebabSlug(String rawSlug) {
+        if (rawSlug == null) {
+            return false;
+        }
+        return KEBAB_SLUG.matcher(rawSlug.trim().toLowerCase(Locale.ROOT)).matches();
+    }
+
+    public static String normalizeSnakeKey(String rawKey) {
+        if (rawKey == null) {
+            throw new AppException("INVALID_SPEC_TEMPLATE", "Spec field key is required.", HttpStatus.BAD_REQUEST);
+        }
+        String normalized = rawKey.trim().toLowerCase(Locale.ROOT);
+        if (!SNAKE_KEY.matcher(normalized).matches()) {
+            throw new AppException(
+                    "INVALID_SPEC_TEMPLATE",
+                    "Field key '" + normalized + "' must start with a letter and use lowercase snake_case.",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+        return normalized;
+    }
+
+    public static boolean isSafeOptionalUrl(String url) {
+        if (url == null || url.isBlank()) {
+            return true;
+        }
+        String trimmed = url.trim();
+        if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.startsWith("/\\")) {
+            return true;
+        }
+        return trimmed.toLowerCase(Locale.ROOT).startsWith("https://");
+    }
+
+    public static String cleanOptionalText(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    public static void verifyOptimisticVersion(Long expectedVersion, Long actualVersion) {
+        if (expectedVersion != null && !Objects.equals(expectedVersion, actualVersion)) {
+            throw new OptimisticLockingFailureException(
+                    "Version mismatch: expected " + expectedVersion + " but current is " + actualVersion
+            );
+        }
+    }
+}

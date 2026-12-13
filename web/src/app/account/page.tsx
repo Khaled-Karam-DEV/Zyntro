@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ShieldCheck, ShieldAlert, LogOut, Smartphone } from "lucide-react";
+import { ShieldCheck, ShieldAlert, LogOut, Smartphone, Layers } from "lucide-react";
 import { AuthShell, inputClassName } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -137,6 +137,15 @@ export default function AccountPage() {
               </div>
             )}
           </form>
+        )}
+
+        {(user.role === "CATALOG_MANAGER" || user.role === "SUPER_ADMIN") && (
+          <Link href="/admin/catalog" className="block">
+            <Button variant="secondary" className="w-full">
+              <Layers className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.5} />
+              <span>Catalog studio</span>
+            </Button>
+          </Link>
         )}
 
         <Button

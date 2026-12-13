@@ -17,7 +17,7 @@ import {
   ProductItem,
   trendingProducts,
 } from "@/data/catalog";
-import { ApiClientError, MegaMenuNode, zyntroApi } from "@/lib/api";
+import { ApiClientError, CatalogBrand, CatalogCategoryDetail, MegaMenuNode, zyntroApi } from "@/lib/api";
 
 const PAGE_SIZE = 12;
 
@@ -57,8 +57,19 @@ function CategoriesContent() {
   });
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
+  const [brands, setBrands] = useState<CatalogBrand[]>([]);
+  const [brandState, setBrandState] = useState<{ dept: string; slug: string | null }>({
+    dept: requestedDept,
+    slug: null,
+  });
+  const [categoryDetail, setCategoryDetail] = useState<CatalogCategoryDetail | null>(null);
 
   const page = pageState.dept === requestedDept ? pageState.page : 0;
+  const selectedBrandSlug = brandState.dept === requestedDept ? brandState.slug : null;
+  const selectedBrand = useMemo(
+    () => brands.find((b) => b.slug === selectedBrandSlug) ?? null,
+    [brands, selectedBrandSlug]
+  );
 
   const { dept: activeDept } = useMemo(() => {
     if (requestedDept === "all") {
@@ -122,13 +133,58 @@ function CategoriesContent() {
     };
   }, [locale, page, requestedDept]);
 
-  const visibleItems = useMemo(
-    () => filterProductsByQuery(items, searchQuery),
-    [items, searchQuery]
-  );
+  useEffect(() => {
+    let active = true;
+    zyntroApi
+      .getCatalogBrands(requestedDept, locale)
+      .then((res) => {
+        if (active && res.data) {
+          setBrands(res.data);
+        }
+      })
+      .catch(() => {
+        if (active) setBrands([]);
+      });
+
+    if (requestedDept === "all") {
+      setCategoryDetail(null);
+      return () => {
+        active = false;
+      };
+    }
+
+    zyntroApi
+      .getCatalogCategoryDetail(requestedDept, locale)
+      .then((res) => {
+        if (active && res.data) {
+          setCategoryDetail(res.data);
+        }
+      })
+      .catch(() => {
+        if (active) setCategoryDetail(null);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [locale, requestedDept]);
+
+  const visibleItems = useMemo(() => {
+    const byQuery = filterProductsByQuery(items, searchQuery);
+    if (!selectedBrand) {
+      return byQuery;
+    }
+    const targetSlug = selectedBrand.slug.toLowerCase();
+    const targetName = selectedBrand.name.toLowerCase();
+    return byQuery.filter((p) => {
+      const b = p.brand.toLowerCase();
+      return b === targetSlug || b === targetName;
+    });
+  }, [items, searchQuery, selectedBrand]);
 
   const selectCategory = (slug: string) => {
     setPageState({ dept: slug, page: 0 });
+    setBrandState({ dept: slug, slug: null });
     if (slug === "all") {
       router.push("/categories");
     } else {
@@ -156,10 +212,10 @@ function CategoriesContent() {
             <span className="text-[var(--text-secondary)]">{t.categoriesTitle}</span>
           </nav>
           <h1 className="text-2xl font-medium tracking-[-0.02em] text-[var(--text-primary)] sm:text-3xl">
-            {activeDept ? activeDept.name : t.allDepartments}
+            {categoryDetail?.name ?? (activeDept ? activeDept.name : t.allDepartments)}
           </h1>
           <p className="mt-1 text-sm font-normal text-[var(--text-secondary)]">
-            {t.categoriesSubtitle}
+            {categoryDetail?.description || t.categoriesSubtitle}
           </p>
         </div>
 
@@ -238,6 +294,77 @@ function CategoriesContent() {
               </React.Fragment>
             );
           })}
+        </div>
+      )}
+
+      {/* Official Brands Filter Strip */}
+      {brands.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-[var(--text-muted)] me-1">{t.officialBrands}:</span>
+          <button
+            type="button"
+            onClick={() => setBrandState({ dept: requestedDept, slug: null })}
+            className={`rounded-[8px] border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
+              !selectedBrandSlug
+                ? "border-[var(--border-strong)] bg-[var(--bg-raised)] text-[var(--text-primary)]"
+                : "border-[var(--border-hairline)] bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            }`}
+          >
+            {t.allBrands}
+          </button>
+          {brands.map((brand) => {
+            const active = selectedBrandSlug === brand.slug;
+            return (
+              <button
+                key={brand.id}
+                type="button"
+                title={brand.officialWarranty ?? undefined}
+                onClick={() => setBrandState({ dept: requestedDept, slug: active ? null : brand.slug })}
+                className={`rounded-[8px] border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
+                  active
+                    ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                    : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {brand.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Resolved Dynamic Spec Template Summary */}
+      {categoryDetail?.resolvedSpecTemplate && (
+        <div className="mt-4 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-[var(--text-primary)]">
+                {t.keySpecsLabel}: {categoryDetail.resolvedSpecTemplate.name}
+              </span>
+              {categoryDetail.inheritedFromCategorySlug && (
+                <span className="rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-raised)] px-2 py-0.5 text-[11px] text-[var(--text-muted)]">
+                  {t.inheritedFrom} {categoryDetail.inheritedFromCategorySlug}
+                </span>
+              )}
+            </div>
+            <span className="font-mono-tabular text-[11px] text-[var(--text-muted)]">
+              v{categoryDetail.resolvedSpecTemplate.schemaVersion}
+            </span>
+          </div>
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {categoryDetail.resolvedSpecTemplate.fields.slice(0, 8).map((field) => (
+              <span
+                key={field.key}
+                className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1 text-[11px] text-[var(--text-secondary)]"
+              >
+                <span>{field.label}</span>
+                {field.unit && <span className="text-[var(--text-muted)]">({field.unit})</span>}
+                {field.filterable && (
+                  <span className="text-[10px] text-[var(--accent)]">· {t.filterableLabel}</span>
+                )}
+              </span>
+            ))}
+          </div>
         </div>
       )}
 

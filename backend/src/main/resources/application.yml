@@ -30,6 +30,7 @@ spring:
   data:
     mongodb:
       uri: mongodb://${MONGO_USER:zyntro_mongo}:${MONGO_PASSWORD}@${MONGO_HOST:localhost}:${MONGO_PORT:27018}/${MONGO_DB:zyntro_catalog}?authSource=admin
+      auto-index-creation: true
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
@@ -101,3 +102,7 @@ zyntro:
       mega-menu-ttl-seconds: 900
       lock-ttl-seconds: 5
       jitter-max-seconds: 15
+  catalog:
+    seed-enabled: ${ZYNTRO_CATALOG_SEED_ENABLED:true}
+    cache:
+      ttl-seconds: 600

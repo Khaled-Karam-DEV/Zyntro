@@ -81,6 +81,172 @@ export interface PagedResponse<T> {
   hasPrevious: boolean;
 }
 
+export type SpecFieldType = "TEXT" | "NUMBER" | "BOOLEAN" | "ENUM" | "MULTI_ENUM";
+
+export interface CatalogCategoryNode {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  iconKey: string;
+  imageUrl: string | null;
+  level: number;
+  specTemplateId: string | null;
+  productCount: number;
+  sortOrder: number;
+  children: CatalogCategoryNode[];
+}
+
+export interface CatalogSpecOption {
+  value: string;
+  label: string;
+  deprecated: boolean;
+}
+
+export interface CatalogSpecField {
+  key: string;
+  label: string;
+  group: string;
+  dataType: SpecFieldType;
+  unit: string | null;
+  required: boolean;
+  filterable: boolean;
+  comparable: boolean;
+  allowedValues: CatalogSpecOption[];
+  minValue: number | null;
+  maxValue: number | null;
+  sortOrder: number;
+}
+
+export interface CatalogSpecTemplate {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  schemaVersion: number;
+  fields: CatalogSpecField[];
+}
+
+export interface CatalogBrand {
+  id: string;
+  slug: string;
+  name: string;
+  logoUrl: string | null;
+  countryOfOrigin: string | null;
+  officialWarranty: string | null;
+  categorySlugs: string[];
+  featured: boolean;
+  sortOrder: number;
+}
+
+export interface CatalogCategoryDetail {
+  id: string;
+  slug: string;
+  canonicalSlug: string;
+  parentId: string | null;
+  level: number;
+  name: string;
+  description: string | null;
+  iconKey: string;
+  imageUrl: string | null;
+  productCount: number;
+  resolvedSpecTemplate: CatalogSpecTemplate | null;
+  inheritedFromCategorySlug: string | null;
+  brands: CatalogBrand[];
+  children: CatalogCategoryNode[];
+}
+
+export interface AdminCatalogCategory {
+  id: string;
+  slug: string;
+  previousSlugs: string[];
+  parentId: string | null;
+  ancestors: string[];
+  level: number;
+  nameEn: string;
+  nameAr: string;
+  descriptionEn: string | null;
+  descriptionAr: string | null;
+  iconKey: string;
+  imageUrl: string | null;
+  specTemplateId: string | null;
+  productCount: number;
+  sortOrder: number;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+  version: number | null;
+}
+
+export interface AdminCatalogBrand {
+  id: string;
+  slug: string;
+  nameEn: string;
+  nameAr: string;
+  logoUrl: string | null;
+  countryOfOrigin: string | null;
+  officialWarrantyEn: string | null;
+  officialWarrantyAr: string | null;
+  categorySlugs: string[];
+  productCount: number;
+  featured: boolean;
+  sortOrder: number;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+  version: number | null;
+}
+
+export interface AdminSpecOptionInput {
+  value: string;
+  labelEn: string;
+  labelAr: string;
+  deprecated: boolean;
+}
+
+export interface AdminSpecFieldInput {
+  key: string;
+  labelEn: string;
+  labelAr: string;
+  groupEn: string;
+  groupAr: string;
+  dataType: SpecFieldType;
+  unitEn: string | null;
+  unitAr: string | null;
+  required: boolean;
+  filterable: boolean;
+  comparable: boolean;
+  allowedValues: AdminSpecOptionInput[];
+  minValue: number | null;
+  maxValue: number | null;
+  sortOrder: number;
+}
+
+export interface AdminSpecTemplate {
+  id: string;
+  slug: string;
+  nameEn: string;
+  nameAr: string;
+  descriptionEn: string | null;
+  descriptionAr: string | null;
+  schemaVersion: number;
+  active: boolean;
+  fields: AdminSpecFieldInput[];
+  createdAt: string;
+  updatedAt: string;
+  version: number | null;
+}
+
+export interface SpecValidationResult {
+  valid: boolean;
+  categorySlug: string;
+  specTemplateSlug: string;
+  schemaVersion: number;
+  inheritedFromCategorySlug: string | null;
+  fieldErrors: Record<string, string>;
+  warnings: string[];
+}
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
 export class ApiClientError extends Error {
@@ -204,4 +370,173 @@ export const zyntroApi = {
     request<PagedResponse<FlashDealItem>>(
       `/api/v1/categories/${encodeURIComponent(slug)}/items?locale=${encodeURIComponent(locale)}&page=${page}&size=${size}`
     ),
+
+  getCatalogTree: (locale: string) =>
+    request<CatalogCategoryNode[]>(`/api/v1/catalog/categories/tree?locale=${encodeURIComponent(locale)}`),
+
+  getCatalogCategoryDetail: (slug: string, locale: string) =>
+    request<CatalogCategoryDetail>(
+      `/api/v1/catalog/categories/${encodeURIComponent(slug)}?locale=${encodeURIComponent(locale)}`
+    ),
+
+  getCatalogBrands: (category: string | undefined, locale: string) => {
+    const query = category && category !== "all"
+      ? `category=${encodeURIComponent(category)}&locale=${encodeURIComponent(locale)}`
+      : `locale=${encodeURIComponent(locale)}`;
+    return request<CatalogBrand[]>(`/api/v1/catalog/brands?${query}`);
+  },
+
+  getCatalogSpecTemplates: (locale: string) =>
+    request<CatalogSpecTemplate[]>(`/api/v1/catalog/spec-templates?locale=${encodeURIComponent(locale)}`),
+
+  adminListCategories: () => request<AdminCatalogCategory[]>("/api/v1/admin/catalog/categories"),
+
+  adminCreateCategory: (body: {
+    slug: string;
+    parentId?: string | null;
+    nameEn: string;
+    nameAr: string;
+    descriptionEn?: string | null;
+    descriptionAr?: string | null;
+    iconKey: string;
+    imageUrl?: string | null;
+    specTemplateId?: string | null;
+    sortOrder: number;
+    active: boolean;
+  }) =>
+    request<AdminCatalogCategory>("/api/v1/admin/catalog/categories", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  adminUpdateCategory: (
+    id: string,
+    body: {
+      slug: string;
+      parentId?: string | null;
+      nameEn: string;
+      nameAr: string;
+      descriptionEn?: string | null;
+      descriptionAr?: string | null;
+      iconKey: string;
+      imageUrl?: string | null;
+      specTemplateId?: string | null;
+      sortOrder: number;
+      active: boolean;
+      version?: number | null;
+    }
+  ) =>
+    request<AdminCatalogCategory>(`/api/v1/admin/catalog/categories/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+
+  adminMoveCategory: (
+    id: string,
+    body: { newParentId?: string | null; sortOrder?: number | null; version?: number | null }
+  ) =>
+    request<AdminCatalogCategory>(`/api/v1/admin/catalog/categories/${encodeURIComponent(id)}/move`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+
+  adminSetCategoryActive: (id: string, active: boolean, cascade = false) =>
+    request<AdminCatalogCategory>(
+      `/api/v1/admin/catalog/categories/${encodeURIComponent(id)}/active?active=${active}&cascade=${cascade}`,
+      { method: "PATCH" }
+    ),
+
+  adminDeleteCategory: (id: string) =>
+    request<void>(`/api/v1/admin/catalog/categories/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+  adminValidateCategorySpecs: (
+    id: string,
+    body: { specs: Record<string, unknown>; strict?: boolean }
+  ) =>
+    request<SpecValidationResult>(
+      `/api/v1/admin/catalog/categories/${encodeURIComponent(id)}/validate-specs`,
+      { method: "POST", body: JSON.stringify(body) }
+    ),
+
+  adminListBrands: () => request<AdminCatalogBrand[]>("/api/v1/admin/catalog/brands"),
+
+  adminCreateBrand: (body: {
+    slug: string;
+    nameEn: string;
+    nameAr: string;
+    logoUrl?: string | null;
+    countryOfOrigin?: string | null;
+    officialWarrantyEn?: string | null;
+    officialWarrantyAr?: string | null;
+    categorySlugs: string[];
+    featured: boolean;
+    sortOrder: number;
+    active: boolean;
+  }) =>
+    request<AdminCatalogBrand>("/api/v1/admin/catalog/brands", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  adminUpdateBrand: (
+    id: string,
+    body: {
+      slug: string;
+      nameEn: string;
+      nameAr: string;
+      logoUrl?: string | null;
+      countryOfOrigin?: string | null;
+      officialWarrantyEn?: string | null;
+      officialWarrantyAr?: string | null;
+      categorySlugs: string[];
+      featured: boolean;
+      sortOrder: number;
+      active: boolean;
+      version?: number | null;
+    }
+  ) =>
+    request<AdminCatalogBrand>(`/api/v1/admin/catalog/brands/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+
+  adminDeleteBrand: (id: string) =>
+    request<void>(`/api/v1/admin/catalog/brands/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+  adminListSpecTemplates: () => request<AdminSpecTemplate[]>("/api/v1/admin/catalog/spec-templates"),
+
+  adminCreateSpecTemplate: (body: {
+    slug: string;
+    nameEn: string;
+    nameAr: string;
+    descriptionEn?: string | null;
+    descriptionAr?: string | null;
+    active: boolean;
+    fields: AdminSpecFieldInput[];
+  }) =>
+    request<AdminSpecTemplate>("/api/v1/admin/catalog/spec-templates", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  adminUpdateSpecTemplate: (
+    id: string,
+    body: {
+      slug: string;
+      nameEn: string;
+      nameAr: string;
+      descriptionEn?: string | null;
+      descriptionAr?: string | null;
+      active: boolean;
+      fields: AdminSpecFieldInput[];
+      version?: number | null;
+    }
+  ) =>
+    request<AdminSpecTemplate>(`/api/v1/admin/catalog/spec-templates/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+
+  adminDeleteSpecTemplate: (id: string) =>
+    request<void>(`/api/v1/admin/catalog/spec-templates/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };

@@ -59,6 +59,129 @@ class PagedProductsResult {
   final bool hasPrevious;
 }
 
+class CatalogBrandItem {
+  const CatalogBrandItem({
+    required this.id,
+    required this.slug,
+    required this.name,
+    this.officialWarranty,
+    required this.featured,
+  });
+
+  final String id;
+  final String slug;
+  final String name;
+  final String? officialWarranty;
+  final bool featured;
+
+  factory CatalogBrandItem.fromJson(Map<String, dynamic> json) {
+    return CatalogBrandItem(
+      id: (json['id'] as String?) ?? '',
+      slug: (json['slug'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      officialWarranty: json['officialWarranty'] as String?,
+      featured: json['featured'] as bool? ?? false,
+    );
+  }
+}
+
+class CatalogSpecField {
+  const CatalogSpecField({
+    required this.key,
+    required this.label,
+    required this.dataType,
+    this.unit,
+    required this.filterable,
+    required this.requiredField,
+  });
+
+  final String key;
+  final String label;
+  final String dataType;
+  final String? unit;
+  final bool filterable;
+  final bool requiredField;
+
+  factory CatalogSpecField.fromJson(Map<String, dynamic> json) {
+    return CatalogSpecField(
+      key: (json['key'] as String?) ?? '',
+      label: (json['label'] as String?) ?? '',
+      dataType: (json['dataType'] as String?) ?? 'TEXT',
+      unit: json['unit'] as String?,
+      filterable: json['filterable'] as bool? ?? false,
+      requiredField: json['required'] as bool? ?? false,
+    );
+  }
+}
+
+class CatalogSpecTemplate {
+  const CatalogSpecTemplate({
+    required this.id,
+    required this.slug,
+    required this.name,
+    required this.schemaVersion,
+    required this.fields,
+  });
+
+  final String id;
+  final String slug;
+  final String name;
+  final int schemaVersion;
+  final List<CatalogSpecField> fields;
+
+  factory CatalogSpecTemplate.fromJson(Map<String, dynamic> json) {
+    final rawFields = json['fields'] as List<dynamic>? ?? const [];
+    return CatalogSpecTemplate(
+      id: (json['id'] as String?) ?? '',
+      slug: (json['slug'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      schemaVersion: (json['schemaVersion'] as num?)?.toInt() ?? 1,
+      fields: rawFields
+          .whereType<Map<String, dynamic>>()
+          .map(CatalogSpecField.fromJson)
+          .toList(),
+    );
+  }
+}
+
+class CatalogCategoryDetail {
+  const CatalogCategoryDetail({
+    required this.id,
+    required this.slug,
+    required this.canonicalSlug,
+    required this.name,
+    this.resolvedSpecTemplate,
+    this.inheritedFromCategorySlug,
+    required this.brands,
+  });
+
+  final String id;
+  final String slug;
+  final String canonicalSlug;
+  final String name;
+  final CatalogSpecTemplate? resolvedSpecTemplate;
+  final String? inheritedFromCategorySlug;
+  final List<CatalogBrandItem> brands;
+
+  factory CatalogCategoryDetail.fromJson(Map<String, dynamic> json) {
+    final rawTemplate = json['resolvedSpecTemplate'] as Map<String, dynamic>?;
+    final rawBrands = json['brands'] as List<dynamic>? ?? const [];
+    return CatalogCategoryDetail(
+      id: (json['id'] as String?) ?? '',
+      slug: (json['slug'] as String?) ?? '',
+      canonicalSlug: (json['canonicalSlug'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      resolvedSpecTemplate:
+          rawTemplate == null ? null : CatalogSpecTemplate.fromJson(rawTemplate),
+      inheritedFromCategorySlug: json['inheritedFromCategorySlug'] as String?,
+      brands: rawBrands
+          .whereType<Map<String, dynamic>>()
+          .map(CatalogBrandItem.fromJson)
+          .toList(),
+    );
+  }
+}
+
 class ApiException implements Exception {
   ApiException(this.errorCode, this.message);
   final String errorCode;
@@ -225,6 +348,33 @@ class ZyntroApiClient {
         .whereType<Map<String, dynamic>>()
         .map(MegaMenuNodeItem.fromJson)
         .toList();
+  }
+
+  Future<List<CatalogBrandItem>> fetchCatalogBrands({
+    String? categorySlug,
+    required String locale,
+  }) async {
+    final hasCategory = categorySlug != null && categorySlug.isNotEmpty && categorySlug != 'all';
+    final query = hasCategory
+        ? 'category=${Uri.encodeQueryComponent(categorySlug)}&locale=${Uri.encodeQueryComponent(locale)}'
+        : 'locale=${Uri.encodeQueryComponent(locale)}';
+    final res = await _get('/api/v1/catalog/brands?$query');
+    final list = res['data'] as List<dynamic>? ?? const [];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(CatalogBrandItem.fromJson)
+        .toList();
+  }
+
+  Future<CatalogCategoryDetail> fetchCategoryDetail({
+    required String slug,
+    required String locale,
+  }) async {
+    final safeSlug = Uri.encodeComponent(slug);
+    final res = await _get(
+      '/api/v1/catalog/categories/$safeSlug?locale=${Uri.encodeQueryComponent(locale)}',
+    );
+    return CatalogCategoryDetail.fromJson(res['data'] as Map<String, dynamic>);
   }
 
   Future<PagedProductsResult> fetchCategoryItems({

@@ -65,6 +65,13 @@ export const dictionary = {
     ariaCart: "Shopping cart",
     ariaToggleMenu: "Toggle menu",
     ariaWishlist: "Toggle wishlist",
+    allBrands: "All brands",
+    officialBrands: "Official brands",
+    keySpecsLabel: "Spec template",
+    inheritedFrom: "Inherited from",
+    filterableLabel: "Filterable",
+    requiredLabel: "Required",
+    catalogAdminLink: "Catalog studio",
   },
   ar: {
     brandName: "Zyntro",
@@ -130,6 +137,13 @@ export const dictionary = {
     ariaCart: "سلة التسوق",
     ariaToggleMenu: "فتح أو إغلاق القائمة",
     ariaWishlist: "إضافة إلى المفضلة",
+    allBrands: "كل الماركات",
+    officialBrands: "الماركات المعتمدة",
+    keySpecsLabel: "قالب المواصفات",
+    inheritedFrom: "موروث من",
+    filterableLabel: "قابل للتصفية",
+    requiredLabel: "إلزامي",
+    catalogAdminLink: "إدارة الكتالوج",
   },
 } as const;
 

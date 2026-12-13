@@ -60,6 +60,62 @@ MockClient _createMockHttpClient() {
         200,
       );
     }
+    if (request.url.path == '/api/v1/catalog/brands') {
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': [
+            {
+              'id': 'b-1',
+              'slug': 'samsung',
+              'name': request.url.queryParameters['locale'] == 'ar' ? 'سامسونج' : 'Samsung',
+              'officialWarranty': '1-year official warranty',
+              'categorySlugs': ['phones'],
+              'featured': true,
+              'sortOrder': 1,
+            }
+          ],
+          'timestamp': '2026-12-13T18:00:00Z',
+        }),
+        200,
+      );
+    }
+    if (request.url.path == '/api/v1/catalog/categories/phones') {
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': {
+            'id': 'phones',
+            'slug': 'phones',
+            'canonicalSlug': 'phones',
+            'name': 'Smartphones',
+            'resolvedSpecTemplate': {
+              'id': 'tmpl-1',
+              'slug': 'smartphone-specs',
+              'name': 'Smartphone specifications',
+              'schemaVersion': 1,
+              'fields': [
+                {
+                  'key': 'ram_gb',
+                  'label': 'RAM memory',
+                  'group': 'Performance',
+                  'dataType': 'NUMBER',
+                  'unit': 'GB',
+                  'required': true,
+                  'filterable': true,
+                  'comparable': true,
+                }
+              ],
+            },
+            'inheritedFromCategorySlug': null,
+            'brands': [],
+            'children': [],
+          },
+          'timestamp': '2026-12-13T18:00:00Z',
+        }),
+        200,
+      );
+    }
     return http.Response('{"success":false,"errorCode":"NOT_FOUND","message":"Not found"}', 404);
   });
 }
@@ -78,6 +134,14 @@ void main() {
     expect(paged.items.first.titleEn, 'Galaxy S25 Ultra');
     expect(paged.items.first.badgeEn, '-8%');
     expect(paged.totalItems, 1);
+
+    final brands = await client.fetchCatalogBrands(categorySlug: 'phones', locale: 'en');
+    expect(brands, hasLength(1));
+    expect(brands.first.slug, 'samsung');
+
+    final detail = await client.fetchCategoryDetail(slug: 'phones', locale: 'en');
+    expect(detail.resolvedSpecTemplate?.slug, 'smartphone-specs');
+    expect(detail.resolvedSpecTemplate?.fields.first.key, 'ram_gb');
 
     client.close();
   });
@@ -110,7 +174,14 @@ void main() {
 
     expect(find.text('Departments'), findsOneWidget);
     expect(find.text('All departments'), findsOneWidget);
+    expect(find.text('All brands'), findsOneWidget);
+    expect(find.text('Samsung'), findsNWidgets(2));
     expect(find.text('Galaxy S25 Ultra'), findsOneWidget);
+
+    await tester.tap(find.text('Smartphones'));
+    await tester.pumpAndSettle();
+    expect(find.text('Spec template: Smartphone specifications'), findsOneWidget);
+    expect(find.text('RAM memory (GB)'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('Page 1 of 1'),

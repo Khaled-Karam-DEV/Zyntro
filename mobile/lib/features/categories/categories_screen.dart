@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/network/zyntro_api_client.dart';
 import '../../core/state/app_state.dart';
@@ -29,6 +30,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   List<MegaMenuNodeItem> _menuNodes = const [];
   List<ProductModel> _items = const [];
+  List<CatalogBrandItem> _brands = const [];
+  CatalogCategoryDetail? _categoryDetail;
+  String? _selectedBrandSlug;
   String _selectedSlug = 'all';
   int _page = 0;
   int _totalPages = 1;
@@ -141,12 +145,17 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   Future<void> _loadItems() async {
     final locale = widget.appState.locale.languageCode;
+    final slug = _selectedSlug;
     final seq = ++_requestSeq;
 
     setState(() => _loading = true);
+
+    // Fetch live MongoDB brands & resolved spec template alongside items without blocking offline fallback.
+    unawaited(_loadCatalogMetadata(slug, locale, seq));
+
     try {
       final result = await _api.fetchCategoryItems(
-        slug: _selectedSlug,
+        slug: slug,
         locale: locale,
         page: _page,
         size: _pageSize,
@@ -160,7 +169,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       });
     } catch (_) {
       if (!mounted || seq != _requestSeq) return;
-      final fallback = _buildFallbackItems(_selectedSlug, _page);
+      final fallback = _buildFallbackItems(slug, _page);
       setState(() {
         _items = fallback.items;
         _totalPages = fallback.totalPages;
@@ -170,10 +179,32 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     }
   }
 
+  Future<void> _loadCatalogMetadata(String slug, String locale, int seq) async {
+    try {
+      final brandsFuture = _api.fetchCatalogBrands(categorySlug: slug, locale: locale);
+      final detailFuture = slug == 'all'
+          ? Future<CatalogCategoryDetail?>.value(null)
+          : _api.fetchCategoryDetail(slug: slug, locale: locale);
+      final results = await Future.wait([brandsFuture, detailFuture]);
+      if (!mounted || seq != _requestSeq) return;
+      setState(() {
+        _brands = results[0] as List<CatalogBrandItem>;
+        _categoryDetail = results[1] as CatalogCategoryDetail?;
+      });
+    } catch (_) {
+      if (!mounted || seq != _requestSeq) return;
+      setState(() {
+        _brands = const [];
+        _categoryDetail = null;
+      });
+    }
+  }
+
   void _selectSlug(String slug) {
     if (_selectedSlug == slug && _page == 0) return;
     setState(() {
       _selectedSlug = slug;
+      _selectedBrandSlug = null;
       _page = 0;
     });
     _loadItems();
@@ -195,6 +226,18 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final accent = isDark ? ZyntroColors.primaryDark : ZyntroColors.primary;
     final raised = isDark ? ZyntroColors.darkRaised : ZyntroColors.lightRaised;
     final activeDept = _findParentDepartment(_selectedSlug);
+    final selectedBrand = _brands
+        .where((b) => b.slug == _selectedBrandSlug)
+        .cast<CatalogBrandItem?>()
+        .firstWhere((_) => true, orElse: () => null);
+    final displayedItems = selectedBrand == null
+        ? _items
+        : _items.where((p) {
+            final brandLower = p.brand.toLowerCase();
+            return brandLower == selectedBrand.slug.toLowerCase() ||
+                brandLower == selectedBrand.name.toLowerCase();
+          }).toList();
+    final specTemplate = _categoryDetail?.resolvedSpecTemplate;
 
     return CustomScrollView(
       slivers: [
@@ -287,6 +330,80 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                     ),
                   ),
                 ],
+                if (_brands.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    height: 30,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        _SubChipButton(
+                          label: isAr ? 'كل الماركات' : 'All brands',
+                          selected: _selectedBrandSlug == null,
+                          raised: raised,
+                          borderColor: borderColor,
+                          onTap: () => setState(() => _selectedBrandSlug = null),
+                        ),
+                        const SizedBox(width: 8),
+                        for (final brand in _brands) ...[
+                          _SubChipButton(
+                            label: brand.name,
+                            selected: _selectedBrandSlug == brand.slug,
+                            raised: raised,
+                            borderColor: borderColor,
+                            onTap: () => setState(() {
+                              _selectedBrandSlug =
+                                  _selectedBrandSlug == brand.slug ? null : brand.slug;
+                            }),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+                if (specTemplate != null && specTemplate.fields.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    isAr
+                        ? 'قالب المواصفات: ${specTemplate.name}'
+                        : 'Spec template: ${specTemplate.name}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      color: muted,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    height: 28,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        for (final field in specTemplate.fields.take(6)) ...[
+                          Container(
+                            padding: const EdgeInsetsDirectional.symmetric(
+                              horizontal: 9,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: raised,
+                              borderRadius: BorderRadius.circular(ZyntroRadii.button),
+                              border: Border.all(color: borderColor),
+                            ),
+                            child: Text(
+                              field.unit == null
+                                  ? field.label
+                                  : '${field.label} (${field.unit})',
+                              style: TextStyle(fontSize: 11, color: muted),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -297,7 +414,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               ? const SliverToBoxAdapter(
                   child: ZyntroProductGridSkeleton(itemCount: 6),
                 )
-              : _items.isEmpty
+              : displayedItems.isEmpty
                   ? SliverToBoxAdapter(
                       child: Container(
                         padding: const EdgeInsetsDirectional.all(24),
@@ -326,7 +443,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                       ),
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
-                          final product = _items[index];
+                          final product = displayedItems[index];
                           return StaggeredFadeIn(
                             key: ValueKey('$_selectedSlug-$_page-${product.id}'),
                             index: index,
@@ -337,7 +454,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                             ),
                           );
                         },
-                        childCount: _items.length,
+                        childCount: displayedItems.length,
                       ),
                     ),
         ),
