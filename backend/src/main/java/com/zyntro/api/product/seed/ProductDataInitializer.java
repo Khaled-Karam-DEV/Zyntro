@@ -16,6 +16,7 @@ import com.zyntro.api.product.domain.ProductStatus;
 import com.zyntro.api.product.domain.ProductVariant;
 import com.zyntro.api.product.repository.ProductRepository;
 import com.zyntro.api.product.seed.ProductSeedCatalog.SeedProductEntry;
+import com.zyntro.api.product.service.ProductService;
 import com.zyntro.api.review.domain.ProductReview;
 import com.zyntro.api.review.domain.ReviewStatus;
 import com.zyntro.api.review.repository.ProductReviewRepository;
@@ -36,6 +37,8 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -45,7 +48,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -185,7 +187,10 @@ public class ProductDataInitializer implements ApplicationRunner {
                             .sortOrder(m)
                             .primary(m == 0)
                             .build());
-                    uploadTasks.add(new UploadWorkItem(key, item.bytes(), item.contentType(), true, null, null, null, null, 0, 0));
+                    uploadTasks.add(new UploadWorkItem(
+                            key, item.filePath(), item.contentType(), true,
+                            null, null, null, null, 0, 0
+                    ));
                 }
                 doc.setGallery(realGallery);
                 String primaryKey = realGallery.get(0).getObjectKey();
@@ -221,16 +226,23 @@ public class ProductDataInitializer implements ApplicationRunner {
                         continue;
                     }
                     futures.add(CompletableFuture.runAsync(() -> {
-                        byte[] payload = task.localRealFile()
-                                ? task.bytes()
-                                : SeedProductImageGenerator.generateProductPng(
-                                        task.track(),
-                                        task.brandName(),
-                                        task.productName(),
-                                        task.specHighlight(),
-                                        task.view(),
-                                        task.paletteSeed()
-                                );
+                        byte[] payload;
+                        if (task.localRealFile()) {
+                            try {
+                                payload = Files.readAllBytes(task.filePath());
+                            } catch (IOException ex) {
+                                throw new UncheckedIOException("Failed to read seed media " + task.filePath(), ex);
+                            }
+                        } else {
+                            payload = SeedProductImageGenerator.generateProductPng(
+                                    task.track(),
+                                    task.brandName(),
+                                    task.productName(),
+                                    task.specHighlight(),
+                                    task.view(),
+                                    task.paletteSeed()
+                            );
+                        }
                         mediaStorageService.putSeedObject(task.objectKey(), payload, task.contentType());
                         uploadedCount.incrementAndGet();
                     }, pool));
@@ -254,37 +266,24 @@ public class ProductDataInitializer implements ApplicationRunner {
     }
 
     private void resyncExistingPostgresReviews() {
-        List<ProductReview> allReviews = reviewRepository.findAll();
-        if (allReviews == null || allReviews.isEmpty()) {
+        List<UUID> productIds = reviewRepository.findDistinctProductIds();
+        if (productIds == null || productIds.isEmpty()) {
             return;
         }
-        allReviews.stream()
-                .map(ProductReview::getProductId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .forEach(ratingSyncService::syncProductRating);
+        productIds.forEach(ratingSyncService::syncProductRating);
     }
 
     private void recomputeProductCounts(
             Map<String, CategoryDocument> categoriesBySlug,
             Map<String, BrandDocument> brandsBySlug
     ) {
-        for (CategoryDocument cat : categoriesBySlug.values()) {
-            long count = productRepository.countByCategoryPathIdsContainingAndStatus(cat.getId(), ProductStatus.PUBLISHED);
-            mongoTemplate.updateFirst(
-                    Query.query(Criteria.where("_id").is(cat.getId())),
-                    new Update().set("productCount", count),
-                    CategoryDocument.class
-            );
-        }
-        for (BrandDocument brand : brandsBySlug.values()) {
-            long count = productRepository.countByBrandIdAndStatus(brand.getId(), ProductStatus.PUBLISHED);
-            mongoTemplate.updateFirst(
-                    Query.query(Criteria.where("_id").is(brand.getId())),
-                    new Update().set("productCount", count),
-                    BrandDocument.class
-            );
-        }
+        Set<String> catIds = categoriesBySlug.values().stream()
+                .map(CategoryDocument::getId)
+                .collect(Collectors.toSet());
+        Set<String> brandIds = brandsBySlug.values().stream()
+                .map(BrandDocument::getId)
+                .collect(Collectors.toSet());
+        ProductService.recomputeCategoryAndBrandCounts(productRepository, mongoTemplate, catIds, brandIds);
     }
 
     private void saveSeedMetadata(int productCount, Instant now) {
@@ -329,17 +328,26 @@ public class ProductDataInitializer implements ApplicationRunner {
                 continue;
             }
             try {
-                byte[] bytes = Files.readAllBytes(matchedFile);
-                if (bytes.length == 0) {
+                byte[] header = new byte[12];
+                int read = 0;
+                try (InputStream in = Files.newInputStream(matchedFile)) {
+                    while (read < header.length) {
+                        int n = in.read(header, read, header.length - read);
+                        if (n < 0) break;
+                        read += n;
+                    }
+                }
+                if (read == 0) {
                     continue;
                 }
-                MediaFormat format = detectImageFormat(matchedFile, bytes);
+                byte[] sizedHeader = read == header.length ? header : java.util.Arrays.copyOf(header, read);
+                MediaFormat format = detectImageFormat(matchedFile, sizedHeader);
                 String objectKey = "products/seed/" + track + "/" + slug + "-" + view + "." + format.ext();
                 String altEn = view == 1 ? nameEn + " studio front view" : nameEn + " alternate angle view";
                 String altAr = view == 1 ? nameAr + " صورة أمامية" : nameAr + " زاوية عرض إضافية";
-                resolved.add(new ResolvedLocalMedia(objectKey, bytes, format.mimeType(), altEn, altAr));
+                resolved.add(new ResolvedLocalMedia(objectKey, matchedFile, format.mimeType(), altEn, altAr));
             } catch (IOException ex) {
-                log.warn("Failed to read seed media file '{}': {}", matchedFile, ex.getMessage());
+                log.warn("Failed to inspect seed media file '{}': {}", matchedFile, ex.getMessage());
             }
         }
         return resolved;
@@ -474,11 +482,11 @@ public class ProductDataInitializer implements ApplicationRunner {
 
     record MediaFormat(String ext, String mimeType) {}
 
-    private record ResolvedLocalMedia(String objectKey, byte[] bytes, String contentType, String altEn, String altAr) {}
+    private record ResolvedLocalMedia(String objectKey, Path filePath, String contentType, String altEn, String altAr) {}
 
     private record UploadWorkItem(
             String objectKey,
-            byte[] bytes,
+            Path filePath,
             String contentType,
             boolean localRealFile,
             String track,

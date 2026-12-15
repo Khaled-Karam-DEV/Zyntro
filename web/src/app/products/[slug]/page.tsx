@@ -28,6 +28,7 @@ import { TechIllustration } from "@/components/ui/TechIllustration";
 import { useApp } from "@/context/AppContext";
 import { categorySlugToIllustrationKind } from "@/data/catalog";
 import {
+  extractErrorMessage,
   ProductDetail,
   ProductReview,
   ProductReviewsPage,
@@ -102,6 +103,10 @@ export default function ProductDetailPage() {
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [ratingFilter, setRatingFilter] = useState<number | null>(null);
   const [reviewSort, setReviewSort] = useState<string>("newest");
+  const [reviewPage, setReviewPage] = useState(0);
+  const productSeqRef = useRef(0);
+  const reviewSeqRef = useRef(0);
+  const hydratedMyReviewKeyRef = useRef<string | null>(null);
 
   const [formRating, setFormRating] = useState<number>(5);
   const [formTitle, setFormTitle] = useState("");
@@ -110,34 +115,54 @@ export default function ProductDetailPage() {
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [reviewNotice, setReviewNotice] = useState<string | null>(null);
 
-  const loadProduct = useCallback(async () => {
+  useEffect(() => {
+    setBrokenKeys({});
+    setLiked(false);
+    setReviewsPage(null);
+    setReviewPage(0);
+    setReviewError(null);
+    setReviewNotice(null);
+    hydratedMyReviewKeyRef.current = null;
+  }, [rawSlug]);
+
+  const loadProduct = useCallback(async (opts?: { silent?: boolean }) => {
     if (!rawSlug) return;
-    setLoading(true);
-    setNotFound(false);
+    const reqSeq = ++productSeqRef.current;
+    const silent = opts?.silent ?? false;
+    if (!silent) {
+      setLoading(true);
+      setNotFound(false);
+    }
     try {
       const res = await zyntroApi.getProductDetail(rawSlug, locale);
+      if (reqSeq !== productSeqRef.current) return;
       const d = res.data ?? null;
       if (!d) {
-        setNotFound(true);
+        if (!silent) setNotFound(true);
         return;
       }
-      if (d.canonicalSlug && d.canonicalSlug !== rawSlug) {
+      if (!silent && d.canonicalSlug && d.canonicalSlug !== rawSlug) {
         router.replace(`/products/${encodeURIComponent(d.canonicalSlug)}`);
       }
-      setReviewsLoading(true);
       setDetail(d);
-      setSelectedVariantId(d.defaultSelectedVariantId ?? d.variants[0]?.id ?? null);
-      setActiveImageIdx(0);
+      if (!silent) {
+        setSelectedVariantId(d.defaultSelectedVariantId ?? d.variants[0]?.id ?? null);
+        setActiveImageIdx(0);
+      }
     } catch {
-      setNotFound(true);
+      if (reqSeq !== productSeqRef.current) return;
+      if (!silent) setNotFound(true);
     } finally {
-      setLoading(false);
+      if (!silent && reqSeq === productSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [rawSlug, locale, router]);
 
   const loadReviews = useCallback(async () => {
     const slug = detail?.canonicalSlug ?? rawSlug;
     if (!slug) return;
+    const reqSeq = ++reviewSeqRef.current;
     setReviewsLoading(true);
     try {
       const res = await zyntroApi.listProductReviews(slug, {
@@ -145,23 +170,29 @@ export default function ProductDetailPage() {
         rating: ratingFilter,
         sort: reviewSort,
         locale,
-        page: 0,
+        page: reviewPage,
         size: 12,
       });
+      if (reqSeq !== reviewSeqRef.current) return;
       if (res.data) {
         setReviewsPage(res.data);
-        if (res.data.myReview) {
-          setFormRating(res.data.myReview.rating);
-          setFormTitle(res.data.myReview.title);
-          setFormComment(res.data.myReview.comment);
+        const own = res.data.myReview;
+        const ownKey = own ? `${slug}:${own.id}:${own.updatedAt}` : null;
+        if (own && hydratedMyReviewKeyRef.current !== ownKey) {
+          hydratedMyReviewKeyRef.current = ownKey;
+          setFormRating(own.rating);
+          setFormTitle(own.title);
+          setFormComment(own.comment);
         }
       }
     } catch {
       // Keep existing summary when review list fails transiently.
     } finally {
-      setReviewsLoading(false);
+      if (reqSeq === reviewSeqRef.current) {
+        setReviewsLoading(false);
+      }
     }
-  }, [detail?.canonicalSlug, rawSlug, verifiedOnly, ratingFilter, reviewSort, locale]);
+  }, [detail?.canonicalSlug, rawSlug, verifiedOnly, ratingFilter, reviewSort, reviewPage, locale]);
 
   useEffect(() => {
     loadProduct();
@@ -337,6 +368,16 @@ export default function ProductDetailPage() {
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!detail) return;
+    const trimmedTitle = formTitle.trim();
+    const trimmedComment = formComment.trim();
+    if (!trimmedTitle || !trimmedComment) {
+      setReviewError(
+        locale === "ar"
+          ? "يرجى إدخال عنوان وتعليق للتقييم."
+          : "Please enter both a review title and comment."
+      );
+      return;
+    }
     setReviewBusy(true);
     setReviewError(null);
     setReviewNotice(null);
@@ -345,23 +386,24 @@ export default function ProductDetailPage() {
       if (hasOwn) {
         await zyntroApi.updateOwnProductReview(detail.canonicalSlug, {
           rating: formRating,
-          title: formTitle.trim(),
-          comment: formComment.trim(),
+          title: trimmedTitle,
+          comment: trimmedComment,
         });
         setReviewNotice(locale === "ar" ? "تم تحديث تقييمك." : "Your review was updated.");
       } else {
         await zyntroApi.createProductReview(detail.canonicalSlug, {
           rating: formRating,
-          title: formTitle.trim(),
-          comment: formComment.trim(),
+          title: trimmedTitle,
+          comment: trimmedComment,
         });
         setReviewNotice(
           locale === "ar" ? "شكراً لإضافة تقييمك." : "Thank you! Your review was published."
         );
       }
-      await Promise.all([loadReviews(), loadProduct()]);
+      hydratedMyReviewKeyRef.current = null;
+      await Promise.all([loadReviews(), loadProduct({ silent: true })]);
     } catch (err) {
-      setReviewError(err instanceof Error ? err.message : "Failed to save review.");
+      setReviewError(extractErrorMessage(err, "Failed to save review."));
     } finally {
       setReviewBusy(false);
     }
@@ -374,13 +416,14 @@ export default function ProductDetailPage() {
     setReviewNotice(null);
     try {
       await zyntroApi.deleteOwnProductReview(detail.canonicalSlug);
+      hydratedMyReviewKeyRef.current = null;
       setFormRating(5);
       setFormTitle("");
       setFormComment("");
       setReviewNotice(locale === "ar" ? "تم حذف تقييمك." : "Review removed.");
-      await Promise.all([loadReviews(), loadProduct()]);
+      await Promise.all([loadReviews(), loadProduct({ silent: true })]);
     } catch (err) {
-      setReviewError(err instanceof Error ? err.message : "Failed to remove review.");
+      setReviewError(extractErrorMessage(err, "Failed to remove review."));
     } finally {
       setReviewBusy(false);
     }
@@ -512,10 +555,10 @@ export default function ProductDetailPage() {
                   {/* Main Square Stage */}
                   <div className="order-1 flex-1 lg:order-2">
                     <div className="unslop-media relative aspect-square w-full flex items-center justify-center rounded-[12px] bg-[var(--bg-raised)] p-6 overflow-hidden">
-                      {selectedVariant?.discountPercent && selectedVariant.discountPercent > 0 && (
+                      {(selectedVariant?.discountPercent ?? 0) > 0 && (
                         <div className="absolute start-4 top-4 z-10">
                           <Badge variant="accent" className="text-sm font-semibold">
-                            -{selectedVariant.discountPercent}%
+                            -{selectedVariant?.discountPercent}%
                           </Badge>
                         </div>
                       )}
@@ -873,7 +916,10 @@ export default function ProductDetailPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => setVerifiedOnly((v) => !v)}
+                          onClick={() => {
+                            setVerifiedOnly((v) => !v);
+                            setReviewPage(0);
+                          }}
                           className={`rounded-full px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
                             verifiedOnly
                               ? "bg-[var(--accent-soft)] text-[var(--accent)]"
@@ -884,21 +930,25 @@ export default function ProductDetailPage() {
                         </button>
                         <select
                           value={ratingFilter ?? ""}
-                          onChange={(e) =>
-                            setRatingFilter(e.target.value ? Number(e.target.value) : null)
-                          }
+                          onChange={(e) => {
+                            setRatingFilter(e.target.value ? Number(e.target.value) : null);
+                            setReviewPage(0);
+                          }}
                           className="h-8 rounded-full bg-[var(--bg-raised)] px-3 text-xs text-[var(--text-primary)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                         >
                           <option value="">{t.allRatings}</option>
                           {[5, 4, 3, 2, 1].map((r) => (
                             <option key={r} value={r}>
-                              {locale === "ar" ? `${r} / 5` : `${r} / 5`}
+                              {`${r} / 5`}
                             </option>
                           ))}
                         </select>
                         <select
                           value={reviewSort}
-                          onChange={(e) => setReviewSort(e.target.value)}
+                          onChange={(e) => {
+                            setReviewSort(e.target.value);
+                            setReviewPage(0);
+                          }}
                           className="h-8 rounded-full bg-[var(--bg-raised)] px-3 text-xs text-[var(--text-primary)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                         >
                           <option value="newest">{t.sortNewest}</option>
@@ -1093,6 +1143,29 @@ export default function ProductDetailPage() {
                             </p>
                           </article>
                         ))
+                      )}
+                      {reviewsPage && reviewsPage.reviews.totalPages > 1 && (
+                        <div className="flex items-center justify-between pt-2 text-xs">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={reviewPage <= 0 || reviewsLoading}
+                            onClick={() => setReviewPage((p) => Math.max(0, p - 1))}
+                          >
+                            {locale === "ar" ? "السابق" : "Previous"}
+                          </Button>
+                          <span className="font-mono-tabular text-[var(--text-muted)]" dir="ltr">
+                            {reviewPage + 1} / {reviewsPage.reviews.totalPages}
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={!reviewsPage.reviews.hasNext || reviewsLoading}
+                            onClick={() => setReviewPage((p) => p + 1)}
+                          >
+                            {locale === "ar" ? "التالي" : "Next"}
+                          </Button>
+                        </div>
                       )}
                     </div>
                   </div>

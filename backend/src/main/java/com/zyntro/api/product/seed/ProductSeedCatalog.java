@@ -11,6 +11,7 @@ import com.zyntro.api.product.domain.ProductVariant;
 import com.zyntro.api.product.domain.ProductWarranty;
 import com.zyntro.api.product.domain.RatingSummary;
 import com.zyntro.api.product.domain.VariantOption;
+import com.zyntro.api.product.service.ProductService;
 import com.zyntro.api.product.domain.WarrantyType;
 
 import java.math.BigDecimal;
@@ -164,11 +165,7 @@ public final class ProductSeedCatalog {
             throw new IllegalStateException("Missing seeded brand slug: " + brandSlug);
         }
 
-        List<String> catPath = new ArrayList<>();
-        if (category.getAncestors() != null) {
-            catPath.addAll(category.getAncestors());
-        }
-        catPath.add(category.getId());
+        List<String> catPath = ProductService.buildCategoryPathIds(category);
 
         String key1 = "products/seed/" + track + "/" + slug + "-1.png";
         String key2 = "products/seed/" + track + "/" + slug + "-2.png";
@@ -208,12 +205,7 @@ public final class ProductSeedCatalog {
                     .build());
         }
 
-        BigDecimal minPrice = variants.stream().map(ProductVariant::getPrice).min(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
-        BigDecimal maxPrice = variants.stream().map(ProductVariant::getPrice).max(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
-        boolean hasDiscount = variants.stream().anyMatch(v ->
-                v.getCompareAtPrice() != null && v.getCompareAtPrice().compareTo(v.getPrice()) > 0
-        );
-        boolean inStock = variants.stream().anyMatch(v -> v.getStockQuantity() > 0);
+        ProductService.PriceSummary priceSummary = ProductService.summarizePricingAndStock(variants);
 
         ProductDocument doc = ProductDocument.builder()
                 .id(detUuid("prod-" + slug))
@@ -233,10 +225,10 @@ public final class ProductSeedCatalog {
                 .featured(featured)
                 .gallery(gallery)
                 .variants(variants)
-                .minPrice(minPrice)
-                .maxPrice(maxPrice)
-                .hasDiscount(hasDiscount)
-                .inStock(inStock)
+                .minPrice(priceSummary.minPrice())
+                .maxPrice(priceSummary.maxPrice())
+                .hasDiscount(priceSummary.hasDiscount())
+                .inStock(priceSummary.inStock())
                 .specTemplateId(template == null ? null : template.getId())
                 .specTemplateVersion(template == null ? null : template.getSchemaVersion())
                 .specs(new LinkedHashMap<>(specs))

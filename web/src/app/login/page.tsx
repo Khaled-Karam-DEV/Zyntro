@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Mail, Smartphone, Lock, ArrowRight, RefreshCw } from "lucide-react";
 import { AuthShell, inputClassName } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/Button";
-import { ApiClientError, zyntroApi } from "@/lib/api";
+import { ApiClientError, extractErrorMessage, zyntroApi } from "@/lib/api";
 import { useApp } from "@/context/AppContext";
 
 export default function LoginPage() {
@@ -41,7 +41,7 @@ export default function LoginPage() {
       if (err instanceof ApiClientError && err.errorCode === "EMAIL_NOT_VERIFIED") {
         setNeedsVerification(true);
       }
-      setError(err instanceof Error ? err.message : "Sign in failed.");
+      setError(extractErrorMessage(err, "Sign in failed."));
     } finally {
       setLoading(false);
     }
@@ -59,7 +59,7 @@ export default function LoginPage() {
       );
       setNeedsVerification(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not resend email.");
+      setError(extractErrorMessage(err, "Could not resend email."));
     } finally {
       setLoading(false);
     }
@@ -78,7 +78,7 @@ export default function LoginPage() {
           : "A 6-digit verification code has been sent via SMS."
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not send OTP.");
+      setError(extractErrorMessage(err, "Could not send OTP."));
     } finally {
       setLoading(false);
     }
@@ -95,7 +95,7 @@ export default function LoginPage() {
         router.push("/account");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Invalid OTP code.");
+      setError(extractErrorMessage(err, "Invalid OTP code."));
     } finally {
       setLoading(false);
     }

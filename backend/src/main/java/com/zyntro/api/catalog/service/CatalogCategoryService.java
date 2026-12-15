@@ -137,15 +137,9 @@ public class CatalogCategoryService {
         String nextSlug = CatalogValidationSupport.normalizeSlug(request.slug());
         if (!nextSlug.equals(existing.getSlug())) {
             ensureSlugAvailable(nextSlug, existing.getId());
-            List<String> prev = new ArrayList<>(existing.getPreviousSlugs());
-            prev.remove(nextSlug);
-            if (!prev.contains(existing.getSlug())) {
-                prev.add(existing.getSlug());
-            }
-            while (prev.size() > 10) {
-                prev.remove(0);
-            }
-            existing.setPreviousSlugs(prev);
+            existing.setPreviousSlugs(CatalogValidationSupport.appendPreviousSlug(
+                    existing.getPreviousSlugs(), existing.getSlug(), nextSlug, 10
+            ));
             existing.setSlug(nextSlug);
         }
 
@@ -162,12 +156,21 @@ public class CatalogCategoryService {
         existing.setUpdatedAt(Instant.now());
 
         List<CategoryDocument> movedDescendants = List.of();
+        Set<String> affectedAncestorIds = new LinkedHashSet<>();
+        boolean reparented = false;
         String nextParentId = CatalogValidationSupport.cleanOptionalText(request.parentId());
         if (!Objects.equals(nextParentId, existing.getParentId())) {
+            reparented = true;
+            if (existing.getAncestors() != null) {
+                affectedAncestorIds.addAll(existing.getAncestors());
+            }
             movedDescendants = reparentNode(existing, nextParentId);
+            if (existing.getAncestors() != null) {
+                affectedAncestorIds.addAll(existing.getAncestors());
+            }
         }
 
-        return saveWithDescendantsAndEvict(existing, movedDescendants);
+        return saveWithDescendantsAndEvict(existing, movedDescendants, reparented, affectedAncestorIds);
     }
 
     public AdminCategoryDto moveCategory(String id, CategoryMoveRequest request) {
@@ -178,20 +181,31 @@ public class CatalogCategoryService {
 
         String nextParentId = CatalogValidationSupport.cleanOptionalText(request.newParentId());
         List<CategoryDocument> movedDescendants = List.of();
+        Set<String> affectedAncestorIds = new LinkedHashSet<>();
+        boolean reparented = false;
         if (!Objects.equals(nextParentId, node.getParentId())) {
+            reparented = true;
+            if (node.getAncestors() != null) {
+                affectedAncestorIds.addAll(node.getAncestors());
+            }
             movedDescendants = reparentNode(node, nextParentId);
+            if (node.getAncestors() != null) {
+                affectedAncestorIds.addAll(node.getAncestors());
+            }
         }
         if (request.sortOrder() != null) {
             node.setSortOrder(request.sortOrder());
         }
         node.setUpdatedAt(Instant.now());
 
-        return saveWithDescendantsAndEvict(node, movedDescendants);
+        return saveWithDescendantsAndEvict(node, movedDescendants, reparented, affectedAncestorIds);
     }
 
     private AdminCategoryDto saveWithDescendantsAndEvict(
             CategoryDocument node,
-            List<CategoryDocument> movedDescendants
+            List<CategoryDocument> movedDescendants,
+            boolean reparented,
+            Set<String> affectedAncestorIds
     ) {
         CategoryDocument saved;
         if (movedDescendants.isEmpty()) {
@@ -205,6 +219,9 @@ public class CatalogCategoryService {
                     .filter(doc -> node.getId().equals(doc.getId()))
                     .findFirst()
                     .orElse(node);
+        }
+        if (reparented) {
+            productUsageChecker.onCategoryReparented(saved.getId(), affectedAncestorIds);
         }
         cacheService.evictAll();
         return AdminCategoryDto.from(saved);
@@ -264,14 +281,12 @@ public class CatalogCategoryService {
                 .orElseThrow(() -> new AppException("CATEGORY_NOT_FOUND", "Category not found.", HttpStatus.NOT_FOUND));
 
         Map<String, CategoryDocument> ancestorsById = loadAncestorsMap(category);
-        ResolvedTemplate resolved = resolveEffectiveTemplate(category, ancestorsById);
-        if (resolved == null) {
-            throw new AppException(
-                    "NO_SPEC_TEMPLATE",
-                    "Category '" + category.getSlug() + "' and its ancestors have no active spec template.",
-                    HttpStatus.BAD_REQUEST
-            );
-        }
+        ResolvedSpecTemplate resolved = resolveEffectiveTemplateForCategory(category, ancestorsById)
+                .orElseThrow(() -> new AppException(
+                        "NO_SPEC_TEMPLATE",
+                        "Category '" + category.getSlug() + "' and its ancestors have no active spec template.",
+                        HttpStatus.BAD_REQUEST
+                ));
 
         boolean strict = request.strict() == null || request.strict();
         return specValidationService.validateSpecs(
@@ -300,7 +315,7 @@ public class CatalogCategoryService {
             }
         }
 
-        ResolvedTemplate resolved = resolveEffectiveTemplate(category, ancestorsById);
+        ResolvedSpecTemplate resolved = resolveEffectiveTemplateForCategory(category, ancestorsById).orElse(null);
         SpecTemplateDto templateDto = resolved == null ? null : SpecTemplateDto.from(resolved.template(), arabic);
         String inheritedFromSlug = resolved == null ? null : resolved.inheritedFromCategorySlug();
 
@@ -463,23 +478,12 @@ public class CatalogCategoryService {
             CategoryDocument category,
             Map<String, CategoryDocument> ancestorsById
     ) {
-        return Optional.ofNullable(resolveEffectiveTemplate(category, ancestorsById))
-                .map(resolved -> new ResolvedSpecTemplate(resolved.template(), resolved.inheritedFromCategorySlug()));
-    }
-
-    public record ResolvedSpecTemplate(SpecTemplateDocument template, String inheritedFromCategorySlug) {
-    }
-
-    private ResolvedTemplate resolveEffectiveTemplate(
-            CategoryDocument category,
-            Map<String, CategoryDocument> ancestorsById
-    ) {
         if (category.getSpecTemplateId() != null && !category.getSpecTemplateId().isBlank()) {
             SpecTemplateDocument own = specTemplateRepository.findById(category.getSpecTemplateId())
                     .filter(SpecTemplateDocument::isActive)
                     .orElse(null);
             if (own != null) {
-                return new ResolvedTemplate(own, null);
+                return Optional.of(new ResolvedSpecTemplate(own, null));
             }
         }
 
@@ -492,12 +496,15 @@ public class CatalogCategoryService {
                             .filter(SpecTemplateDocument::isActive)
                             .orElse(null);
                     if (ancTemplate != null) {
-                        return new ResolvedTemplate(ancTemplate, anc.getSlug());
+                        return Optional.of(new ResolvedSpecTemplate(ancTemplate, anc.getSlug()));
                     }
                 }
             }
         }
-        return null;
+        return Optional.empty();
+    }
+
+    public record ResolvedSpecTemplate(SpecTemplateDocument template, String inheritedFromCategorySlug) {
     }
 
     private Set<String> collectLineageSlugs(CategoryDocument category, Map<String, CategoryDocument> ancestorsById) {
@@ -512,8 +519,5 @@ public class CatalogCategoryService {
             }
         }
         return slugs;
-    }
-
-    private record ResolvedTemplate(SpecTemplateDocument template, String inheritedFromCategorySlug) {
     }
 }

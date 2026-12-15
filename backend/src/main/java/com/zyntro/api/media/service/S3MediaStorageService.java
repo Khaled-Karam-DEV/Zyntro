@@ -44,6 +44,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -261,24 +262,6 @@ public class S3MediaStorageService implements MediaStorageService {
     }
 
     @Override
-    public boolean uploadSeedObjectIfAbsent(String rawObjectKey, byte[] bytes, String contentType) {
-        String objectKey = normalizeAndValidateKey(rawObjectKey);
-        try {
-            s3Client.headObject(HeadObjectRequest.builder().bucket(props.bucket()).key(objectKey).build());
-            return false;
-        } catch (NoSuchKeyException ex) {
-            // Proceed to upload below.
-        } catch (S3Exception ex) {
-            if (ex.statusCode() != 404) {
-                throw ex;
-            }
-        }
-
-        putSeedObject(objectKey, bytes, contentType);
-        return true;
-    }
-
-    @Override
     public void putSeedObject(String rawObjectKey, byte[] bytes, String contentType) {
         String objectKey = normalizeAndValidateKey(rawObjectKey);
         s3Client.putObject(
@@ -334,6 +317,12 @@ public class S3MediaStorageService implements MediaStorageService {
     @Override
     public List<StoredMediaObject> listObjects(String prefix) {
         List<StoredMediaObject> objects = new ArrayList<>();
+        forEachObjectPage(prefix, objects::addAll);
+        return objects;
+    }
+
+    @Override
+    public void forEachObjectPage(String prefix, Consumer<List<StoredMediaObject>> pageConsumer) {
         String continuationToken = null;
         do {
             ListObjectsV2Response response = s3Client.listObjectsV2(ListObjectsV2Request.builder()
@@ -341,20 +330,21 @@ public class S3MediaStorageService implements MediaStorageService {
                     .prefix(prefix)
                     .continuationToken(continuationToken)
                     .build());
-            if (response.contents() != null) {
+            if (response.contents() != null && !response.contents().isEmpty()) {
+                List<StoredMediaObject> page = new ArrayList<>(response.contents().size());
                 for (S3Object item : response.contents()) {
-                    objects.add(new StoredMediaObject(
+                    page.add(new StoredMediaObject(
                             item.key(),
                             item.lastModified(),
                             item.size() == null ? 0L : item.size()
                     ));
                 }
+                pageConsumer.accept(page);
             }
             continuationToken = Boolean.TRUE.equals(response.isTruncated())
                     ? response.nextContinuationToken()
                     : null;
         } while (continuationToken != null);
-        return objects;
     }
 
     private boolean bucketExists() {

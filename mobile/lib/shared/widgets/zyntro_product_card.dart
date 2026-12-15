@@ -146,23 +146,29 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
                     color: muted,
                   ),
                 ),
-                Row(
-                  children: [
-                    Icon(Icons.star_rounded, size: 13, color: accent),
-                    const SizedBox(width: 2),
-                    Text(
-                      p.rating.toStringAsFixed(1),
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
-                    ),
-                    if (p.reviewCount > 0) ...[
+                if (p.reviewCount > 0 || p.rating > 0)
+                  Row(
+                    children: [
+                      Icon(Icons.star_rounded, size: 13, color: accent),
                       const SizedBox(width: 2),
                       Text(
-                        '(${p.reviewCount})',
-                        style: TextStyle(fontSize: 10, color: muted),
+                        p.rating.toStringAsFixed(1),
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
                       ),
+                      if (p.reviewCount > 0) ...[
+                        const SizedBox(width: 2),
+                        Text(
+                          '(${p.reviewCount})',
+                          style: TextStyle(fontSize: 10, color: muted),
+                        ),
+                      ],
                     ],
-                  ],
-                ),
+                  )
+                else
+                  Text(
+                    widget.isArabic ? 'جديد' : 'New',
+                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: muted),
+                  ),
               ],
             ),
             const SizedBox(height: 4),

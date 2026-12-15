@@ -1,3 +1,9 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+
+bool get isFlutterWidgetTest =>
+    kDebugMode && WidgetsBinding.instance.runtimeType.toString().contains('Test');
+
 enum HardwareKind {
   smartphone,
   laptop,
@@ -7,6 +13,42 @@ enum HardwareKind {
   gaming,
   smartwatch,
   speaker,
+}
+
+HardwareKind hardwareKindFromIconKey(String iconKey) {
+  return switch (iconKey.toLowerCase()) {
+    'laptop' => HardwareKind.laptop,
+    'tv' => HardwareKind.tv,
+    'appliance' => HardwareKind.appliance,
+    'audio' => HardwareKind.audio,
+    'gaming' => HardwareKind.gaming,
+    'smartwatch' => HardwareKind.smartwatch,
+    'speaker' => HardwareKind.speaker,
+    _ => HardwareKind.smartphone,
+  };
+}
+
+HardwareKind hardwareKindFromCategorySlug(String slug) {
+  final s = slug.toLowerCase();
+  if (s.contains('watch')) return HardwareKind.smartwatch;
+  if (s.contains('laptop') || s.contains('ultrabook') || s.contains('apple-silicon')) {
+    return HardwareKind.laptop;
+  }
+  if (s.contains('tv') || s.contains('oled') || s.contains('qled')) return HardwareKind.tv;
+  if (s.contains('fridge') ||
+      s.contains('refrigerator') ||
+      s.contains('microwave') ||
+      s.contains('appliance')) {
+    return HardwareKind.appliance;
+  }
+  if (s.contains('speaker')) return HardwareKind.speaker;
+  if (s.contains('audio') || s.contains('earbud') || s.contains('anc')) {
+    return HardwareKind.audio;
+  }
+  if (s.contains('ps5') || s.contains('console') || s.contains('controller') || s.contains('gaming')) {
+    return HardwareKind.gaming;
+  }
+  return HardwareKind.smartphone;
 }
 
 class CategoryModel {
@@ -143,8 +185,8 @@ const mockProducts = [
   ),
   ProductModel(
     id: 'prod-phone',
-    titleEn: 'Galaxy S25 Ultra 512GB Titanium',
-    titleAr: 'جالاكسي S25 ألترا 512 جيجا',
+    titleEn: 'Galaxy S26 Ultra 512GB Titanium',
+    titleAr: 'جالاكسي S26 ألترا 512 جيجا',
     brand: 'Samsung',
     specChip: '200MP · Snapdragon 8',
     priceEgp: 59999,

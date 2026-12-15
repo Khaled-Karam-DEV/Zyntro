@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../data/mock_catalog.dart';
 
 class StaggeredFadeIn extends StatefulWidget {
   const StaggeredFadeIn({
@@ -26,9 +27,6 @@ class _StaggeredFadeInState extends State<StaggeredFadeIn>
   late final Animation<Offset> _slide;
   Timer? _delayTimer;
 
-  bool get _isWidgetTest =>
-      WidgetsBinding.instance.runtimeType.toString().contains('Test');
-
   @override
   void initState() {
     super.initState();
@@ -39,7 +37,7 @@ class _StaggeredFadeInState extends State<StaggeredFadeIn>
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
 
-    if (_isWidgetTest) {
+    if (isFlutterWidgetTest) {
       _controller.value = 1.0;
       return;
     }

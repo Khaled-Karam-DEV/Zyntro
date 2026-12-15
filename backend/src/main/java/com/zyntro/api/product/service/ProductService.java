@@ -48,7 +48,8 @@ import com.zyntro.api.product.dto.ProductVariantRequest;
 import com.zyntro.api.product.dto.ProductWarrantyRequest;
 import com.zyntro.api.product.dto.VariantOptionRequest;
 import com.zyntro.api.product.repository.ProductRepository;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -81,7 +82,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
-@RequiredArgsConstructor
 public class ProductService {
 
     private static final int MAX_PAGE = 500;
@@ -100,6 +100,65 @@ public class ProductService {
     private final CatalogCacheService cacheService;
     private final ReferencedMediaKeyProvider referencedMediaKeyProvider;
     private final MongoTemplate mongoTemplate;
+    private final ApplicationEventPublisher eventPublisher;
+
+    public ProductService(
+            ProductRepository productRepository,
+            CategoryRepository categoryRepository,
+            BrandRepository brandRepository,
+            SpecTemplateRepository specTemplateRepository,
+            CatalogCategoryService categoryService,
+            SpecValidationService specValidationService,
+            MediaStorageService mediaStorageService,
+            CatalogCacheService cacheService,
+            ReferencedMediaKeyProvider referencedMediaKeyProvider,
+            MongoTemplate mongoTemplate
+    ) {
+        this(
+                productRepository,
+                categoryRepository,
+                brandRepository,
+                specTemplateRepository,
+                categoryService,
+                specValidationService,
+                mediaStorageService,
+                cacheService,
+                referencedMediaKeyProvider,
+                mongoTemplate,
+                null
+        );
+    }
+
+    @Autowired
+    public ProductService(
+            ProductRepository productRepository,
+            CategoryRepository categoryRepository,
+            BrandRepository brandRepository,
+            SpecTemplateRepository specTemplateRepository,
+            CatalogCategoryService categoryService,
+            SpecValidationService specValidationService,
+            MediaStorageService mediaStorageService,
+            CatalogCacheService cacheService,
+            ReferencedMediaKeyProvider referencedMediaKeyProvider,
+            MongoTemplate mongoTemplate,
+            @Autowired(required = false) ApplicationEventPublisher eventPublisher
+    ) {
+        this.productRepository = productRepository;
+        this.categoryRepository = categoryRepository;
+        this.brandRepository = brandRepository;
+        this.specTemplateRepository = specTemplateRepository;
+        this.categoryService = categoryService;
+        this.specValidationService = specValidationService;
+        this.mediaStorageService = mediaStorageService;
+        this.cacheService = cacheService;
+        this.referencedMediaKeyProvider = referencedMediaKeyProvider;
+        this.mongoTemplate = mongoTemplate;
+        this.eventPublisher = eventPublisher;
+    }
+
+    public boolean existsById(String id) {
+        return id != null && productRepository.existsById(id);
+    }
 
     public PagedResponse<ProductCardDto> listPublishedProducts(
             String rawCategorySlug,
@@ -162,9 +221,12 @@ public class ProductService {
     }
 
     public ProductDocument requirePublishedProductBySlug(String rawSlug) {
-        String slug = CatalogValidationSupport.normalizeSlug(rawSlug);
-        ProductDocument product = productRepository.findBySlug(slug)
-                .or(() -> productRepository.findByPreviousSlugsContaining(slug))
+        return loadPublishedProductBundle(CatalogValidationSupport.normalizeSlug(rawSlug)).product();
+    }
+
+    private PublishedProductBundle loadPublishedProductBundle(String normalizedSlug) {
+        ProductDocument product = productRepository.findBySlug(normalizedSlug)
+                .or(() -> productRepository.findByPreviousSlugsContaining(normalizedSlug))
                 .orElseThrow(() -> new AppException("PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND));
 
         if (product.getStatus() != ProductStatus.PUBLISHED) {
@@ -175,10 +237,12 @@ public class ProductService {
             throw new AppException("PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND);
         }
         CategoryDocument category = categoryRepository.findById(product.getCategoryId()).orElse(null);
-        if (!isCategoryHierarchyActive(category)) {
+        Map<String, CategoryDocument> ancestorsById =
+                category == null ? Map.of() : categoryService.loadAncestorsMap(category);
+        if (!isCategoryHierarchyActive(category, ancestorsById)) {
             throw new AppException("PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND);
         }
-        return product;
+        return new PublishedProductBundle(product, brand, category, ancestorsById);
     }
 
     public PagedResponse<AdminProductSummaryDto> listAdminProducts(
@@ -317,15 +381,9 @@ public class ProductService {
         String nextSlug = CatalogValidationSupport.normalizeSlug(request.slug());
         if (!nextSlug.equals(existing.getSlug())) {
             ensureSlugAvailable(nextSlug, existing.getId());
-            List<String> prev = new ArrayList<>(existing.getPreviousSlugs() == null ? List.of() : existing.getPreviousSlugs());
-            prev.remove(nextSlug);
-            if (!prev.contains(existing.getSlug())) {
-                prev.add(existing.getSlug());
-            }
-            while (prev.size() > MAX_PREVIOUS_SLUGS) {
-                prev.remove(0);
-            }
-            existing.setPreviousSlugs(prev);
+            existing.setPreviousSlugs(CatalogValidationSupport.appendPreviousSlug(
+                    existing.getPreviousSlugs(), existing.getSlug(), nextSlug, MAX_PREVIOUS_SLUGS
+            ));
             existing.setSlug(nextSlug);
         }
 
@@ -431,8 +489,20 @@ public class ProductService {
         Set<String> mediaKeys = extractMediaKeys(existing);
         productRepository.delete(existing);
         cleanupUnreferencedUploadKeys(mediaKeys);
+        publishDeletedProductEvent(existing.getId());
         refreshAffectedProductCounts(Set.of(existing.getCategoryId()), Set.of(existing.getBrandId()));
         cacheService.evictAll();
+    }
+
+    private void publishDeletedProductEvent(String productId) {
+        if (eventPublisher == null || productId == null) {
+            return;
+        }
+        try {
+            eventPublisher.publishEvent(new ProductDeletedEvent(UUID.fromString(productId)));
+        } catch (IllegalArgumentException ignored) {
+            // Skip non-UUID test IDs gracefully.
+        }
     }
 
     public void updateRatingSummaryAtomically(String productId, RatingSummary summary) {
@@ -478,8 +548,12 @@ public class ProductService {
         criteria.add(Criteria.where("brandId").in(activeBrandsById.keySet()));
 
         if (categorySlug != null) {
-            CategoryDocument requestedCat = categoryRepository.findBySlug(categorySlug)
-                    .or(() -> categoryRepository.findByPreviousSlugsContaining(categorySlug))
+            CategoryDocument requestedCat = allCategories.stream()
+                    .filter(c -> categorySlug.equals(c.getSlug()))
+                    .findFirst()
+                    .or(() -> allCategories.stream()
+                            .filter(c -> c.getPreviousSlugs() != null && c.getPreviousSlugs().contains(categorySlug))
+                            .findFirst())
                     .orElse(null);
             if (requestedCat == null || !activeCategoryIds.contains(requestedCat.getId())) {
                 return new PagedResponse<>(List.of(), page, size, 0L, 0, false, false);
@@ -515,13 +589,11 @@ public class ProductService {
     }
 
     private ProductDetailDto loadPublishedProductDetail(String requestedSlug, boolean arabic) {
-        ProductDocument product = requirePublishedProductBySlug(requestedSlug);
-        BrandDocument brand = brandRepository.findById(product.getBrandId())
-                .filter(BrandDocument::isActive)
-                .orElseThrow(() -> new AppException("PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND));
-        CategoryDocument category = categoryRepository.findById(product.getCategoryId())
-                .orElseThrow(() -> new AppException("PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND));
-        Map<String, CategoryDocument> ancestorsById = categoryService.loadAncestorsMap(category);
+        PublishedProductBundle bundle = loadPublishedProductBundle(requestedSlug);
+        ProductDocument product = bundle.product();
+        BrandDocument brand = bundle.brand();
+        CategoryDocument category = bundle.category();
+        Map<String, CategoryDocument> ancestorsById = bundle.ancestorsById();
 
         List<CategoryBreadcrumbDto> breadcrumbs = buildBreadcrumbs(category, ancestorsById, arabic);
         List<ProductMediaDto> gallery = buildGalleryDtos(product, arabic);
@@ -646,9 +718,9 @@ public class ProductService {
                 .sorted(Comparator.comparing(ProductMediaItem::isPrimary).reversed()
                         .thenComparingInt(ProductMediaItem::getSortOrder))
                 .map(item -> {
-                    String resolvedUrl = (item.getUrl() != null && !item.getUrl().isBlank())
-                            ? item.getUrl()
-                            : mediaStorageService.buildPublicUrl(item.getObjectKey());
+                    String resolvedUrl = (item.getObjectKey() != null && !item.getObjectKey().isBlank())
+                            ? mediaStorageService.buildPublicUrl(item.getObjectKey())
+                            : item.getUrl();
                     String alt = arabic ? fallbackText(item.getAltAr(), item.getAltEn()) : fallbackText(item.getAltEn(), doc.getNameEn());
                     return new ProductMediaDto(item.getObjectKey(), resolvedUrl, alt, item.getSortOrder(), item.isPrimary());
                 })
@@ -840,13 +912,7 @@ public class ProductService {
     }
 
     private RatingSummaryDto buildRatingSummaryDto(RatingSummary summary) {
-        RatingSummary effective = summary == null ? RatingSummary.empty() : summary;
-        return new RatingSummaryDto(
-                effective.getAverageRating(),
-                effective.getReviewCount(),
-                effective.getVerifiedReviewCount(),
-                effective.toDistributionMap()
-        );
+        return RatingSummaryDto.from(summary);
     }
 
     private List<ProductMediaItem> normalizeAndVerifyGallery(List<ProductMediaRequest> requests) {
@@ -895,7 +961,8 @@ public class ProductService {
             throw new AppException("VARIANT_REQUIRED", "At least one variant/SKU is required.", HttpStatus.BAD_REQUEST);
         }
 
-        Set<String> seenSkus = new HashSet<>();
+        Set<String> seenSkus = new LinkedHashSet<>();
+        Set<String> seenVariantIds = new HashSet<>();
         List<ProductVariant> variants = new ArrayList<>(requests.size());
         int activeCount = 0;
 
@@ -906,12 +973,6 @@ public class ProductService {
             String sku = normalizeAndValidateSku(req.sku());
             if (!seenSkus.add(sku)) {
                 throw new AppException("DUPLICATE_SKU", "Duplicate SKU '" + sku + "' in request.", HttpStatus.CONFLICT);
-            }
-            boolean existsInDb = existingProductId == null
-                    ? productRepository.existsByVariantsSku(sku)
-                    : productRepository.existsByVariantsSkuAndIdNot(sku, existingProductId);
-            if (existsInDb) {
-                throw new AppException("DUPLICATE_SKU", "SKU '" + sku + "' is already assigned to another product.", HttpStatus.CONFLICT);
             }
 
             BigDecimal price = req.price().setScale(2, RoundingMode.HALF_UP);
@@ -968,6 +1029,13 @@ public class ProductService {
             }
 
             String variantId = CatalogValidationSupport.cleanOptionalText(req.id());
+            if (variantId != null && !seenVariantIds.add(variantId)) {
+                throw new AppException(
+                        "DUPLICATE_VARIANT_ID",
+                        "Duplicate variant ID '" + variantId + "' in request.",
+                        HttpStatus.BAD_REQUEST
+                );
+            }
             variants.add(ProductVariant.builder()
                     .id(variantId == null ? UUID.randomUUID().toString() : variantId)
                     .sku(sku)
@@ -991,8 +1059,43 @@ public class ProductService {
             );
         }
 
+        ensureSkusUnusedInDb(seenSkus, existingProductId);
         ensureSingleDefaultVariant(variants);
         return variants;
+    }
+
+    private void ensureSkusUnusedInDb(Set<String> skus, String existingProductId) {
+        if (skus.size() == 1) {
+            String singleSku = skus.iterator().next();
+            boolean existsInDb = existingProductId == null
+                    ? productRepository.existsByVariantsSku(singleSku)
+                    : productRepository.existsByVariantsSkuAndIdNot(singleSku, existingProductId);
+            if (existsInDb) {
+                throw new AppException(
+                        "DUPLICATE_SKU",
+                        "SKU '" + singleSku + "' is already assigned to another product.",
+                        HttpStatus.CONFLICT
+                );
+            }
+            return;
+        }
+        List<ProductDocument> conflictingDocs = existingProductId == null
+                ? productRepository.findByVariantsSkuIn(skus)
+                : productRepository.findByVariantsSkuInAndIdNot(skus, existingProductId);
+        for (ProductDocument doc : conflictingDocs) {
+            if (doc.getVariants() == null) {
+                continue;
+            }
+            for (ProductVariant v : doc.getVariants()) {
+                if (v.getSku() != null && skus.contains(v.getSku())) {
+                    throw new AppException(
+                            "DUPLICATE_SKU",
+                            "SKU '" + v.getSku() + "' is already assigned to another product.",
+                            HttpStatus.CONFLICT
+                    );
+                }
+            }
+        }
     }
 
     private void ensureSingleDefaultVariant(List<ProductVariant> variants) {
@@ -1139,7 +1242,7 @@ public class ProductService {
                 .build();
     }
 
-    private PriceSummary summarizePricingAndStock(List<ProductVariant> variants) {
+    public static PriceSummary summarizePricingAndStock(List<ProductVariant> variants) {
         List<ProductVariant> pool = variants.stream().filter(ProductVariant::isActive).toList();
         if (pool.isEmpty()) {
             pool = variants;
@@ -1195,7 +1298,7 @@ public class ProductService {
                 .orElseThrow(() -> new AppException("BRAND_NOT_FOUND", "Brand not found.", HttpStatus.NOT_FOUND));
     }
 
-    private List<String> buildCategoryPathIds(CategoryDocument category) {
+    public static List<String> buildCategoryPathIds(CategoryDocument category) {
         List<String> path = new ArrayList<>();
         if (category.getAncestors() != null) {
             path.addAll(category.getAncestors());
@@ -1227,29 +1330,41 @@ public class ProductService {
         return true;
     }
 
-    private void refreshAffectedProductCounts(Set<String> categoryIds, Set<String> brandIds) {
+    public void refreshAffectedProductCounts(Set<String> categoryIds, Set<String> brandIds) {
+        Set<String> lineageIds = new LinkedHashSet<>();
         for (String catId : categoryIds) {
-            if (catId == null) {
+            if (catId == null || catId.isBlank()) {
                 continue;
             }
+            lineageIds.add(catId);
             categoryRepository.findById(catId).ifPresent(cat -> {
-                Set<String> lineageIds = new LinkedHashSet<>();
-                lineageIds.add(cat.getId());
                 if (cat.getAncestors() != null) {
                     lineageIds.addAll(cat.getAncestors());
                 }
-                for (String targetCatId : lineageIds) {
-                    long count = productRepository.countByCategoryPathIdsContainingAndStatus(targetCatId, ProductStatus.PUBLISHED);
-                    mongoTemplate.updateFirst(
-                            Query.query(Criteria.where("_id").is(targetCatId)),
-                            new Update().set("productCount", count),
-                            CategoryDocument.class
-                    );
-                }
             });
         }
+        recomputeCategoryAndBrandCounts(productRepository, mongoTemplate, lineageIds, brandIds);
+    }
+
+    public static void recomputeCategoryAndBrandCounts(
+            ProductRepository productRepository,
+            MongoTemplate mongoTemplate,
+            Set<String> categoryIds,
+            Set<String> brandIds
+    ) {
+        for (String targetCatId : categoryIds) {
+            if (targetCatId == null || targetCatId.isBlank()) {
+                continue;
+            }
+            long count = productRepository.countByCategoryPathIdsContainingAndStatus(targetCatId, ProductStatus.PUBLISHED);
+            mongoTemplate.updateFirst(
+                    Query.query(Criteria.where("_id").is(targetCatId)),
+                    new Update().set("productCount", count),
+                    CategoryDocument.class
+            );
+        }
         for (String brandId : brandIds) {
-            if (brandId == null) {
+            if (brandId == null || brandId.isBlank()) {
                 continue;
             }
             long count = productRepository.countByBrandIdAndStatus(brandId, ProductStatus.PUBLISHED);
@@ -1277,9 +1392,15 @@ public class ProductService {
         if (candidateKeys.isEmpty()) {
             return;
         }
-        Set<String> stillReferenced = referencedMediaKeyProvider.findAllReferencedMediaKeys();
-        for (String key : candidateKeys) {
-            if (key.startsWith("products/uploads/") && !stillReferenced.contains(key)) {
+        Set<String> uploadKeys = candidateKeys.stream()
+                .filter(k -> k != null && k.startsWith("products/uploads/"))
+                .collect(Collectors.toSet());
+        if (uploadKeys.isEmpty()) {
+            return;
+        }
+        Set<String> stillReferenced = referencedMediaKeyProvider.findReferencedMediaKeysIn(uploadKeys);
+        for (String key : uploadKeys) {
+            if (!stillReferenced.contains(key)) {
                 mediaStorageService.deleteObjectQuietly(key);
             }
         }
@@ -1293,10 +1414,10 @@ public class ProductService {
                 .filter(ProductMediaItem::isPrimary)
                 .findFirst()
                 .orElse(doc.getGallery().get(0));
-        if (item.getUrl() != null && !item.getUrl().isBlank()) {
-            return item.getUrl();
+        if (item.getObjectKey() != null && !item.getObjectKey().isBlank()) {
+            return mediaStorageService.buildPublicUrl(item.getObjectKey());
         }
-        return mediaStorageService.buildPublicUrl(item.getObjectKey());
+        return item.getUrl();
     }
 
     private Integer computeDiscountPercent(BigDecimal price, BigDecimal compareAtPrice) {
@@ -1359,7 +1480,15 @@ public class ProductService {
         return (primary != null && !primary.isBlank()) ? primary : secondary;
     }
 
-    private record PriceSummary(BigDecimal minPrice, BigDecimal maxPrice, boolean hasDiscount, boolean inStock) {
+    public record PriceSummary(BigDecimal minPrice, BigDecimal maxPrice, boolean hasDiscount, boolean inStock) {
+    }
+
+    private record PublishedProductBundle(
+            ProductDocument product,
+            BrandDocument brand,
+            CategoryDocument category,
+            Map<String, CategoryDocument> ancestorsById
+    ) {
     }
 
     private record SpecSnapshot(String templateId, Integer templateVersion, Map<String, Object> specs) {

@@ -11,16 +11,19 @@ import { Button } from "@/components/ui/Button";
 import { formatPrice, formatRating } from "@/lib/format";
 
 export function ProductCard({ product }: { product: ProductItem }) {
-  const { t, addToCart } = useApp();
+  const { t, locale, addToCart } = useApp();
   const [liked, setLiked] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
+    setImgFailed(false);
     const img = imgRef.current;
     if (product.imageUrl && img && img.complete && img.naturalWidth > 0) {
       setLoadedSrc(product.imageUrl);
+    } else if (!product.imageUrl) {
+      setLoadedSrc(null);
     }
   }, [product.imageUrl]);
 
@@ -96,17 +99,23 @@ export function ProductCard({ product }: { product: ProductItem }) {
 
         <div className="mt-3 flex items-center justify-between text-xs">
           <span className="font-normal text-[var(--text-muted)]">{product.brand}</span>
-          <span className="inline-flex items-center gap-1 font-normal text-[var(--text-secondary)]">
-            <Star className="h-3.5 w-3.5 text-[var(--accent)] fill-[var(--accent)]" strokeWidth={1.5} />
-            <span className="font-mono-tabular" dir="ltr">
-              {formatRating(product.rating)}
-            </span>
-            {product.reviewCount !== undefined && product.reviewCount > 0 && (
-              <span className="font-mono-tabular text-[11px] text-[var(--text-muted)]" dir="ltr">
-                ({product.reviewCount})
+          {(product.reviewCount ?? 0) > 0 || product.rating > 0 ? (
+            <span className="inline-flex items-center gap-1 font-normal text-[var(--text-secondary)]">
+              <Star className="h-3.5 w-3.5 text-[var(--accent)] fill-[var(--accent)]" strokeWidth={1.5} />
+              <span className="font-mono-tabular" dir="ltr">
+                {formatRating(product.rating)}
               </span>
-            )}
-          </span>
+              {product.reviewCount !== undefined && product.reviewCount > 0 && (
+                <span className="font-mono-tabular text-[11px] text-[var(--text-muted)]" dir="ltr">
+                  ({product.reviewCount})
+                </span>
+              )}
+            </span>
+          ) : (
+            <span className="text-[11px] text-[var(--text-muted)]">
+              {locale === "ar" ? "جديد" : "New"}
+            </span>
+          )}
         </div>
 
         {href ? (

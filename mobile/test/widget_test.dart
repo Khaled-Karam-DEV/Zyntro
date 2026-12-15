@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:zyntro_mobile/core/network/zyntro_api_client.dart';
 import 'package:zyntro_mobile/core/state/app_state.dart';
 import 'package:zyntro_mobile/core/theme/zyntro_theme.dart';
+import 'package:zyntro_mobile/features/auth/auth_screen.dart';
 import 'package:zyntro_mobile/features/categories/categories_screen.dart';
 import 'package:zyntro_mobile/features/products/product_detail_screen.dart';
 import 'package:zyntro_mobile/main.dart';
@@ -524,6 +525,195 @@ void main() {
     expect(find.text('54,999 EGP'), findsNWidgets(2));
     expect(find.text('Overview'), findsOneWidget);
     expect(find.text('Key features'), findsOneWidget);
+
+    apiClient.close();
+  });
+
+  testWidgets('AuthScreen signs in with injected MockClient and updates AppState session',
+      (WidgetTester tester) async {
+    final mockClient = MockClient((request) async {
+      if (request.url.path == '/api/v1/auth/login') {
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'accessToken': 'token-123',
+              'refreshToken': 'refresh-123',
+              'user': {
+                'id': 'u-1',
+                'fullName': 'Khaled Karam',
+                'email': 'khaled@zyntro.app',
+                'phone': null,
+                'emailVerified': true,
+                'phoneVerified': false,
+              },
+            },
+            'timestamp': '2026-12-15T18:00:00Z',
+          }),
+          200,
+        );
+      }
+      return _handleMockRequest(request);
+    });
+
+    final apiClient = ZyntroApiClient(client: mockClient);
+    final appState = AppState();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AuthScreen(appState: appState, apiClient: apiClient),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Email address'),
+      'khaled@zyntro.app',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Password'),
+      'secret123',
+    );
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+
+    expect(appState.session?.fullName, 'Khaled Karam');
+    expect(find.text('Khaled Karam'), findsOneWidget);
+
+    apiClient.close();
+  });
+
+  testWidgets('ProductDetailScreen still renders when /reviews returns 500',
+      (WidgetTester tester) async {
+    final mockClient = MockClient((request) async {
+      if (request.url.path == '/api/v1/products/galaxy-s25-ultra/reviews') {
+        return http.Response(
+          '{"success":false,"errorCode":"INTERNAL","message":"Reviews down"}',
+          500,
+        );
+      }
+      return _handleMockRequest(request);
+    });
+
+    final apiClient = ZyntroApiClient(client: mockClient);
+    final appState = AppState();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProductDetailScreen(
+          slug: 'galaxy-s25-ultra',
+          appState: appState,
+          apiClient: apiClient,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Galaxy S25 Ultra'), findsNWidgets(2));
+    await tester.tap(find.text('Reviews'));
+    await tester.pumpAndSettle();
+    expect(find.text('No reviews match this filter yet.'), findsOneWidget);
+
+    apiClient.close();
+  });
+
+  testWidgets('ProductDetailScreen review sheet refreshes expired token on 401 and disposes controllers cleanly',
+      (WidgetTester tester) async {
+    var refreshCalls = 0;
+    final mockClient = MockClient((request) async {
+      if (request.url.path == '/api/v1/auth/refresh') {
+        refreshCalls++;
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'accessToken': 'fresh-access',
+              'refreshToken': 'refresh-next',
+              'user': {
+                'id': 'u-1',
+                'fullName': 'Karim Mansour',
+                'email': 'karim@zyntro.app',
+                'phone': null,
+                'emailVerified': true,
+                'phoneVerified': false,
+              },
+            },
+            'timestamp': '2026-12-15T18:00:00Z',
+          }),
+          200,
+        );
+      }
+      if (request.url.path == '/api/v1/products/galaxy-s25-ultra/reviews' &&
+          request.method == 'POST') {
+        final authHeader = request.headers['Authorization'];
+        if (authHeader == 'Bearer expired-access') {
+          return http.Response(
+            '{"success":false,"errorCode":"UNAUTHORIZED","message":"Token expired"}',
+            401,
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'id': 'r-new',
+              'productId': 'prod-1',
+              'authorName': 'Karim Mansour',
+              'rating': 5,
+              'title': 'Crisp OLED',
+              'comment': 'Great flagship.',
+              'verifiedPurchase': false,
+              'ownReview': true,
+              'createdAt': '2026-12-15T19:00:00Z',
+              'updatedAt': '2026-12-15T19:00:00Z',
+            },
+            'timestamp': '2026-12-15T19:00:00Z',
+          }),
+          201,
+        );
+      }
+      return _handleMockRequest(request);
+    });
+
+    final apiClient = ZyntroApiClient(client: mockClient);
+    final appState = AppState()
+      ..setSession(
+        const UserSession(
+          accessToken: 'expired-access',
+          refreshToken: 'refresh-ok',
+          fullName: 'Karim Mansour',
+          email: 'karim@zyntro.app',
+          emailVerified: true,
+          phoneVerified: false,
+        ),
+      );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProductDetailScreen(
+          slug: 'galaxy-s25-ultra',
+          appState: appState,
+          apiClient: apiClient,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Reviews'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Write review'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.widgetWithText(TextField, 'Headline'), 'Crisp OLED');
+    await tester.enterText(find.widgetWithText(TextField, 'Your review'), 'Great flagship.');
+    await tester.tap(find.text('Submit review'));
+    await tester.pumpAndSettle();
+
+    expect(refreshCalls, 1);
+    expect(appState.session?.accessToken, 'fresh-access');
+    expect(find.text('Submit review'), findsNothing);
 
     apiClient.close();
   });

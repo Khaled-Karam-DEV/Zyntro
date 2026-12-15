@@ -5,6 +5,7 @@ import com.zyntro.api.media.dto.PresignUploadResponse;
 import com.zyntro.api.media.dto.StoredMediaObject;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 public interface MediaStorageService {
 
@@ -13,8 +14,6 @@ public interface MediaStorageService {
     PresignUploadResponse createPresignedUpload(PresignUploadRequest request);
 
     void verifyUploadedObject(String objectKey);
-
-    boolean uploadSeedObjectIfAbsent(String objectKey, byte[] bytes, String contentType);
 
     void putSeedObject(String objectKey, byte[] bytes, String contentType);
 
@@ -25,4 +24,11 @@ public interface MediaStorageService {
     void deleteObjectQuietly(String objectKey);
 
     List<StoredMediaObject> listObjects(String prefix);
+
+    default void forEachObjectPage(String prefix, Consumer<List<StoredMediaObject>> pageConsumer) {
+        List<StoredMediaObject> all = listObjects(prefix);
+        if (!all.isEmpty()) {
+            pageConsumer.accept(all);
+        }
+    }
 }

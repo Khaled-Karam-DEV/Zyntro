@@ -472,6 +472,7 @@ export interface AdminProduct {
   specTemplateId: string | null;
   specTemplateVersion: number | null;
   specs: Record<string, unknown>;
+  keyFeatures?: ProductKeyFeatureGroup[];
   warranty: AdminProductWarrantyInput | null;
   ratingSummary: {
     averageRating: number;
@@ -499,6 +500,7 @@ export interface AdminProductRequest {
   gallery: AdminProductMediaInput[];
   variants: AdminProductVariantInput[];
   specs: Record<string, unknown>;
+  keyFeatures?: ProductKeyFeatureGroup[];
   warranty: AdminProductWarrantyInput | null;
   version?: number | null;
 }
@@ -540,11 +542,53 @@ export class ApiClientError extends Error {
   }
 }
 
+export function extractErrorMessage(err: unknown, fallback = "Action failed."): string {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
+let refreshInFlight: Promise<AuthPayload | null> | null = null;
+const SKIP_REFRESH_PREFIXES = [
+  "/api/v1/auth/login",
+  "/api/v1/auth/register",
+  "/api/v1/auth/refresh",
+  "/api/v1/auth/logout",
+  "/api/v1/auth/email/",
+  "/api/v1/auth/password/",
+  "/api/v1/auth/otp/",
+];
+
+async function tryRefreshSession(): Promise<AuthPayload | null> {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "X-Requested-With": "XMLHttpRequest",
+          "X-Auth-Mode": "cookie",
+        },
+      });
+      if (!response.ok) return null;
+      const payload = (await response.json().catch(() => null)) as ApiEnvelope<AuthPayload> | null;
+      return payload?.success && payload.data ? payload.data : null;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+  return refreshInFlight;
+}
+
+const homepageCache = new Map<string, { expiresAt: number; promise: Promise<ApiEnvelope<HomepageData>> }>();
+
 async function request<T>(
   path: string,
-  options: RequestInit & { token?: string; authModeCookie?: boolean } = {}
+  options: RequestInit & { token?: string; authModeCookie?: boolean; skipAuthRetry?: boolean } = {},
+  _retried = false
 ): Promise<ApiEnvelope<T>> {
-  const { token, authModeCookie, headers, ...rest } = options;
+  const { token, authModeCookie, skipAuthRetry, headers, ...rest } = options;
   const method = (rest.method ?? "GET").toUpperCase();
   const isMutating = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
   const signal =
@@ -564,6 +608,25 @@ async function request<T>(
       ...(headers ?? {}),
     },
   });
+
+  if (
+    response.status === 401 &&
+    !_retried &&
+    !skipAuthRetry &&
+    !SKIP_REFRESH_PREFIXES.some((prefix) => path.startsWith(prefix))
+  ) {
+    const refreshed = await tryRefreshSession();
+    if (refreshed) {
+      return request<T>(
+        path,
+        {
+          ...options,
+          token: token ? refreshed.accessToken : undefined,
+        },
+        true
+      );
+    }
+  }
 
   const payload = (await response.json().catch(() => ({
     success: false,
@@ -640,19 +703,23 @@ export const zyntroApi = {
       body: JSON.stringify({ phone, code }),
     }),
 
-  getHomepage: (locale: string) =>
-    request<HomepageData>(`/api/v1/homepage?locale=${encodeURIComponent(locale)}`),
+  getHomepage: (locale: string) => {
+    const cached = homepageCache.get(locale);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.promise;
+    }
+    const promise = request<HomepageData>(
+      `/api/v1/homepage?locale=${encodeURIComponent(locale)}`
+    ).catch((err) => {
+      homepageCache.delete(locale);
+      throw err;
+    });
+    homepageCache.set(locale, { expiresAt: Date.now() + 5000, promise });
+    return promise;
+  },
 
   getMegaMenu: (locale: string) =>
     request<MegaMenuNode[]>(`/api/v1/mega-menu?locale=${encodeURIComponent(locale)}`),
-
-  getCategoryItems: (slug: string, locale: string, page = 0, size = 12) =>
-    request<PagedResponse<FlashDealItem>>(
-      `/api/v1/categories/${encodeURIComponent(slug)}/items?locale=${encodeURIComponent(locale)}&page=${page}&size=${size}`
-    ),
-
-  getCatalogTree: (locale: string) =>
-    request<CatalogCategoryNode[]>(`/api/v1/catalog/categories/tree?locale=${encodeURIComponent(locale)}`),
 
   getCatalogCategoryDetail: (slug: string, locale: string) =>
     request<CatalogCategoryDetail>(
@@ -665,9 +732,6 @@ export const zyntroApi = {
       : `locale=${encodeURIComponent(locale)}`;
     return request<CatalogBrand[]>(`/api/v1/catalog/brands?${query}`);
   },
-
-  getCatalogSpecTemplates: (locale: string) =>
-    request<CatalogSpecTemplate[]>(`/api/v1/catalog/spec-templates?locale=${encodeURIComponent(locale)}`),
 
   adminListCategories: () => request<AdminCatalogCategory[]>("/api/v1/admin/catalog/categories"),
 

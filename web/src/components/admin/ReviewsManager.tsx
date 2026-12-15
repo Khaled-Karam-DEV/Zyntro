@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, EyeOff, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { AdminReview, ReviewStatus, zyntroApi } from "@/lib/api";
+import { AdminPagination } from "./AdminPagination";
 import { adminInputClass, extractErrorMessage } from "./adminStyles";
 import { formatDateShort } from "@/lib/format";
 
@@ -16,10 +17,13 @@ export function ReviewsManager({
   const [statusFilter, setStatusFilter] = useState<ReviewStatus | "">("");
   const [verifiedFilter, setVerifiedFilter] = useState<"" | "true" | "false">("");
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  const loadSeqRef = useRef(0);
 
   const load = useCallback(async () => {
+    const reqSeq = ++loadSeqRef.current;
     setLoading(true);
     try {
       const res = await zyntroApi.adminListReviews({
@@ -28,14 +32,18 @@ export function ReviewsManager({
         page,
         size: 15,
       });
+      if (reqSeq !== loadSeqRef.current) return;
       if (res.data) {
         setReviews(res.data.items);
         setTotalPages(Math.max(1, res.data.totalPages));
       }
     } catch (err) {
+      if (reqSeq !== loadSeqRef.current) return;
       onFeedback(null, extractErrorMessage(err, "Failed to load reviews."));
     } finally {
-      setLoading(false);
+      if (reqSeq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [statusFilter, verifiedFilter, page, onFeedback]);
 
@@ -44,6 +52,7 @@ export function ReviewsManager({
   }, [load]);
 
   const handleToggleVerified = async (review: AdminReview) => {
+    setBusyId(review.id);
     try {
       await zyntroApi.adminToggleReviewVerify(review.id, !review.verifiedPurchase);
       onFeedback(
@@ -53,16 +62,24 @@ export function ReviewsManager({
       await load();
     } catch (err) {
       onFeedback(null, extractErrorMessage(err, "Failed to update verification status."));
+    } finally {
+      setBusyId(null);
     }
   };
 
   const handleModerate = async (review: AdminReview, nextStatus: ReviewStatus) => {
+    if (nextStatus === "HIDDEN" && !window.confirm(`Hide review "${review.title}" by ${review.authorName}?`)) {
+      return;
+    }
+    setBusyId(review.id);
     try {
       await zyntroApi.adminModerateReview(review.id, nextStatus);
       onFeedback(`Review status updated to ${nextStatus}.`, null);
       await load();
     } catch (err) {
       onFeedback(null, extractErrorMessage(err, "Moderation update failed."));
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -147,13 +164,14 @@ export function ReviewsManager({
               </div>
 
               <div className="flex items-center gap-2">
-                <Button size="sm" variant="secondary" onClick={() => handleToggleVerified(rev)}>
+                <Button size="sm" variant="secondary" disabled={busyId === rev.id} onClick={() => handleToggleVerified(rev)}>
                   <ShieldCheck className="h-3.5 w-3.5 me-1" />
                   {rev.verifiedPurchase ? "Unverify" : "Verify"}
                 </Button>
                 <Button
                   size="sm"
                   variant="secondary"
+                  disabled={busyId === rev.id}
                   onClick={() =>
                     handleModerate(rev, rev.status === "PUBLISHED" ? "HIDDEN" : "PUBLISHED")
                   }
@@ -167,29 +185,7 @@ export function ReviewsManager({
         </div>
       )}
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between pt-2 text-xs">
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={page <= 0}
-            onClick={() => setPage((p) => Math.max(0, p - 1))}
-          >
-            Previous
-          </Button>
-          <span className="font-mono-tabular text-[var(--text-muted)]">
-            Page {page + 1} / {totalPages}
-          </span>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={page + 1 >= totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-          >
-            Next
-          </Button>
-        </div>
-      )}
+      <AdminPagination page={page} totalPages={totalPages} onPageChange={setPage} />
     </div>
   );
 }

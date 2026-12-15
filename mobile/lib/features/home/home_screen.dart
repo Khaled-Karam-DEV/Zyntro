@@ -31,6 +31,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<ProductModel>? _liveFeatured;
   List<CategoryModel>? _liveCategories;
   bool _loadingFeatured = true;
+  int _requestSeq = 0;
   String? _lastLocale;
 
   @override
@@ -60,21 +61,9 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  HardwareKind _kindForIconKey(String iconKey) {
-    return switch (iconKey) {
-      'laptop' => HardwareKind.laptop,
-      'tv' => HardwareKind.tv,
-      'appliance' => HardwareKind.appliance,
-      'audio' => HardwareKind.audio,
-      'gaming' => HardwareKind.gaming,
-      'smartwatch' => HardwareKind.smartwatch,
-      'speaker' => HardwareKind.speaker,
-      _ => HardwareKind.smartphone,
-    };
-  }
-
   Future<void> _loadHomeData() async {
     final locale = widget.appState.locale.languageCode;
+    final seq = ++_requestSeq;
     if (mounted && !_loadingFeatured) {
       setState(() => _loadingFeatured = true);
     }
@@ -89,7 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final resProducts = await productsFuture;
     final resMenu = await menuFuture;
-    if (!mounted) return;
+    if (!mounted || seq != _requestSeq) return;
     setState(() {
       if (resProducts != null && resProducts.items.isNotEmpty) {
         _liveFeatured = resProducts.items;
@@ -102,7 +91,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 nameEn: node.name,
                 nameAr: node.name,
                 count: node.itemCount,
-                kind: _kindForIconKey(node.iconKey),
+                kind: hardwareKindFromIconKey(node.iconKey),
               ),
             )
             .toList();
@@ -362,13 +351,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                   ),
-                  const Text(
-                    '05:42:18',
-                    textDirection: TextDirection.ltr,
+                  Text(
+                    isAr ? 'لفترة محدودة' : 'Limited time',
                     style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: accent,
                     ),
                   ),
                 ],

@@ -268,12 +268,35 @@ class ProductServiceTest {
         assertThrows(OptimisticLockingFailureException.class,
                 () -> productService.updateProductStatus("prod-1", new ProductStatusRequest(ProductStatus.ARCHIVED, 1L)));
 
-        // Delete cleans up unreferenced uploaded keys
+        // Delete cleans up unreferenced uploaded keys via targeted lookup & publishes delete event
         doc.setGallery(List.of(ProductMediaItem.builder().objectKey("products/uploads/2026/12/u.png").primary(true).build()));
-        when(referencedMediaKeyProvider.findAllReferencedMediaKeys()).thenReturn(Set.of());
+        when(referencedMediaKeyProvider.findReferencedMediaKeysIn(Set.of("products/uploads/2026/12/u.png"))).thenReturn(Set.of());
         productService.deleteProduct("prod-1");
         verify(productRepository).delete(doc);
         verify(mediaStorageService).deleteObjectQuietly("products/uploads/2026/12/u.png");
+
+        // Rejects duplicate caller-supplied variant IDs (H7)
+        when(productRepository.findBySlug("dup-var-id")).thenReturn(Optional.empty());
+        when(productRepository.findByPreviousSlugsContaining("dup-var-id")).thenReturn(Optional.empty());
+        when(categoryRepository.findById("cat-5g")).thenReturn(Optional.of(leafCat));
+        when(categoryRepository.findAllByIdIn(List.of("cat-phones"))).thenReturn(List.of(rootCat));
+        when(brandRepository.findById("brand-apple")).thenReturn(Optional.of(appleBrand));
+        ProductRequest dupVarReq = new ProductRequest(
+                "dup-var-id", "cat-5g", "brand-apple", "A3293",
+                "iPhone 16", "iPhone 16", "Short", "ملخص", "Desc", "وصف",
+                ProductStatus.DRAFT, false, List.of(),
+                List.of(
+                        new ProductVariantRequest("same-id", "SKU-1", "A", "أ", List.of(),
+                                new BigDecimal("1000"), null, 5, true, true, List.of()),
+                        new ProductVariantRequest("same-id", "SKU-2", "B", "ب", List.of(),
+                                new BigDecimal("2000"), null, 5, true, false, List.of())
+                ),
+                Map.of(), null, null, null
+        );
+        assertEquals("DUPLICATE_VARIANT_ID", assertThrows(
+                AppException.class,
+                () -> productService.createProduct(dupVarReq)
+        ).getErrorCode());
 
         // Security S1: rejects oversized slugs and avoids Redis cache flooding on nonexistent slugs
         String tooLongSlug = "a".repeat(141);

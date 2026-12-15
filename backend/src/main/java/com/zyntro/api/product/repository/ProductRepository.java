@@ -4,6 +4,8 @@ import com.zyntro.api.product.domain.ProductDocument;
 import com.zyntro.api.product.domain.ProductStatus;
 import org.springframework.data.mongodb.repository.MongoRepository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface ProductRepository extends MongoRepository<ProductDocument, String> {
@@ -19,6 +21,10 @@ public interface ProductRepository extends MongoRepository<ProductDocument, Stri
     boolean existsByVariantsSku(String sku);
 
     boolean existsByVariantsSkuAndIdNot(String sku, String id);
+
+    List<ProductDocument> findByVariantsSkuIn(Collection<String> skus);
+
+    List<ProductDocument> findByVariantsSkuInAndIdNot(Collection<String> skus, String id);
 
     long countByCategoryPathIdsContainingAndStatus(String categoryId, ProductStatus status);
 

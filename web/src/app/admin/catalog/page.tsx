@@ -90,7 +90,7 @@ export default function AdminCatalogPage() {
                   MongoDB Catalog Studio
                 </h1>
                 <p className="text-xs text-[var(--text-secondary)] mt-1">
-                  Manage 3-level category trees, official hardware brands, and dynamic spec templates.
+                  Manage 3-level category trees, official hardware brands, dynamic spec templates, products, and reviews.
                 </p>
               </div>
               <div className="flex rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-raised)] p-1 gap-1">

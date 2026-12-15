@@ -94,6 +94,7 @@ export function BrandsManager({ brands, onChanged, onFeedback }: Props) {
   }
 
   async function handleDelete(brand: AdminCatalogBrand) {
+    if (!window.confirm(`Delete brand "${brand.slug}"?`)) return;
     setBusyId(brand.id);
     onFeedback(null, null);
     try {

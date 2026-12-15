@@ -4,6 +4,8 @@ import com.zyntro.api.common.exception.AppException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -92,5 +94,22 @@ public final class CatalogValidationSupport {
                     "Version mismatch: expected " + expectedVersion + " but current is " + actualVersion
             );
         }
+    }
+
+    public static List<String> appendPreviousSlug(
+            List<String> existingPrevious,
+            String oldSlug,
+            String nextSlug,
+            int maxEntries
+    ) {
+        List<String> prev = new ArrayList<>(existingPrevious == null ? List.of() : existingPrevious);
+        prev.remove(nextSlug);
+        if (oldSlug != null && !oldSlug.isBlank() && !prev.contains(oldSlug)) {
+            prev.add(oldSlug);
+        }
+        while (prev.size() > maxEntries) {
+            prev.remove(0);
+        }
+        return prev;
     }
 }

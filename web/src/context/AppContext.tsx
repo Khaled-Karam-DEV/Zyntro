@@ -44,7 +44,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<ThemeMode>("light");
   const [locale, setLocale] = useState<Locale>("en");
-  const [cartCount, setCartCount] = useState<number>(2);
+  const [cartCount, setCartCount] = useState<number>(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [megaMenuNodes, setMegaMenuNodes] = useState<MegaMenuNode[]>(() => buildFallbackMegaMenu("en"));

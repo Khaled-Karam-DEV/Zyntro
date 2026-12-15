@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/zyntro_theme.dart';
+import '../../data/mock_catalog.dart';
 
 class ZyntroSkeletonBox extends StatefulWidget {
   const ZyntroSkeletonBox({
@@ -22,9 +23,6 @@ class _ZyntroSkeletonBoxState extends State<ZyntroSkeletonBox>
   late final AnimationController _controller;
   late final Animation<double> _opacity;
 
-  bool get _isWidgetTest =>
-      WidgetsBinding.instance.runtimeType.toString().contains('Test');
-
   @override
   void initState() {
     super.initState();
@@ -36,7 +34,7 @@ class _ZyntroSkeletonBoxState extends State<ZyntroSkeletonBox>
       CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
     );
 
-    if (_isWidgetTest) {
+    if (isFlutterWidgetTest) {
       // Keep skeleton static in widget tests so tester.pumpAndSettle() never hangs.
       _controller.value = 0.5;
     } else {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import {
@@ -10,10 +10,12 @@ import {
   AdminProductSummary,
   AdminProductVariantInput,
   AdminSpecTemplate,
+  ProductKeyFeatureGroup,
   ProductStatus,
   WarrantyType,
   zyntroApi,
 } from "@/lib/api";
+import { AdminPagination } from "./AdminPagination";
 import { adminInputClass, adminLabelClass, extractErrorMessage } from "./adminStyles";
 import { formatPrice } from "@/lib/format";
 
@@ -24,7 +26,16 @@ interface ProductsManagerProps {
   onFeedback: (msg: string | null, err: string | null) => void;
 }
 
-const emptyVariant = (idx: number): AdminProductVariantInput => ({
+type VariantRowState = AdminProductVariantInput & { _uid: string };
+
+let variantUidSeq = 0;
+function nextVariantUid(): string {
+  variantUidSeq += 1;
+  return `variant-row-${variantUidSeq}`;
+}
+
+const emptyVariant = (idx: number): VariantRowState => ({
+  _uid: nextVariantUid(),
   sku: `ZYN-SKU-${idx + 1}`,
   labelEn: "Standard",
   labelAr: "قياسي",
@@ -45,7 +56,11 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
   const [filterStatus, setFilterStatus] = useState<ProductStatus | "">("");
   const [filterCategory, setFilterCategory] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [loadingList, setLoadingList] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const listSeqRef = useRef(0);
+  const editSeqRef = useRef(0);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [version, setVersion] = useState<number | null>(null);
@@ -63,8 +78,9 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
   const [featured, setFeatured] = useState(false);
 
   const [gallery, setGallery] = useState<AdminProductMediaInput[]>([]);
-  const [variants, setVariants] = useState<AdminProductVariantInput[]>([emptyVariant(0)]);
+  const [variants, setVariants] = useState<VariantRowState[]>(() => [emptyVariant(0)]);
   const [specs, setSpecs] = useState<Record<string, unknown>>({});
+  const [keyFeatures, setKeyFeatures] = useState<ProductKeyFeatureGroup[]>([]);
 
   const [hasWarranty, setHasWarranty] = useState(true);
   const [durationMonths, setDurationMonths] = useState(12);
@@ -77,27 +93,39 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(searchQuery.trim());
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
   const loadProducts = useCallback(async () => {
+    const reqSeq = ++listSeqRef.current;
     setLoadingList(true);
     try {
       const res = await zyntroApi.adminListProducts({
         status: filterStatus === "" ? undefined : filterStatus,
         categoryId: filterCategory || undefined,
-        query: searchQuery || undefined,
+        query: debouncedQuery || undefined,
         page,
         size: 12,
       });
+      if (reqSeq !== listSeqRef.current) return;
       if (res.data) {
         setProducts(res.data.items);
         setTotalPages(Math.max(1, res.data.totalPages));
         setTotalItems(res.data.totalItems);
       }
     } catch (err) {
+      if (reqSeq !== listSeqRef.current) return;
       onFeedback(null, extractErrorMessage(err, "Failed to load products."));
     } finally {
-      setLoadingList(false);
+      if (reqSeq === listSeqRef.current) {
+        setLoadingList(false);
+      }
     }
-  }, [filterStatus, filterCategory, searchQuery, page, onFeedback]);
+  }, [filterStatus, filterCategory, debouncedQuery, page, onFeedback]);
 
   useEffect(() => {
     loadProducts();
@@ -136,6 +164,7 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
     setGallery([]);
     setVariants([emptyVariant(0)]);
     setSpecs({});
+    setKeyFeatures([]);
     setHasWarranty(true);
     setDurationMonths(12);
     setWarrantyType("MANUFACTURER");
@@ -146,8 +175,10 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
   };
 
   const handleEdit = async (id: string) => {
+    const reqSeq = ++editSeqRef.current;
     try {
       const res = await zyntroApi.adminGetProduct(id);
+      if (reqSeq !== editSeqRef.current) return;
       const p = res.data;
       if (!p) return;
       setEditingId(p.id);
@@ -165,8 +196,13 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
       setStatus(p.status);
       setFeatured(p.featured);
       setGallery(p.gallery ?? []);
-      setVariants(p.variants.length > 0 ? p.variants : [emptyVariant(0)]);
+      setVariants(
+        p.variants.length > 0
+          ? p.variants.map((v) => ({ ...v, _uid: v.id ?? nextVariantUid() }))
+          : [emptyVariant(0)]
+      );
       setSpecs(p.specs ?? {});
+      setKeyFeatures(p.keyFeatures ?? []);
       if (p.warranty) {
         setHasWarranty(true);
         setDurationMonths(p.warranty.durationMonths);
@@ -278,8 +314,12 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
           sortOrder: idx,
           primary: g.primary,
         })),
-        variants,
+        variants: variants.map(({ _uid, ...rest }) => {
+          void _uid;
+          return rest;
+        }),
         specs,
+        keyFeatures,
         warranty: hasWarranty
           ? {
               durationMonths,
@@ -309,16 +349,21 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
   };
 
   const handleQuickStatus = async (item: AdminProductSummary, nextStatus: ProductStatus) => {
+    setBusyId(item.id);
     try {
       await zyntroApi.adminUpdateProductStatus(item.id, nextStatus, item.version);
       onFeedback(`Updated '${item.slug}' to ${nextStatus}.`, null);
       await loadProducts();
     } catch (err) {
       onFeedback(null, extractErrorMessage(err, "Status toggle failed."));
+    } finally {
+      setBusyId(null);
     }
   };
 
   const handleDelete = async (id: string, targetSlug: string) => {
+    if (!window.confirm(`Delete product "${targetSlug}"?`)) return;
+    setBusyId(id);
     try {
       await zyntroApi.adminDeleteProduct(id);
       if (editingId === id) resetForm();
@@ -326,6 +371,8 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
       await loadProducts();
     } catch (err) {
       onFeedback(null, extractErrorMessage(err, "Failed to delete product."));
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -416,21 +463,23 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
 
                   <div className="flex items-center gap-1.5">
                     <select
+                      disabled={busyId === item.id}
                       value={item.status}
                       onChange={(e) => handleQuickStatus(item, e.target.value as ProductStatus)}
-                      className="h-7 rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 text-[11px]"
+                      className="h-7 rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 text-[11px] disabled:opacity-40"
                     >
                       <option value="DRAFT">DRAFT</option>
                       <option value="PUBLISHED">PUBLISHED</option>
                       <option value="ARCHIVED">ARCHIVED</option>
                     </select>
-                    <Button size="sm" variant="secondary" onClick={() => handleEdit(item.id)}>
+                    <Button size="sm" variant="secondary" disabled={busyId === item.id} onClick={() => handleEdit(item.id)}>
                       Edit
                     </Button>
                     <button
                       type="button"
+                      disabled={busyId === item.id}
                       onClick={() => handleDelete(item.id, item.slug)}
-                      className="p-1.5 rounded-[6px] text-[var(--negative)] hover:bg-red-500/10 cursor-pointer"
+                      className="p-1.5 rounded-[6px] text-[var(--negative)] hover:bg-red-500/10 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       aria-label={`Delete ${item.slug}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -441,29 +490,7 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
             </div>
           )}
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between pt-2 text-xs">
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={page <= 0}
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-              >
-                Previous
-              </Button>
-              <span className="font-mono-tabular text-[var(--text-muted)]">
-                Page {page + 1} / {totalPages}
-              </span>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={page + 1 >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-              >
-                Next
-              </Button>
-            </div>
-          )}
+          <AdminPagination page={page} totalPages={totalPages} onPageChange={setPage} />
         </div>
       </div>
 
@@ -521,6 +548,25 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
             <label className={adminLabelClass}>Short Desc (AR)</label>
             <input dir="rtl" value={shortDescriptionAr} onChange={(e) => setShortDescriptionAr(e.target.value)} className={adminInputClass} />
           </div>
+          <div className="sm:col-span-2">
+            <label className={adminLabelClass}>Description (EN)</label>
+            <textarea
+              rows={2}
+              value={descriptionEn}
+              onChange={(e) => setDescriptionEn(e.target.value)}
+              className="w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] transition-colors"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className={adminLabelClass}>Description (AR)</label>
+            <textarea
+              rows={2}
+              dir="rtl"
+              value={descriptionAr}
+              onChange={(e) => setDescriptionAr(e.target.value)}
+              className="w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] transition-colors"
+            />
+          </div>
           <div>
             <label className={adminLabelClass}>Status</label>
             <select value={status} onChange={(e) => setStatus(e.target.value as ProductStatus)} className={adminInputClass}>
@@ -575,7 +621,24 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
                     </button>
                     <button
                       type="button"
-                      onClick={() => setGallery((prev) => prev.filter((_, i) => i !== idx))}
+                      onClick={() => {
+                        const removedKey = g.objectKey;
+                        setGallery((prev) => {
+                          const remaining = prev.filter((_, i) => i !== idx);
+                          if (remaining.length > 0 && !remaining.some((item) => item.primary)) {
+                            return remaining.map((item, i) => ({ ...item, primary: i === 0 }));
+                          }
+                          return remaining;
+                        });
+                        if (removedKey) {
+                          setVariants((prev) =>
+                            prev.map((v) => ({
+                              ...v,
+                              imageKeys: (v.imageKeys ?? []).filter((k) => k !== removedKey),
+                            }))
+                          );
+                        }
+                      }}
                       className="text-[var(--negative)] cursor-pointer"
                     >
                       ×
@@ -672,9 +735,10 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
             </button>
           </div>
           {variants.map((v, idx) => (
-            <div key={idx} className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 space-y-2">
+            <div key={v._uid} className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 space-y-2">
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <input
+                  required
                   placeholder="SKU"
                   value={v.sku}
                   onChange={(e) =>
@@ -683,7 +747,9 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
                   className={adminInputClass}
                 />
                 <input
+                  required
                   type="number"
+                  min={0.01}
                   step="0.01"
                   placeholder="Price"
                   value={v.price}
@@ -696,6 +762,7 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
                 />
                 <input
                   type="number"
+                  min={0}
                   step="0.01"
                   placeholder="Compare At"
                   value={v.compareAtPrice ?? ""}
@@ -711,7 +778,9 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
                   className={adminInputClass}
                 />
                 <input
+                  required
                   type="number"
+                  min={0}
                   placeholder="Stock"
                   value={v.stockQuantity}
                   onChange={(e) =>
@@ -779,16 +848,31 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
                 </select>
               </div>
               <input
+                required
                 placeholder="Provider (EN)"
                 value={providerEn}
                 onChange={(e) => setProviderEn(e.target.value)}
                 className={adminInputClass}
               />
               <input
+                required
                 dir="rtl"
                 placeholder="Provider (AR)"
                 value={providerAr}
                 onChange={(e) => setProviderAr(e.target.value)}
+                className={adminInputClass}
+              />
+              <input
+                placeholder="Coverage notes (EN)"
+                value={notesEn}
+                onChange={(e) => setNotesEn(e.target.value)}
+                className={adminInputClass}
+              />
+              <input
+                dir="rtl"
+                placeholder="Coverage notes (AR)"
+                value={notesAr}
+                onChange={(e) => setNotesAr(e.target.value)}
                 className={adminInputClass}
               />
             </div>

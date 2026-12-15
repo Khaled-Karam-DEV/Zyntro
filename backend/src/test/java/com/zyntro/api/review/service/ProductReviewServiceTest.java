@@ -28,6 +28,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageImpl;
 
 import java.math.BigDecimal;
@@ -44,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -99,7 +101,7 @@ class ProductReviewServiceTest {
         when(productService.requirePublishedProductBySlug("iphone-16-pro")).thenReturn(productDoc);
         when(userRepository.findByIdAndDeletedFalse(userId)).thenReturn(Optional.of(activeUser));
         when(reviewRepository.findByProductIdAndUserId(productId, userId)).thenReturn(Optional.empty());
-        when(reviewRepository.save(any())).thenAnswer(inv -> {
+        when(reviewRepository.saveAndFlush(any())).thenAnswer(inv -> {
             ProductReview r = inv.getArgument(0);
             r.setId(UUID.randomUUID());
             return r;
@@ -112,6 +114,13 @@ class ProductReviewServiceTest {
         assertEquals(5, created.rating());
         assertEquals("Karim Mansour", created.authorName());
         verify(eventPublisher).publishEvent(new ProductRatingChangedEvent(productId));
+
+        // Concurrent duplicate insert maps DataIntegrityViolationException to 409 CONFLICT (H5)
+        doThrow(new DataIntegrityViolationException("uq_product_review_user")).when(reviewRepository).saveAndFlush(any());
+        assertEquals("REVIEW_ALREADY_EXISTS", assertThrows(
+                AppException.class,
+                () -> reviewService.createReview("iphone-16-pro", principal, new UpsertReviewRequest(5, "Race", "Concurrent post"))
+        ).getErrorCode());
 
         ProductReview existingActive = new ProductReview();
         existingActive.setStatus(ReviewStatus.PUBLISHED);
@@ -184,6 +193,24 @@ class ProductReviewServiceTest {
                 AppException.class,
                 () -> reviewService.deleteOwnReview("iphone-16-pro", principal)
         ).getErrorCode());
+
+        // Reconcile rejects unknown product UUIDs cleanly (H16)
+        UUID missingId = UUID.randomUUID();
+        when(productService.existsById(missingId.toString())).thenReturn(false);
+        assertEquals("PRODUCT_NOT_FOUND", assertThrows(
+                AppException.class,
+                () -> reviewService.reconcileProductRating(missingId.toString())
+        ).getErrorCode());
+
+        // Author edit & soft delete succeed on PUBLISHED review
+        row.setStatus(ReviewStatus.PUBLISHED);
+        when(reviewRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        ProductReviewDto updated = reviewService.updateOwnReview(
+                "iphone-16-pro", principal, new UpsertReviewRequest(4, "Updated", "Still solid.")
+        );
+        assertEquals(4, updated.rating());
+        reviewService.deleteOwnReview("iphone-16-pro", principal);
+        assertEquals(ReviewStatus.DELETED, row.getStatus());
     }
 
     private ProductReviewRepository.RatingBucketProjection bucket(short rating, long count, long verified) {

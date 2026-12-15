@@ -479,9 +479,10 @@ class ProductReviewsPageModel {
 }
 
 class ApiException implements Exception {
-  ApiException(this.errorCode, this.message);
+  ApiException(this.errorCode, this.message, {this.statusCode});
   final String errorCode;
   final String message;
+  final int? statusCode;
 
   @override
   String toString() => message;
@@ -511,6 +512,7 @@ class ZyntroApiClient {
 
   final String baseUrl;
   final http.Client _client;
+  Future<UserSession?>? _refreshInFlight;
 
   String? resolveMediaUrl(String? rawUrl) {
     if (rawUrl == null || rawUrl.trim().isEmpty) {
@@ -620,9 +622,54 @@ class ZyntroApiClient {
       throw ApiException(
         (decoded['errorCode'] as String?) ?? 'REQUEST_FAILED',
         (decoded['message'] as String?) ?? 'Request failed',
+        statusCode: response.statusCode,
       );
     }
     return decoded;
+  }
+
+  Future<UserSession> refreshSession(String refreshToken) async {
+    final res = await _post('/api/v1/auth/refresh', {
+      'refreshToken': refreshToken,
+    });
+    return _sessionFromAuth(res['data'] as Map<String, dynamic>);
+  }
+
+  Future<T> runWithRefresh<T>(
+    AppState appState,
+    Future<T> Function(String token) action,
+  ) async {
+    final session = appState.session;
+    if (session == null) {
+      throw ApiException('UNAUTHORIZED', 'Authentication required.', statusCode: 401);
+    }
+    try {
+      return await action(session.accessToken);
+    } on ApiException catch (ex) {
+      final refreshToken = session.refreshToken;
+      if (ex.statusCode != 401 || refreshToken == null || refreshToken.isEmpty) {
+        rethrow;
+      }
+      final refreshed = await _coalesceRefresh(refreshToken);
+      if (refreshed == null) rethrow;
+      appState.setSession(refreshed);
+      return await action(refreshed.accessToken);
+    }
+  }
+
+  Future<UserSession?> _coalesceRefresh(String refreshToken) async {
+    if (_refreshInFlight != null) return _refreshInFlight;
+    final future = () async {
+      try {
+        return await refreshSession(refreshToken);
+      } catch (_) {
+        return null;
+      } finally {
+        _refreshInFlight = null;
+      }
+    }();
+    _refreshInFlight = future;
+    return future;
   }
 
   void close() => _client.close();
@@ -671,27 +718,6 @@ class ZyntroApiClient {
       'code': code.trim(),
     });
     return _sessionFromAuth(res['data'] as Map<String, dynamic>);
-  }
-
-  Future<void> sendPhoneVerificationOtp(String token, String phone) async {
-    await _post('/api/v1/verification/phone/send', {'phone': phone.trim()}, token: token);
-  }
-
-  Future<UserSession> verifyPhoneOtp(String token, String phone, String code) async {
-    final res = await _post(
-      '/api/v1/verification/phone/verify',
-      {'phone': phone.trim(), 'code': code.trim()},
-      token: token,
-    );
-    final user = res['data'] as Map<String, dynamic>;
-    return UserSession(
-      accessToken: token,
-      fullName: user['fullName'] as String,
-      email: user['email'] as String,
-      phone: user['phone'] as String?,
-      emailVerified: user['emailVerified'] as bool? ?? false,
-      phoneVerified: user['phoneVerified'] as bool? ?? false,
-    );
   }
 
   Future<Map<String, dynamic>> _get(String path, {String? token}) async {
@@ -800,7 +826,7 @@ class ZyntroApiClient {
         priceEgp: minPrice,
         oldPriceEgp: (compareAt != null && compareAt > minPrice) ? compareAt : null,
         monthlyInstallmentEgp: minPrice <= 0 ? 0 : (minPrice / 12).round().clamp(1, 999999),
-        rating: avgRating > 0 ? avgRating : 4.8,
+        rating: avgRating,
         reviewCount: (item['reviewCount'] as num?)?.toInt() ?? 0,
         badgeEn: discountPercent > 0 ? '-$discountPercent%' : null,
         badgeAr: discountPercent > 0 ? '-$discountPercent%' : null,
@@ -808,7 +834,7 @@ class ZyntroApiClient {
         inStock: item['inStock'] as bool? ?? true,
         hasVariants: item['hasVariants'] as bool? ?? false,
         hasWarranty: item['hasWarranty'] as bool? ?? false,
-        kind: _kindFromCategorySlug(catSlug),
+        kind: hardwareKindFromCategorySlug(catSlug),
       );
     }).toList();
 
@@ -1001,10 +1027,10 @@ class ZyntroApiClient {
         oldPriceEgp:
             (originalPrice != null && originalPrice > dealPrice) ? originalPrice : null,
         monthlyInstallmentEgp: (item['monthlyInstallment'] as num?)?.toInt() ?? 0,
-        rating: (item['rating'] as num?)?.toDouble() ?? 4.8,
+        rating: (item['rating'] as num?)?.toDouble() ?? 0.0,
         badgeEn: discountPercent > 0 ? '-$discountPercent%' : null,
         badgeAr: discountPercent > 0 ? '-$discountPercent%' : null,
-        kind: _parseHardwareKind((item['iconKey'] as String?) ?? 'smartphone'),
+        kind: hardwareKindFromIconKey((item['iconKey'] as String?) ?? 'smartphone'),
       );
     }).toList();
 
@@ -1017,36 +1043,6 @@ class ZyntroApiClient {
       hasNext: data['hasNext'] as bool? ?? false,
       hasPrevious: data['hasPrevious'] as bool? ?? false,
     );
-  }
-
-  HardwareKind _parseHardwareKind(String key) {
-    for (final kind in HardwareKind.values) {
-      if (kind.name == key) return kind;
-    }
-    return HardwareKind.smartphone;
-  }
-
-  HardwareKind _kindFromCategorySlug(String slug) {
-    final s = slug.toLowerCase();
-    if (s.contains('watch')) return HardwareKind.smartwatch;
-    if (s.contains('laptop') || s.contains('ultrabook') || s.contains('apple-silicon')) {
-      return HardwareKind.laptop;
-    }
-    if (s.contains('tv') || s.contains('oled') || s.contains('qled')) return HardwareKind.tv;
-    if (s.contains('fridge') ||
-        s.contains('refrigerator') ||
-        s.contains('microwave') ||
-        s.contains('appliance')) {
-      return HardwareKind.appliance;
-    }
-    if (s.contains('speaker')) return HardwareKind.speaker;
-    if (s.contains('audio') || s.contains('earbud') || s.contains('anc')) {
-      return HardwareKind.audio;
-    }
-    if (s.contains('ps5') || s.contains('console') || s.contains('controller') || s.contains('gaming')) {
-      return HardwareKind.gaming;
-    }
-    return HardwareKind.smartphone;
   }
 
   UserSession _sessionFromAuth(Map<String, dynamic> data) {

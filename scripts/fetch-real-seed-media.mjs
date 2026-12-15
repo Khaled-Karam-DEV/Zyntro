@@ -20,7 +20,7 @@ const SEED_JAVA_DIR = path.join(REPO_ROOT, 'backend', 'src', 'main', 'java', 'co
 const OUT_ROOT = path.join(REPO_ROOT, 'backend', 'seed-media');
 const MANIFEST_PATH = path.join(OUT_ROOT, 'manifest.json');
 
-const USER_AGENT = 'ZyntroSeedMediaFetcher/1.0 (https://zyntro.local; dev@zyntro.local) Node.js/26';
+const USER_AGENT = `ZyntroSeedMediaFetcher/1.0 (https://zyntro.local; dev@zyntro.local) Node.js/${process.versions.node.split('.')[0]}`;
 const MAX_DOWNLOAD_CONCURRENCY = 4;
 const MIN_BYTES = 8192;
 const MIN_WIDTH = 360;
@@ -37,7 +37,7 @@ const TRACKS = [
   'gaming',
 ];
 
-const BANNED_SUBSTRINGS = [
+const BANNED_SUBSTRINGS = [...new Set([
   'logo', 'icon', 'wordmark', 'diagram', 'chart', 'map', 'renovation', 'portrait',
   'person', 'actor', 'screenshot', 'ui', 'menu', 'building', 'storefront', 'flag',
   'patent', 'circuit', 'motherboard', 'chip', 'die_', '.svg', 'vector', 'webp',
@@ -66,7 +66,7 @@ const BANNED_SUBSTRINGS = [
   'protest', 'no_front', 'kd_65ag9', 'our_new_refrigerator', 'empty_refrigerator',
   'the_talking_fridge', 'whirlpool_stainless_steel_refrigerator', 'sabbat-modus',
   'ces_2011', '출시', '신개념', 'smeg', 'foire_de_paris', 'micro_cupol', 'radarange',
-  '1927', 'remodel', 'granite', 'backsplash', 'chalon', 'ruins', 'castle',
+  '1927', 'remodel', 'granite', 'backsplash', 'ruins', 'castle',
   'drawing_on_samsung', 'fridge_drawing', 'keeping_your_refrigerator', 'pre-war',
   'clean_as_a_whistle', 'containers', 'dunkin', 'kdl32e4000',
   '2014-08-22', 'culture_club', 'hero_of_children', 'lovegrove', 'tunnel',
@@ -80,9 +80,9 @@ const BANNED_SUBSTRINGS = [
   'so906i', 's-4100', 'dreambox', 'aquis_plaza', 'foldable_phones', 'dynamic_amoled',
   'apple_s1', 'apple_s2', 'apple_s3', 'one_chef', 'burnt_popcorn', 'metal_shelf',
   'tunnel_closeup', 'rainbowdvd', 'ben_&_jerry', 'eskimo-factory', 'tensai_industria',
-  'baltimore_county', 'ajskasna', 'smg000', '2001_0330', 's-4100',
-  '43915472325', '4281731184', '3476152328', 'cctv', '29065183115', '52544791468', '52544538269'
-];
+  'baltimore_county', 'ajskasna', 'smg000', '2001_0330',
+  '43915472325', '4281731184', '3476152328', '29065183115', '52544791468', '52544538269'
+])];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -113,19 +113,13 @@ async function parseSeedProducts() {
 
     let m;
     while ((m = pattern.exec(src)) !== null) {
-      let slug = m[1];
-      let brand = m[2];
-      let name = m[3].replace(/\\"/g, '"');
-      if (slug === 'samsung-galaxy-s23-fe-5g') {
-        slug = 'samsung-galaxy-s26-ultra';
-        name = 'Samsung Galaxy S26 Ultra 5G';
-        brand = 'samsung';
-      }
+      const slug = m[1];
+      const brand = m[2];
+      const name = m[3].replace(/\\"/g, '"');
       products.push({ slug, brand, name, track });
     }
   }
 
-  // Ensure samsung-galaxy-s26-ultra is present cleanly even if Java file already replaced it
   const counts = {};
   for (const t of TRACKS) counts[t] = 0;
   for (const p of products) counts[p.track] = (counts[p.track] || 0) + 1;

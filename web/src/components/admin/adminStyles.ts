@@ -3,6 +3,4 @@ export const adminInputClass =
 
 export const adminLabelClass = "block text-[11px] font-medium text-[var(--text-secondary)] mb-1";
 
-export function extractErrorMessage(err: unknown, fallback = "Action failed."): string {
-  return err instanceof Error && err.message ? err.message : fallback;
-}
+export { extractErrorMessage } from "@/lib/api";

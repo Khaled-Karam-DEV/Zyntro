@@ -84,5 +84,15 @@ public record ProductDetailDto(
             int verifiedReviewCount,
             Map<Integer, Integer> distribution
     ) {
+        public static RatingSummaryDto from(com.zyntro.api.product.domain.RatingSummary summary) {
+            com.zyntro.api.product.domain.RatingSummary effective =
+                    summary == null ? com.zyntro.api.product.domain.RatingSummary.empty() : summary;
+            return new RatingSummaryDto(
+                    effective.getAverageRating(),
+                    effective.getReviewCount(),
+                    effective.getVerifiedReviewCount(),
+                    effective.toDistributionMap()
+            );
+        }
     }
 }

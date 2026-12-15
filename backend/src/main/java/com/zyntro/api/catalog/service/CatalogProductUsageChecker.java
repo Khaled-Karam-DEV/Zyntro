@@ -1,9 +1,14 @@
 package com.zyntro.api.catalog.service;
 
-/** Checks whether products currently reference a category or brand before destructive catalog deletion. */
+import java.util.Set;
+
+/** Checks catalog product usage and synchronizes denormalized product category paths on structural tree moves. */
 public interface CatalogProductUsageChecker {
 
     boolean hasProductsInCategory(String categoryId);
 
     boolean hasProductsForBrand(String brandId);
+
+    default void onCategoryReparented(String movedCategoryId, Set<String> affectedAncestorIds) {
+    }
 }

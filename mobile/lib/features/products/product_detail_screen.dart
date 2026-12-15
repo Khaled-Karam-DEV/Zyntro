@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../core/network/zyntro_api_client.dart';
 import '../../core/state/app_state.dart';
@@ -33,11 +34,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   String? _selectedVariantId;
   int _galleryIndex = 0;
   int _activeTabIndex = 0;
+  int _reviewPage = 0;
+  int _loadSeq = 0;
+  int _reviewsSeq = 0;
   bool _loading = true;
   bool _reviewsLoading = false;
   bool _error = false;
   bool _verifiedOnly = false;
   bool _programmaticScroll = false;
+
+  Map<String, List<String>> _cachedOptionGroups = const {};
+  List<({String label, String value, bool technical})> _cachedSpecRows = const [];
 
   final PageController _galleryController = PageController();
   final ScrollController _scrollController = ScrollController();
@@ -138,35 +145,45 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     });
   }
 
-  Future<void> _loadAll() async {
+  Future<void> _loadAll({bool silentDetail = false}) async {
     final locale = widget.appState.locale.languageCode;
     final token = widget.appState.session?.accessToken;
-    setState(() {
-      _loading = true;
-      _error = false;
-    });
+    final seq = ++_loadSeq;
+    final reviewsSeq = ++_reviewsSeq;
+    if (!silentDetail) {
+      setState(() {
+        _loading = true;
+        _error = false;
+      });
+    }
     try {
-      final results = await Future.wait([
-        _api.fetchProductDetail(slug: widget.slug, locale: locale),
-        _api.fetchProductReviews(
-          slug: widget.slug,
-          verifiedOnly: _verifiedOnly,
-          locale: locale,
-          token: token,
-        ),
-      ]);
-      if (!mounted) return;
-      final detail = results[0] as ProductDetailModel;
-      final reviews = results[1] as ProductReviewsPageModel;
+      final detailFuture = _api.fetchProductDetail(slug: widget.slug, locale: locale);
+      final reviewsFuture = _api
+          .fetchProductReviews(
+            slug: widget.slug,
+            verifiedOnly: _verifiedOnly,
+            locale: locale,
+            page: _reviewPage,
+            token: token,
+          )
+          .then<ProductReviewsPageModel?>((value) => value)
+          .catchError((_) => null);
+
+      final detail = await detailFuture;
+      final reviews = await reviewsFuture;
+      if (!mounted || seq != _loadSeq) return;
+      _rebuildDerivedDetail(detail, widget.appState.isArabic);
       setState(() {
         _detail = detail;
-        _reviewsPage = reviews;
+        if (reviewsSeq == _reviewsSeq && reviews != null) {
+          _reviewsPage = reviews;
+        }
         _selectedVariantId ??=
             detail.defaultSelectedVariantId ?? (detail.variants.isNotEmpty ? detail.variants.first.id : null);
         _loading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq || silentDetail) return;
       setState(() {
         _error = true;
         _loading = false;
@@ -174,25 +191,65 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
   }
 
+  void _rebuildDerivedDetail(ProductDetailModel d, bool isAr) {
+    final optionGroups = <String, List<String>>{};
+    for (final v in d.variants) {
+      for (final opt in v.options) {
+        final list = optionGroups.putIfAbsent(opt.name, () => <String>[]);
+        if (!list.contains(opt.value)) list.add(opt.value);
+      }
+    }
+
+    final specRows = <({String label, String value, bool technical})>[];
+    if (d.brandName.isNotEmpty) {
+      specRows.add((
+        label: isAr ? 'الماركة' : 'Brand',
+        value: d.brandName,
+        technical: false,
+      ));
+    }
+    if (d.modelNumber != null && d.modelNumber!.trim().isNotEmpty) {
+      specRows.add((
+        label: isAr ? 'اسم الموديل' : 'Model Name',
+        value: d.modelNumber!,
+        technical: true,
+      ));
+    }
+    for (final group in d.specGroups) {
+      for (final item in group.items) {
+        specRows.add((
+          label: item.label,
+          value: item.displayValue,
+          technical: true,
+        ));
+      }
+    }
+
+    _cachedOptionGroups = optionGroups;
+    _cachedSpecRows = specRows;
+  }
+
   Future<void> _reloadReviews() async {
     final locale = widget.appState.locale.languageCode;
     final token = widget.appState.session?.accessToken;
+    final seq = ++_reviewsSeq;
     setState(() => _reviewsLoading = true);
     try {
       final page = await _api.fetchProductReviews(
         slug: _detail?.canonicalSlug ?? widget.slug,
         verifiedOnly: _verifiedOnly,
         locale: locale,
+        page: _reviewPage,
         token: token,
       );
-      if (!mounted) return;
+      if (!mounted || seq != _reviewsSeq) return;
       setState(() {
         _reviewsPage = page;
         _reviewsLoading = false;
       });
     } catch (_) {
       // Preserve current reviews list on transient failure.
-      if (!mounted) return;
+      if (!mounted || seq != _reviewsSeq) return;
       setState(() => _reviewsLoading = false);
     }
   }
@@ -222,7 +279,18 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       final matchesAll = desired.entries.every(
         (entry) => v.options.any((o) => o.name == entry.key && o.value == entry.value),
       );
+      if (matchesAll && v.inStock) return v;
+    }
+    for (final v in d.variants) {
+      final matchesAll = desired.entries.every(
+        (entry) => v.options.any((o) => o.name == entry.key && o.value == entry.value),
+      );
       if (matchesAll) return v;
+    }
+    for (final v in d.variants) {
+      if (v.inStock && v.options.any((o) => o.name == optionName && o.value == optionValue)) {
+        return v;
+      }
     }
     for (final v in d.variants) {
       if (v.options.any((o) => o.name == optionName && o.value == optionValue)) {
@@ -290,10 +358,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       padding: const EdgeInsets.all(16),
                       child: Image.network(
                         media.url,
+                        cacheWidth: 1200,
                         fit: BoxFit.contain,
+                        loadingBuilder: (_, child, progress) {
+                          if (progress == null) return child;
+                          return const Center(child: CircularProgressIndicator.adaptive());
+                        },
                         errorBuilder: (_, _, _) => Center(
                           child: ZyntroHardwareIcon(
-                            kind: _kindForSlug(d.categorySlug),
+                            kind: hardwareKindFromCategorySlug(d.categorySlug),
                             size: 84,
                           ),
                         ),
@@ -334,163 +407,49 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
 
     final existing = _reviewsPage?.myReview;
-    var rating = existing?.rating ?? 5;
-    final titleController = TextEditingController(text: existing?.title ?? '');
-    final commentController = TextEditingController(text: existing?.comment ?? '');
-    var submitting = false;
-    String? errText;
-
-    await showModalBottomSheet<void>(
+    final slug = _detail?.canonicalSlug ?? widget.slug;
+    final submitted = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            return Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(
-                16,
-                16,
-                16,
-                MediaQuery.of(ctx).viewInsets.bottom + 20,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        existing != null
-                            ? (isAr ? 'تعديل تقييمك' : 'Update your review')
-                            : (isAr ? 'أضف تقييمك' : 'Write a review'),
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                      ),
-                      if (existing != null)
-                        TextButton(
-                          onPressed: submitting
-                              ? null
-                              : () async {
-                                  setModalState(() => submitting = true);
-                                  try {
-                                    await _api.deleteOwnProductReview(
-                                      slug: _detail?.canonicalSlug ?? widget.slug,
-                                      token: session.accessToken,
-                                    );
-                                    if (ctx.mounted) Navigator.pop(ctx);
-                                    await _loadAll();
-                                  } catch (e) {
-                                    setModalState(() {
-                                      submitting = false;
-                                      errText = e.toString();
-                                    });
-                                  }
-                                },
-                          child: Text(isAr ? 'حذف' : 'Delete', style: const TextStyle(color: Colors.redAccent)),
-                        ),
-                    ],
+      builder: (_) => _ReviewSheetContent(
+        initialRating: existing?.rating ?? 5,
+        initialTitle: existing?.title ?? '',
+        initialComment: existing?.comment ?? '',
+        hasExisting: existing != null,
+        isArabic: isAr,
+        accent: accent,
+        onDelete: existing == null
+            ? null
+            : () => _api.runWithRefresh(
+                  widget.appState,
+                  (freshToken) => _api.deleteOwnProductReview(
+                    slug: slug,
+                    token: freshToken,
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      for (var s = 1; s <= 5; s++)
-                        IconButton(
-                          onPressed: () => setModalState(() => rating = s),
-                          icon: Icon(
-                            s <= rating ? Icons.star_rounded : Icons.star_border_rounded,
-                            color: accent,
-                          ),
-                        ),
-                    ],
-                  ),
-                  TextField(
-                    controller: titleController,
-                    maxLength: 140,
-                    decoration: InputDecoration(
-                      labelText: isAr ? 'عنوان التقييم' : 'Headline',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: commentController,
-                    maxLines: 3,
-                    maxLength: 2000,
-                    decoration: InputDecoration(
-                      labelText: isAr ? 'تفاصيل تجربتك' : 'Your review',
-                    ),
-                  ),
-                  if (errText != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(errText!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
-                    ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: submitting
-                          ? null
-                          : () async {
-                              if (titleController.text.trim().isEmpty ||
-                                  commentController.text.trim().isEmpty) {
-                                setModalState(() => errText = isAr ? 'أكمل العنوان والتعليق' : 'Title and comment required');
-                                return;
-                              }
-                              setModalState(() => submitting = true);
-                              try {
-                                final slug = _detail?.canonicalSlug ?? widget.slug;
-                                if (existing != null) {
-                                  await _api.updateOwnProductReview(
-                                    slug: slug,
-                                    token: session.accessToken,
-                                    rating: rating,
-                                    title: titleController.text,
-                                    comment: commentController.text,
-                                  );
-                                } else {
-                                  await _api.createProductReview(
-                                    slug: slug,
-                                    token: session.accessToken,
-                                    rating: rating,
-                                    title: titleController.text,
-                                    comment: commentController.text,
-                                  );
-                                }
-                                if (ctx.mounted) Navigator.pop(ctx);
-                                await _loadAll();
-                              } catch (e) {
-                                setModalState(() {
-                                  submitting = false;
-                                  errText = e.toString();
-                                });
-                              }
-                            },
-                      child: Text(isAr ? 'حفظ التقييم' : 'Submit review'),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+                ),
+        onSubmit: (rating, title, comment) => _api.runWithRefresh(
+          widget.appState,
+          (freshToken) => existing != null
+              ? _api.updateOwnProductReview(
+                  slug: slug,
+                  token: freshToken,
+                  rating: rating,
+                  title: title,
+                  comment: comment,
+                )
+              : _api.createProductReview(
+                  slug: slug,
+                  token: freshToken,
+                  rating: rating,
+                  title: title,
+                  comment: comment,
+                ),
+        ),
+      ),
     );
-  }
-
-  HardwareKind _kindForSlug(String slug) {
-    final s = slug.toLowerCase();
-    if (s.contains('watch')) return HardwareKind.smartwatch;
-    if (s.contains('laptop') || s.contains('ultrabook')) return HardwareKind.laptop;
-    if (s.contains('tv') || s.contains('oled') || s.contains('qled')) return HardwareKind.tv;
-    if (s.contains('fridge') || s.contains('microwave') || s.contains('appliance')) {
-      return HardwareKind.appliance;
+    if (submitted == true && mounted) {
+      await _loadAll(silentDetail: true);
     }
-    if (s.contains('speaker')) return HardwareKind.speaker;
-    if (s.contains('audio') || s.contains('earbud')) return HardwareKind.audio;
-    if (s.contains('ps5') || s.contains('console') || s.contains('controller') || s.contains('gaming')) {
-      return HardwareKind.gaming;
-    }
-    return HardwareKind.smartphone;
   }
 
   @override
@@ -507,43 +466,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final d = _detail;
     final variant = _selectedVariant;
     final summary = _reviewsPage?.summary ?? d?.ratingSummary;
-
-    final optionGroups = <String, List<String>>{};
-    if (d != null) {
-      for (final v in d.variants) {
-        for (final opt in v.options) {
-          final list = optionGroups.putIfAbsent(opt.name, () => <String>[]);
-          if (!list.contains(opt.value)) list.add(opt.value);
-        }
-      }
-    }
-
-    final specRows = <({String label, String value, bool technical})>[];
-    if (d != null) {
-      if (d.brandName.isNotEmpty) {
-        specRows.add((
-          label: isAr ? 'الماركة' : 'Brand',
-          value: d.brandName,
-          technical: false,
-        ));
-      }
-      if (d.modelNumber != null && d.modelNumber!.trim().isNotEmpty) {
-        specRows.add((
-          label: isAr ? 'اسم الموديل' : 'Model Name',
-          value: d.modelNumber!,
-          technical: true,
-        ));
-      }
-      for (final group in d.specGroups) {
-        for (final item in group.items) {
-          specRows.add((
-            label: item.label,
-            value: item.displayValue,
-            technical: true,
-          ));
-        }
-      }
-    }
+    final optionGroups = _cachedOptionGroups;
+    final specRows = _cachedSpecRows;
 
     final sectionTabs = [
       (label: isAr ? 'نظرة عامة' : 'Overview', key: _overviewKey),
@@ -741,7 +665,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                                       },
                                                       errorBuilder: (_, _, _) => Center(
                                                         child: ZyntroHardwareIcon(
-                                                          kind: _kindForSlug(d.categorySlug),
+                                                          kind: hardwareKindFromCategorySlug(d.categorySlug),
                                                           size: 72,
                                                           accent: textPrimary,
                                                         ),
@@ -753,7 +677,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                             else
                                               Center(
                                                 child: ZyntroHardwareIcon(
-                                                  kind: _kindForSlug(d.categorySlug),
+                                                  kind: hardwareKindFromCategorySlug(d.categorySlug),
                                                   size: 72,
                                                   accent: textPrimary,
                                                 ),
@@ -1316,7 +1240,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                     const SizedBox(height: 4),
                                     InkWell(
                                       onTap: () {
-                                        setState(() => _verifiedOnly = !_verifiedOnly);
+                                        setState(() {
+                                          _verifiedOnly = !_verifiedOnly;
+                                          _reviewPage = 0;
+                                        });
                                         _reloadReviews();
                                       },
                                       borderRadius: BorderRadius.circular(20),
@@ -1439,6 +1366,44 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                             ],
                                           ),
                                         ),
+                                      if (!_reviewsLoading &&
+                                          _reviewsPage != null &&
+                                          _reviewsPage!.totalPages > 1)
+                                        Padding(
+                                          padding: const EdgeInsets.only(top: 6),
+                                          child: Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              OutlinedButton(
+                                                onPressed: _reviewPage > 0
+                                                    ? () {
+                                                        setState(() => _reviewPage -= 1);
+                                                        _reloadReviews();
+                                                      }
+                                                    : null,
+                                                child: Text(isAr ? 'السابق' : 'Previous'),
+                                              ),
+                                              Text(
+                                                '${_reviewPage + 1} / ${_reviewsPage!.totalPages}',
+                                                textDirection: TextDirection.ltr,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: muted,
+                                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                                ),
+                                              ),
+                                              OutlinedButton(
+                                                onPressed: _reviewPage + 1 < _reviewsPage!.totalPages
+                                                    ? () {
+                                                        setState(() => _reviewPage += 1);
+                                                        _reloadReviews();
+                                                      }
+                                                    : null,
+                                                child: Text(isAr ? 'التالي' : 'Next'),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
                                   ],
                                 ),
                               ),
@@ -1519,7 +1484,15 @@ class _StickyAnchorBarDelegate extends SliverPersistentHeaderDelegate {
   }
 
   @override
-  bool shouldRebuild(covariant _StickyAnchorBarDelegate oldDelegate) => true;
+  bool shouldRebuild(covariant _StickyAnchorBarDelegate oldDelegate) {
+    return height != oldDelegate.height ||
+        surfaceColor != oldDelegate.surfaceColor ||
+        raisedColor != oldDelegate.raisedColor ||
+        accentColor != oldDelegate.accentColor ||
+        textColor != oldDelegate.textColor ||
+        activeIndex != oldDelegate.activeIndex ||
+        !listEquals(tabs, oldDelegate.tabs);
+  }
 }
 
 class _VariantPill extends StatelessWidget {
@@ -1617,5 +1590,182 @@ class _DashedPillPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _DashedPillPainter oldDelegate) {
     return oldDelegate.color != color || oldDelegate.radius != radius;
+  }
+}
+
+class _ReviewSheetContent extends StatefulWidget {
+  const _ReviewSheetContent({
+    required this.initialRating,
+    required this.initialTitle,
+    required this.initialComment,
+    required this.hasExisting,
+    required this.isArabic,
+    required this.accent,
+    required this.onDelete,
+    required this.onSubmit,
+  });
+
+  final int initialRating;
+  final String initialTitle;
+  final String initialComment;
+  final bool hasExisting;
+  final bool isArabic;
+  final Color accent;
+  final Future<void> Function()? onDelete;
+  final Future<void> Function(int rating, String title, String comment) onSubmit;
+
+  @override
+  State<_ReviewSheetContent> createState() => _ReviewSheetContentState();
+}
+
+class _ReviewSheetContentState extends State<_ReviewSheetContent> {
+  late int _rating;
+  late final TextEditingController _titleController;
+  late final TextEditingController _commentController;
+  bool _submitting = false;
+  String? _errText;
+
+  @override
+  void initState() {
+    super.initState();
+    _rating = widget.initialRating;
+    _titleController = TextEditingController(text: widget.initialTitle);
+    _commentController = TextEditingController(text: widget.initialComment);
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _commentController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleDelete() async {
+    final onDelete = widget.onDelete;
+    if (onDelete == null) return;
+    setState(() {
+      _submitting = true;
+      _errText = null;
+    });
+    try {
+      await onDelete();
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _errText = e.toString();
+      });
+    }
+  }
+
+  Future<void> _handleSubmit() async {
+    final title = _titleController.text.trim();
+    final comment = _commentController.text.trim();
+    if (title.isEmpty || comment.isEmpty) {
+      setState(
+        () => _errText = widget.isArabic ? 'أكمل العنوان والتعليق' : 'Title and comment required',
+      );
+      return;
+    }
+    setState(() {
+      _submitting = true;
+      _errText = null;
+    });
+    try {
+      await widget.onSubmit(_rating, title, comment);
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _errText = e.toString();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isAr = widget.isArabic;
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        16,
+        16,
+        16,
+        MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                widget.hasExisting
+                    ? (isAr ? 'تعديل تقييمك' : 'Update your review')
+                    : (isAr ? 'أضف تقييمك' : 'Write a review'),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+              if (widget.hasExisting)
+                TextButton(
+                  onPressed: _submitting ? null : _handleDelete,
+                  child: Text(
+                    isAr ? 'حذف' : 'Delete',
+                    style: const TextStyle(color: Colors.redAccent),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (var s = 1; s <= 5; s++)
+                IconButton(
+                  onPressed: () => setState(() => _rating = s),
+                  icon: Icon(
+                    s <= _rating ? Icons.star_rounded : Icons.star_border_rounded,
+                    color: widget.accent,
+                  ),
+                ),
+            ],
+          ),
+          TextField(
+            controller: _titleController,
+            maxLength: 140,
+            decoration: InputDecoration(
+              labelText: isAr ? 'عنوان التقييم' : 'Headline',
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _commentController,
+            maxLines: 3,
+            maxLength: 2000,
+            decoration: InputDecoration(
+              labelText: isAr ? 'تفاصيل تجربتك' : 'Your review',
+            ),
+          ),
+          if (_errText != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                _errText!,
+                style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+              ),
+            ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: _submitting ? null : _handleSubmit,
+              child: Text(isAr ? 'حفظ التقييم' : 'Submit review'),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

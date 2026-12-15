@@ -10,6 +10,7 @@ import { ProductCard } from "@/components/home/ProductCard";
 import { ProductGridSkeleton } from "@/components/ui/Skeleton";
 import { useApp } from "@/context/AppContext";
 import {
+  categorySlugToIllustrationKind,
   filterProductsByQuery,
   flashDeals,
   IllustrationKind,
@@ -90,10 +91,13 @@ function CategoriesContent() {
         audio: ["audio", "speaker"],
         gaming: ["gaming"],
       };
+      const rootSlug = activeDept?.slug;
       const allowedKinds =
         requestedDept === "all"
           ? null
-          : kindMap[requestedDept] ?? null;
+          : kindMap[requestedDept] ??
+            (rootSlug ? kindMap[rootSlug] : undefined) ??
+            [categorySlugToIllustrationKind(requestedDept)];
       const filtered = allowedKinds
         ? combined.filter((p) => allowedKinds.includes(p.kind))
         : combined;
@@ -130,7 +134,7 @@ function CategoriesContent() {
     return () => {
       active = false;
     };
-  }, [locale, page, requestedDept, selectedBrandSlug, sort]);
+  }, [locale, page, requestedDept, activeDept?.slug, selectedBrandSlug, sort]);
 
   useEffect(() => {
     let active = true;

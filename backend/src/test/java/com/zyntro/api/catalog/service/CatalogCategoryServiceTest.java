@@ -24,6 +24,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -33,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -124,6 +126,7 @@ class CatalogCategoryServiceTest {
         assertEquals(2, leaf.getLevel());
         assertEquals(List.of("flagships"), leaf.getAncestors());
         verify(categoryRepository).saveAll(anyList());
+        verify(productUsageChecker).onCategoryReparented(eq("flagships"), eq(Set.of("phones")));
     }
 
     @Test

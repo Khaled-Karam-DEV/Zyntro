@@ -7,7 +7,7 @@ import { AuthShell, inputClassName } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { useApp } from "@/context/AppContext";
-import { ApiClientError, zyntroApi } from "@/lib/api";
+import { ApiClientError, extractErrorMessage, zyntroApi } from "@/lib/api";
 
 export default function AccountPage() {
   const { user, setSession, clearSession } = useApp();
@@ -55,7 +55,7 @@ export default function AccountPage() {
           : "A 6-digit verification code has been sent to your phone."
       );
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Failed to send OTP.");
+      setErrorMsg(extractErrorMessage(err, "Failed to send OTP."));
     }
   }
 
@@ -71,7 +71,7 @@ export default function AccountPage() {
         setCode("");
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "OTP verification failed.");
+      setErrorMsg(extractErrorMessage(err, "OTP verification failed."));
     }
   }
 

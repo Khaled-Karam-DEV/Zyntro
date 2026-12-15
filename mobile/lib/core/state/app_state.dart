@@ -23,7 +23,7 @@ class UserSession {
 class AppState extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.light;
   Locale _locale = const Locale('en');
-  int _cartCount = 2;
+  int _cartCount = 0;
   int _navIndex = 0;
   String _selectedCategorySlug = 'all';
   String _searchQuery = '';

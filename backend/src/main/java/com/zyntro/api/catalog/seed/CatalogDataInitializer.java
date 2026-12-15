@@ -1,5 +1,6 @@
 package com.zyntro.api.catalog.seed;
 
+import com.zyntro.api.catalog.cache.CatalogCacheService;
 import com.zyntro.api.catalog.domain.BrandDocument;
 import com.zyntro.api.catalog.domain.CategoryDocument;
 import com.zyntro.api.catalog.domain.SpecFieldDefinition;
@@ -9,8 +10,8 @@ import com.zyntro.api.catalog.domain.SpecTemplateDocument;
 import com.zyntro.api.catalog.repository.BrandRepository;
 import com.zyntro.api.catalog.repository.CategoryRepository;
 import com.zyntro.api.catalog.repository.SpecTemplateRepository;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -21,22 +22,46 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** Idempotently seeds MongoDB spec_templates, 3-level categories, and official brands on startup. */
 @Slf4j
 @Component
 @Order(10)
-@RequiredArgsConstructor
 @ConditionalOnProperty(name = "zyntro.catalog.seed-enabled", havingValue = "true", matchIfMissing = true)
 public class CatalogDataInitializer implements ApplicationRunner {
 
     private final SpecTemplateRepository specTemplateRepository;
     private final CategoryRepository categoryRepository;
     private final BrandRepository brandRepository;
+    private final CatalogCacheService cacheService;
+
+    public CatalogDataInitializer(
+            SpecTemplateRepository specTemplateRepository,
+            CategoryRepository categoryRepository,
+            BrandRepository brandRepository
+    ) {
+        this(specTemplateRepository, categoryRepository, brandRepository, null);
+    }
+
+    @Autowired
+    public CatalogDataInitializer(
+            SpecTemplateRepository specTemplateRepository,
+            CategoryRepository categoryRepository,
+            BrandRepository brandRepository,
+            @Autowired(required = false) CatalogCacheService cacheService
+    ) {
+        this.specTemplateRepository = specTemplateRepository;
+        this.categoryRepository = categoryRepository;
+        this.brandRepository = brandRepository;
+        this.cacheService = cacheService;
+    }
 
     @Override
     public void run(ApplicationArguments args) {
@@ -71,10 +96,23 @@ public class CatalogDataInitializer implements ApplicationRunner {
                     toSave.add(built);
                     idsBySlug.put(built.getSlug(), built.getId());
                 } else {
-                    int existingCount = dbTmpl.getFields() == null ? 0 : dbTmpl.getFields().size();
-                    int builtCount = built.getFields() == null ? 0 : built.getFields().size();
-                    if (existingCount < builtCount) {
-                        dbTmpl.setFields(built.getFields());
+                    List<SpecFieldDefinition> merged = new ArrayList<>(
+                            dbTmpl.getFields() == null ? List.of() : dbTmpl.getFields()
+                    );
+                    Set<String> existingKeys = new LinkedHashSet<>();
+                    merged.forEach(f -> existingKeys.add(f.getKey()));
+                    boolean addedNewField = false;
+                    if (built.getFields() != null) {
+                        for (SpecFieldDefinition field : built.getFields()) {
+                            if (existingKeys.add(field.getKey())) {
+                                merged.add(field);
+                                addedNewField = true;
+                            }
+                        }
+                    }
+                    if (addedNewField) {
+                        merged.sort(Comparator.comparingInt(SpecFieldDefinition::getSortOrder));
+                        dbTmpl.setFields(merged);
                         dbTmpl.setSchemaVersion(dbTmpl.getSchemaVersion() + 1);
                         dbTmpl.setUpdatedAt(now);
                         toSave.add(dbTmpl);
@@ -84,6 +122,9 @@ public class CatalogDataInitializer implements ApplicationRunner {
             }
             if (!toSave.isEmpty()) {
                 specTemplateRepository.saveAll(toSave);
+                if (cacheService != null) {
+                    cacheService.evictAll();
+                }
                 log.info("Upgraded {} MongoDB spec template(s) with expanded fields.", toSave.size());
             }
         }

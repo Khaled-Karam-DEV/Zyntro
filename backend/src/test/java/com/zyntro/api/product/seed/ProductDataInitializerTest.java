@@ -13,7 +13,6 @@ import com.zyntro.api.catalog.seed.CatalogDataInitializer;
 import com.zyntro.api.media.service.MediaStorageService;
 import com.zyntro.api.product.domain.ProductDocument;
 import com.zyntro.api.product.repository.ProductRepository;
-import com.zyntro.api.review.domain.ProductReview;
 import com.zyntro.api.review.repository.ProductReviewRepository;
 import com.zyntro.api.review.sync.ProductRatingSyncService;
 import com.zyntro.api.user.repository.UserRepository;
@@ -139,9 +138,7 @@ class ProductDataInitializerTest {
         when(mediaStorage.buildPublicUrl(any())).thenAnswer(inv -> "http://localhost:9000/zyntro-media/" + inv.getArgument(0));
         when(mediaStorage.listObjects("products/seed/")).thenReturn(List.of());
 
-        ProductReview r1 = new ProductReview();
-        r1.setProductId(existingIphoneId);
-        when(reviewRepo.findAll()).thenReturn(List.of(r1));
+        when(reviewRepo.findDistinctProductIds()).thenReturn(List.of(existingIphoneId));
 
         ProductDataInitializer initializer = new ProductDataInitializer(
                 productRepo, categoryRepo, brandRepo, templateRepo, mediaStorage,

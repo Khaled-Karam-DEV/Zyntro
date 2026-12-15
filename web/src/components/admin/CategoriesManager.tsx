@@ -151,6 +151,7 @@ export function CategoriesManager({ categories, templates, onChanged, onFeedback
   }
 
   async function handleDelete(cat: AdminCatalogCategory) {
+    if (!window.confirm(`Delete category "${cat.slug}"?`)) return;
     setBusyId(cat.id);
     onFeedback(null, null);
     try {

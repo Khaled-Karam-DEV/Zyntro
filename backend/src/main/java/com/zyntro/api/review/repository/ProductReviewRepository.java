@@ -5,6 +5,7 @@ import com.zyntro.api.review.domain.ReviewStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -53,6 +54,13 @@ public interface ProductReviewRepository extends JpaRepository<ProductReview, UU
             GROUP BY r.rating
             """)
     List<RatingBucketProjection> aggregatePublishedRatings(@Param("productId") UUID productId);
+
+    @Query("SELECT DISTINCT r.productId FROM ProductReview r")
+    List<UUID> findDistinctProductIds();
+
+    @Modifying
+    @Query("UPDATE ProductReview r SET r.status = :deletedStatus WHERE r.productId = :productId AND r.status <> :deletedStatus")
+    int softDeleteByProductId(@Param("productId") UUID productId, @Param("deletedStatus") ReviewStatus deletedStatus);
 
     interface RatingBucketProjection {
         short getRating();

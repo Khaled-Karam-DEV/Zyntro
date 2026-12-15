@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/Button";
-import { zyntroApi } from "@/lib/api";
+import { extractErrorMessage, zyntroApi } from "@/lib/api";
 
 function VerifyEmailInner() {
   const params = useSearchParams();
@@ -28,7 +28,7 @@ function VerifyEmailInner() {
       })
       .catch((err) => {
         setStatus("error");
-        setMessage(err instanceof Error ? err.message : "Verification link is invalid or expired.");
+        setMessage(extractErrorMessage(err, "Verification link is invalid or expired."));
       });
   }, [token]);
 

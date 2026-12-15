@@ -5,16 +5,18 @@ import '../../core/state/app_state.dart';
 import '../../core/theme/zyntro_theme.dart';
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key, required this.appState});
+  const AuthScreen({super.key, required this.appState, this.apiClient});
 
   final AppState appState;
+  final ZyntroApiClient? apiClient;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  final _api = ZyntroApiClient();
+  late final ZyntroApiClient _api;
+  late final bool _ownsClient;
 
   int _mode = 0; // 0 = Email Login, 1 = Phone OTP Login, 2 = Register
   bool _loading = false;
@@ -30,8 +32,17 @@ class _AuthScreenState extends State<AuthScreen> {
   final _otpCtrl = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    _ownsClient = widget.apiClient == null;
+    _api = widget.apiClient ?? ZyntroApiClient();
+  }
+
+  @override
   void dispose() {
-    _api.close();
+    if (_ownsClient) {
+      _api.close();
+    }
     _nameCtrl.dispose();
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
@@ -54,13 +65,16 @@ class _AuthScreenState extends State<AuthScreen> {
     });
     try {
       final session = await _api.loginWithEmail(_emailCtrl.text, _passwordCtrl.text);
+      if (!mounted) return;
       widget.appState.setSession(session);
     } on ApiException catch (ex) {
+      if (!mounted) return;
       setState(() {
         _error = ex.message;
         _needsEmailVerify = ex.errorCode == 'EMAIL_NOT_VERIFIED';
       });
     } catch (ex) {
+      if (!mounted) return;
       setState(() => _error = _friendlyError(ex));
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -74,11 +88,13 @@ class _AuthScreenState extends State<AuthScreen> {
     });
     try {
       await _api.resendVerificationEmail(_emailCtrl.text);
+      if (!mounted) return;
       setState(() {
         _needsEmailVerify = false;
         _info = 'Verification link sent. Check your inbox.';
       });
     } catch (ex) {
+      if (!mounted) return;
       setState(() => _error = _friendlyError(ex));
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -93,6 +109,7 @@ class _AuthScreenState extends State<AuthScreen> {
     });
     try {
       await _api.sendLoginOtp(_phoneCtrl.text);
+      if (!mounted) return;
       setState(() {
         _otpSent = true;
         _info = kDebugMode
@@ -100,6 +117,7 @@ class _AuthScreenState extends State<AuthScreen> {
             : 'A 6-digit verification code has been sent via SMS.';
       });
     } catch (ex) {
+      if (!mounted) return;
       setState(() => _error = _friendlyError(ex));
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -113,8 +131,10 @@ class _AuthScreenState extends State<AuthScreen> {
     });
     try {
       final session = await _api.verifyLoginOtp(_phoneCtrl.text, _otpCtrl.text);
+      if (!mounted) return;
       widget.appState.setSession(session);
     } catch (ex) {
+      if (!mounted) return;
       setState(() => _error = _friendlyError(ex));
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -134,11 +154,13 @@ class _AuthScreenState extends State<AuthScreen> {
         phone: _phoneCtrl.text,
         password: _passwordCtrl.text,
       );
+      if (!mounted) return;
       setState(() {
         _mode = 0;
         _info = 'Account created. Check your email for the 30-minute confirmation link.';
       });
     } catch (ex) {
+      if (!mounted) return;
       setState(() => _error = _friendlyError(ex));
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -199,6 +221,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             refreshToken: session.refreshToken,
                           );
                         } catch (_) {}
+                        if (!mounted) return;
                         widget.appState.setSession(null);
                       },
                       child: Text(isAr ? 'تسجيل الخروج' : 'Sign out'),

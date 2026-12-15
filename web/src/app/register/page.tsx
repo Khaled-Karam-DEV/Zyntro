@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { AuthShell, inputClassName } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/Button";
-import { zyntroApi } from "@/lib/api";
+import { extractErrorMessage, zyntroApi } from "@/lib/api";
 
 export default function RegisterPage() {
   const [fullName, setFullName] = useState("");
@@ -29,7 +29,7 @@ export default function RegisterPage() {
       });
       setRegisteredEmail(email);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Registration failed.");
+      setError(extractErrorMessage(err, "Registration failed."));
     } finally {
       setLoading(false);
     }

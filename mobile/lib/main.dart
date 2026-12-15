@@ -66,7 +66,7 @@ class _ZyntroAppState extends State<ZyntroApp> {
   }
 }
 
-class _ZyntroShell extends StatelessWidget {
+class _ZyntroShell extends StatefulWidget {
   const _ZyntroShell({
     required this.appState,
     required this.onToggleTheme,
@@ -78,22 +78,32 @@ class _ZyntroShell extends StatelessWidget {
   final ZyntroApiClient? apiClient;
 
   @override
+  State<_ZyntroShell> createState() => _ZyntroShellState();
+}
+
+class _ZyntroShellState extends State<_ZyntroShell> {
+  final Set<int> _visitedTabs = <int>{0};
+
+  @override
   Widget build(BuildContext context) {
-    final isAr = appState.isArabic;
-    final idx = appState.navIndex;
+    final isAr = widget.appState.isArabic;
+    final idx = widget.appState.navIndex;
+    _visitedTabs.add(idx);
 
     final body = IndexedStack(
       index: idx,
       children: [
         HomeScreen(
-          appState: appState,
-          onToggleTheme: onToggleTheme,
-          apiClient: apiClient,
+          appState: widget.appState,
+          onToggleTheme: widget.onToggleTheme,
+          apiClient: widget.apiClient,
         ),
-        CategoriesScreen(
-          appState: appState,
-          apiClient: apiClient,
-        ),
+        _visitedTabs.contains(1)
+            ? CategoriesScreen(
+                appState: widget.appState,
+                apiClient: widget.apiClient,
+              )
+            : const SizedBox.shrink(),
         Center(
           child: Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(24, 24, 24, 100),
@@ -104,20 +114,22 @@ class _ZyntroShell extends StatelessWidget {
                 const SizedBox(height: 12),
                 Text(
                   isAr
-                      ? 'لديك ${appState.cartCount} منتجات في السلة'
-                      : '${appState.cartCount} items in your cart',
+                      ? 'لديك ${widget.appState.cartCount} منتجات في السلة'
+                      : '${widget.appState.cartCount} items in your cart',
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 12),
                 ElevatedButton(
-                  onPressed: () => appState.setNavIndex(0),
+                  onPressed: () => widget.appState.setNavIndex(0),
                   child: Text(isAr ? 'متابعة التسوق' : 'Continue Shopping'),
                 ),
               ],
             ),
           ),
         ),
-        AuthScreen(appState: appState),
+        _visitedTabs.contains(3)
+            ? AuthScreen(appState: widget.appState, apiClient: widget.apiClient)
+            : const SizedBox.shrink(),
       ],
     );
 
@@ -126,9 +138,9 @@ class _ZyntroShell extends StatelessWidget {
       body: SafeArea(bottom: false, child: body),
       bottomNavigationBar: _FloatingBottomNavBar(
         selectedIndex: idx,
-        cartCount: appState.cartCount,
+        cartCount: widget.appState.cartCount,
         isArabic: isAr,
-        onSelected: appState.setNavIndex,
+        onSelected: widget.appState.setNavIndex,
       ),
     );
   }

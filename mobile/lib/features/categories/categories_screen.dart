@@ -41,6 +41,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   int _totalItems = 0;
   int _requestSeq = 0;
   bool _loading = true;
+  bool _usingFallback = false;
   String? _lastLocale;
 
   @override
@@ -197,6 +198,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       if (!mounted || seq != _requestSeq) return;
       setState(() {
         _items = result.items;
+        _usingFallback = false;
         _totalPages = result.totalPages < 1 ? 1 : result.totalPages;
         _totalItems = result.totalItems;
         _loading = false;
@@ -206,6 +208,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       final fallback = _buildFallbackItems(slug, _page);
       setState(() {
         _items = fallback.items;
+        _usingFallback = true;
         _totalPages = fallback.totalPages;
         _totalItems = fallback.totalItems;
         _loading = false;
@@ -234,7 +237,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   }
 
   void _selectSlug(String slug) {
-    if (_selectedSlug == slug && _page == 0) return;
+    if (_selectedSlug == slug && _page == 0 && _selectedBrandSlug == null) return;
     widget.appState.setSelectedCategorySlug(slug);
     setState(() {
       _selectedSlug = slug;
@@ -262,13 +265,13 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         .where((b) => b.slug == _selectedBrandSlug)
         .cast<CatalogBrandItem?>()
         .firstWhere((_) => true, orElse: () => null);
-    final displayedItems = selectedBrand == null
-        ? _items
-        : _items.where((p) {
+    final displayedItems = (_usingFallback && selectedBrand != null)
+        ? _items.where((p) {
             final brandLower = p.brand.toLowerCase();
             return brandLower == selectedBrand.slug.toLowerCase() ||
                 brandLower == selectedBrand.name.toLowerCase();
-          }).toList();
+          }).toList()
+        : _items;
     final specTemplate = _categoryDetail?.resolvedSpecTemplate;
 
     return CustomScrollView(
@@ -510,7 +513,17 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                             child: ZyntroProductCard(
                               product: product,
                               isArabic: isAr,
-                              onAddToCart: widget.appState.addToCart,
+                              onAddToCart: () {
+                                widget.appState.addToCart();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      '${isAr ? 'تمت الإضافة:' : 'Added to cart:'} ${isAr ? product.titleAr : product.titleEn}',
+                                    ),
+                                    duration: const Duration(seconds: 1),
+                                  ),
+                                );
+                              },
                               onTap: product.slug == null
                                   ? null
                                   : () => Navigator.of(context).push(

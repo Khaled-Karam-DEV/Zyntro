@@ -24,6 +24,7 @@ import com.zyntro.api.user.domain.User;
 import com.zyntro.api.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -107,13 +108,7 @@ public class ProductReviewService {
                 ? null
                 : toPublicDto(ownRow, usersById.get(ownRow.getUserId()), currentUserId, arabic);
 
-        RatingSummary summary = product.getRatingSummary() == null ? RatingSummary.empty() : product.getRatingSummary();
-        ProductDetailDto.RatingSummaryDto summaryDto = new ProductDetailDto.RatingSummaryDto(
-                summary.getAverageRating(),
-                summary.getReviewCount(),
-                summary.getVerifiedReviewCount(),
-                summary.toDistributionMap()
-        );
+        ProductDetailDto.RatingSummaryDto summaryDto = ProductDetailDto.RatingSummaryDto.from(product.getRatingSummary());
         return new ProductReviewsPageDto(summaryDto, paged, myReviewDto);
     }
 
@@ -122,8 +117,7 @@ public class ProductReviewService {
         UUID userId = requireUserId(principal);
         reviewRateLimiter.checkAndConsume(userId);
 
-        ProductDocument product = productService.requirePublishedProductBySlug(rawSlug);
-        UUID productUuid = parseUuid(product.getId(), "PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND);
+        UUID productUuid = requirePublishedProductUuid(rawSlug);
         User author = userRepository.findByIdAndDeletedFalse(userId)
                 .orElseThrow(() -> new AppException("USER_NOT_FOUND", "Active user account not found.", HttpStatus.UNAUTHORIZED));
 
@@ -149,7 +143,16 @@ public class ProductReviewService {
         entity.setVerifiedPurchase(false);
         entity.setStatus(ReviewStatus.PUBLISHED);
 
-        ProductReview saved = reviewRepository.save(entity);
+        ProductReview saved;
+        try {
+            saved = reviewRepository.saveAndFlush(entity);
+        } catch (DataIntegrityViolationException ex) {
+            throw new AppException(
+                    "REVIEW_ALREADY_EXISTS",
+                    "You have already reviewed this product. Edit your existing review instead.",
+                    HttpStatus.CONFLICT
+            );
+        }
         eventPublisher.publishEvent(new ProductRatingChangedEvent(productUuid));
         return toPublicDto(saved, author, userId, false);
     }
@@ -159,8 +162,7 @@ public class ProductReviewService {
         UUID userId = requireUserId(principal);
         reviewRateLimiter.checkAndConsume(userId);
 
-        ProductDocument product = productService.requirePublishedProductBySlug(rawSlug);
-        UUID productUuid = parseUuid(product.getId(), "PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND);
+        UUID productUuid = requirePublishedProductUuid(rawSlug);
         User author = userRepository.findByIdAndDeletedFalse(userId)
                 .orElseThrow(() -> new AppException("USER_NOT_FOUND", "Active user account not found.", HttpStatus.UNAUTHORIZED));
 
@@ -180,8 +182,7 @@ public class ProductReviewService {
         UUID userId = requireUserId(principal);
         reviewRateLimiter.checkAndConsume(userId);
 
-        ProductDocument product = productService.requirePublishedProductBySlug(rawSlug);
-        UUID productUuid = parseUuid(product.getId(), "PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND);
+        UUID productUuid = requirePublishedProductUuid(rawSlug);
         userRepository.findByIdAndDeletedFalse(userId)
                 .orElseThrow(() -> new AppException("USER_NOT_FOUND", "Active user account not found.", HttpStatus.UNAUTHORIZED));
 
@@ -190,6 +191,11 @@ public class ProductReviewService {
         existing.setStatus(ReviewStatus.DELETED);
         reviewRepository.save(existing);
         eventPublisher.publishEvent(new ProductRatingChangedEvent(productUuid));
+    }
+
+    private UUID requirePublishedProductUuid(String rawSlug) {
+        ProductDocument product = productService.requirePublishedProductBySlug(rawSlug);
+        return parseUuid(product.getId(), "PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND);
     }
 
     private ProductReview requireEditableOwnReview(UUID productUuid, UUID userId) {
@@ -260,13 +266,11 @@ public class ProductReviewService {
 
     public ProductDetailDto.RatingSummaryDto reconcileProductRating(String productId) {
         UUID productUuid = parseUuid(productId, "INVALID_PRODUCT_ID", "Invalid product ID format.", HttpStatus.BAD_REQUEST);
+        if (!productService.existsById(productUuid.toString())) {
+            throw new AppException("PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND);
+        }
         RatingSummary summary = ratingSyncService.syncProductRating(productUuid);
-        return new ProductDetailDto.RatingSummaryDto(
-                summary.getAverageRating(),
-                summary.getReviewCount(),
-                summary.getVerifiedReviewCount(),
-                summary.toDistributionMap()
-        );
+        return ProductDetailDto.RatingSummaryDto.from(summary);
     }
 
     private ProductReviewDto toPublicDto(ProductReview review, User author, UUID currentUserId, boolean arabic) {

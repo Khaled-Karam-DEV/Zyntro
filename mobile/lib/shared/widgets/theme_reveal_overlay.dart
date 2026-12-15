@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import '../../data/mock_catalog.dart';
 
 typedef _ThemeToggleHandler = Future<void> Function({
   required Offset origin,
@@ -136,9 +137,7 @@ class _ThemeRevealOverlayState extends State<ThemeRevealOverlay>
   }) async {
     if (_animController.isAnimating) return;
 
-    final isWidgetTest =
-        WidgetsBinding.instance.runtimeType.toString().contains('Test');
-    if (isWidgetTest) {
+    if (isFlutterWidgetTest) {
       onSwitch();
       return;
     }

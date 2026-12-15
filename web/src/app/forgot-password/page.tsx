@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import { AuthShell, inputClassName } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/Button";
-import { zyntroApi } from "@/lib/api";
+import { extractErrorMessage, zyntroApi } from "@/lib/api";
 
 function ForgotPasswordInner() {
   const params = useSearchParams();
@@ -33,7 +33,7 @@ function ForgotPasswordInner() {
       await zyntroApi.forgotPassword(email);
       setStep("confirm");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to send reset link.");
+      setError(extractErrorMessage(err, "Failed to send reset link."));
     } finally {
       setLoading(false);
     }
@@ -47,7 +47,7 @@ function ForgotPasswordInner() {
       await zyntroApi.resetPassword({ token, newPassword });
       setStep("done");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Reset failed.");
+      setError(extractErrorMessage(err, "Reset failed."));
     } finally {
       setLoading(false);
     }

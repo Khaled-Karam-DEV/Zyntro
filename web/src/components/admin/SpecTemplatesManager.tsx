@@ -202,6 +202,7 @@ export function SpecTemplatesManager({ templates, categories, onChanged, onFeedb
   }
 
   async function handleDelete(tmpl: AdminSpecTemplate) {
+    if (!window.confirm(`Delete spec template "${tmpl.slug}"?`)) return;
     setBusyId(tmpl.id);
     onFeedback(null, null);
     try {
