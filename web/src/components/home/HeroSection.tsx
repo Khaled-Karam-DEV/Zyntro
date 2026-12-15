@@ -7,6 +7,7 @@ import { useApp } from "@/context/AppContext";
 import { Button } from "@/components/ui/Button";
 import { HeroSkeleton } from "@/components/ui/Skeleton";
 import { HeroBannerItem, zyntroApi } from "@/lib/api";
+import { sanitizeHref, sanitizeImageSrc } from "@/lib/format";
 
 export function HeroSection() {
   const { t, locale } = useApp();
@@ -39,8 +40,8 @@ export function HeroSection() {
   }
 
   const ctaLabel = banner?.ctaLabel || t.heroCtaPrimary;
-  const ctaLink = banner?.ctaLink || "#trending";
-  const imageUrl = banner?.imageUrl || "/images/hero-hardware.jpg";
+  const ctaLink = sanitizeHref(banner?.ctaLink, "#trending");
+  const imageUrl = sanitizeImageSrc(banner?.imageUrl, "/images/hero-hardware.jpg");
 
   return (
     <section className="mx-auto max-w-7xl px-4 pt-10 pb-4 sm:px-6 lg:pt-14 lg:pb-6">

@@ -171,6 +171,19 @@ class ProductReviewServiceTest {
         assertEquals(2, computed.getVerifiedReviewCount());
         assertEquals(2, computed.getStar5());
         assertEquals(1, computed.getStar4());
+
+        // Security S2: author cannot update or delete a moderator-HIDDEN review to re-publish
+        when(productService.requirePublishedProductBySlug("iphone-16-pro")).thenReturn(productDoc);
+        when(userRepository.findByIdAndDeletedFalse(userId)).thenReturn(Optional.of(activeUser));
+        when(reviewRepository.findByProductIdAndUserId(productId, userId)).thenReturn(Optional.of(row));
+        assertEquals("REVIEW_MODERATED", assertThrows(
+                AppException.class,
+                () -> reviewService.updateOwnReview("iphone-16-pro", principal, new UpsertReviewRequest(5, "Edit", "Bypass attempt"))
+        ).getErrorCode());
+        assertEquals("REVIEW_MODERATED", assertThrows(
+                AppException.class,
+                () -> reviewService.deleteOwnReview("iphone-16-pro", principal)
+        ).getErrorCode());
     }
 
     private ProductReviewRepository.RatingBucketProjection bucket(short rating, long count, long verified) {

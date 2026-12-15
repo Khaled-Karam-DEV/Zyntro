@@ -112,7 +112,7 @@ zyntro:
     region: ${MINIO_REGION:us-east-1}
     bucket: ${MINIO_BUCKET:zyntro-media}
     access-key: ${MINIO_USER:zyntro_minio}
-    secret-key: ${MINIO_PASSWORD:}
+    secret-key: ${MINIO_PASSWORD}
     presign-ttl-seconds: 300
     max-file-size-bytes: 5242880
     orphan-ttl-hours: 24

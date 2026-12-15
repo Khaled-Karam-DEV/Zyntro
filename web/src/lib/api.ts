@@ -518,6 +518,16 @@ export interface AdminReview {
 }
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
+if (
+  typeof window !== "undefined" &&
+  process.env.NODE_ENV === "production" &&
+  (!process.env.NEXT_PUBLIC_API_URL ||
+    (!API_BASE.startsWith("https://") && !API_BASE.startsWith("http://localhost")))
+) {
+  console.error(
+    "[Zyntro API] NEXT_PUBLIC_API_URL is missing or non-HTTPS in production build."
+  );
+}
 
 export class ApiClientError extends Error {
   status: number;

@@ -3,7 +3,6 @@ package com.zyntro.api.media.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.util.StringUtils;
-import software.amazon.awssdk.auth.credentials.AnonymousCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -40,11 +39,11 @@ public class MediaStorageConfig {
     }
 
     private AwsCredentialsProvider resolveCredentials(MediaProperties props) {
-        if (StringUtils.hasText(props.accessKey()) && StringUtils.hasText(props.secretKey())) {
-            return StaticCredentialsProvider.create(
-                    AwsBasicCredentials.create(props.accessKey().trim(), props.secretKey())
-            );
+        if (!StringUtils.hasText(props.accessKey()) || !StringUtils.hasText(props.secretKey())) {
+            throw new IllegalStateException("zyntro.media.access-key and zyntro.media.secret-key must be configured.");
         }
-        return AnonymousCredentialsProvider.create();
+        return StaticCredentialsProvider.create(
+                AwsBasicCredentials.create(props.accessKey().trim(), props.secretKey())
+        );
     }
 }

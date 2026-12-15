@@ -26,9 +26,8 @@ public record ProductVariantRequest(
         @Size(max = 120, message = "Arabic variant label must not exceed 120 characters.")
         String labelAr,
 
-        @Valid
         @Size(max = 8, message = "A variant supports at most 8 options.")
-        List<VariantOptionRequest> options,
+        List<@NotNull(message = "Variant option cannot be null.") @Valid VariantOptionRequest> options,
 
         @NotNull(message = "Variant price is required.")
         @DecimalMin(value = "0.01", message = "Variant price must be greater than 0.")

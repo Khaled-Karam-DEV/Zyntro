@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 /** Shared validation and normalization helpers for catalog slugs, field keys, URLs, and locales. */
 public final class CatalogValidationSupport {
 
+    private static final int MAX_SLUG_LENGTH = 140;
     private static final Pattern KEBAB_SLUG = Pattern.compile("^[a-z0-9]+(?:-[a-z0-9]+)*$");
     private static final Pattern SNAKE_KEY = Pattern.compile("^[a-z][a-z0-9_]{1,63}$");
 
@@ -26,6 +27,13 @@ public final class CatalogValidationSupport {
             throw new AppException("INVALID_SLUG", "Slug is required.", HttpStatus.BAD_REQUEST);
         }
         String normalized = rawSlug.trim().toLowerCase(Locale.ROOT);
+        if (normalized.length() > MAX_SLUG_LENGTH) {
+            throw new AppException(
+                    "INVALID_SLUG",
+                    "Slug must not exceed " + MAX_SLUG_LENGTH + " characters.",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
         if (!KEBAB_SLUG.matcher(normalized).matches()) {
             throw new AppException(
                     "INVALID_SLUG",
@@ -40,7 +48,8 @@ public final class CatalogValidationSupport {
         if (rawSlug == null) {
             return false;
         }
-        return KEBAB_SLUG.matcher(rawSlug.trim().toLowerCase(Locale.ROOT)).matches();
+        String normalized = rawSlug.trim().toLowerCase(Locale.ROOT);
+        return normalized.length() <= MAX_SLUG_LENGTH && KEBAB_SLUG.matcher(normalized).matches();
     }
 
     public static String normalizeSnakeKey(String rawKey) {

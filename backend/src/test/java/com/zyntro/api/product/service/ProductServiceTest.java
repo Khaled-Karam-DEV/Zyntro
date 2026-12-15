@@ -274,5 +274,52 @@ class ProductServiceTest {
         productService.deleteProduct("prod-1");
         verify(productRepository).delete(doc);
         verify(mediaStorageService).deleteObjectQuietly("products/uploads/2026/12/u.png");
+
+        // Security S1: rejects oversized slugs and avoids Redis cache flooding on nonexistent slugs
+        String tooLongSlug = "a".repeat(141);
+        assertEquals("INVALID_SLUG", assertThrows(
+                AppException.class,
+                () -> productService.listPublishedProducts(tooLongSlug, null, null, null, "featured", "en", 0, 12)
+        ).getErrorCode());
+
+        CatalogCacheService failIfCached = new CatalogCacheService() {
+            @Override
+            public <T> T getOrLoad(String keySuffix, TypeReference<T> typeRef, Supplier<T> loader) {
+                throw new AssertionError("Should not cache unknown slugs or deep pages: " + keySuffix);
+            }
+
+            @Override
+            public void evictAll() {
+            }
+        };
+        CatalogBrandService brandService2 = new CatalogBrandService(brandRepository, categoryRepository, failIfCached, productUsageChecker);
+        SpecValidationService specValidator2 = new SpecValidationService();
+        CatalogCategoryService categoryService2 = new CatalogCategoryService(
+                categoryRepository, specTemplateRepository, brandService2, specValidator2, failIfCached, productUsageChecker
+        );
+        ProductService strictCacheProductService = new ProductService(
+                productRepository,
+                categoryRepository,
+                brandRepository,
+                specTemplateRepository,
+                categoryService2,
+                specValidator2,
+                mediaStorageService,
+                failIfCached,
+                referencedMediaKeyProvider,
+                mongoTemplate
+        );
+        when(categoryRepository.findBySlug("unknown-flood-cat")).thenReturn(Optional.empty());
+        when(categoryRepository.findByPreviousSlugsContaining("unknown-flood-cat")).thenReturn(Optional.empty());
+        assertEquals(0, strictCacheProductService
+                .listPublishedProducts("unknown-flood-cat", null, null, null, "featured", "en", 0, 12)
+                .items()
+                .size());
+
+        when(brandRepository.existsBySlug("unknown-flood-brand")).thenReturn(false);
+        assertEquals(0, strictCacheProductService
+                .listPublishedProducts(null, "unknown-flood-brand", null, null, "featured", "en", 0, 12)
+                .items()
+                .size());
     }
 }

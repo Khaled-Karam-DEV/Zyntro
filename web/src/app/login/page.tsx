@@ -52,7 +52,11 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await zyntroApi.resendVerificationEmail(email);
-      setInfo("Verification link sent. Check your inbox (or Mailpit in local dev).");
+      setInfo(
+        process.env.NODE_ENV === "development"
+          ? "Verification link sent. Check your inbox (or Mailpit in local dev)."
+          : "Verification link sent. Please check your inbox."
+      );
       setNeedsVerification(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not resend email.");
@@ -68,7 +72,11 @@ export default function LoginPage() {
     try {
       await zyntroApi.sendLoginOtp(phone);
       setOtpSent(true);
-      setInfo("6-digit OTP dispatched via SMS (check Spring Boot Mock SMS log locally).");
+      setInfo(
+        process.env.NODE_ENV === "development"
+          ? "6-digit OTP dispatched via SMS (check Spring Boot Mock SMS log locally)."
+          : "A 6-digit verification code has been sent via SMS."
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send OTP.");
     } finally {

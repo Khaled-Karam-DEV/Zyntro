@@ -118,6 +118,25 @@ public class ProductService {
         int page = Math.max(0, Math.min(rawPage, MAX_PAGE));
         int size = rawSize <= 0 ? DEFAULT_PAGE_SIZE : Math.min(rawSize, MAX_PAGE_SIZE);
 
+        boolean knownCategory = categorySlug == null
+                || categoryRepository.findBySlug(categorySlug)
+                        .or(() -> categoryRepository.findByPreviousSlugsContaining(categorySlug))
+                        .map(CategoryDocument::isActive)
+                        .orElse(false);
+        if (!knownCategory) {
+            return new PagedResponse<>(List.of(), page, size, 0L, 0, false, false);
+        }
+
+        boolean knownBrand = brandSlug == null || brandRepository.existsBySlug(brandSlug);
+        if (!knownBrand) {
+            return new PagedResponse<>(List.of(), page, size, 0L, 0, false, false);
+        }
+
+        boolean cacheableWindow = page < 5 && (size == 8 || size == DEFAULT_PAGE_SIZE || size == 24);
+        if (!cacheableWindow) {
+            return loadPublishedProducts(categorySlug, brandSlug, featured, discounted, sortKey, locale, page, size);
+        }
+
         String cacheKey = "products:" + locale
                 + ":list:" + (categorySlug == null ? "all" : categorySlug)
                 + ":" + (brandSlug == null ? "all" : brandSlug)
@@ -838,6 +857,9 @@ public class ProductService {
         List<ProductMediaItem> items = new ArrayList<>(requests.size());
         boolean hasPrimary = false;
         for (ProductMediaRequest req : requests) {
+            if (req == null) {
+                throw new AppException("INVALID_MEDIA_KEY", "Gallery entry cannot be null.", HttpStatus.BAD_REQUEST);
+            }
             String key = mediaStorageService.normalizeAndValidateKey(req.objectKey());
             if (!seenKeys.add(key)) {
                 throw new AppException("DUPLICATE_MEDIA_KEY", "Duplicate media objectKey '" + key + "'.", HttpStatus.BAD_REQUEST);
@@ -878,6 +900,9 @@ public class ProductService {
         int activeCount = 0;
 
         for (ProductVariantRequest req : requests) {
+            if (req == null) {
+                throw new AppException("INVALID_VARIANT", "Variant entry cannot be null.", HttpStatus.BAD_REQUEST);
+            }
             String sku = normalizeAndValidateSku(req.sku());
             if (!seenSkus.add(sku)) {
                 throw new AppException("DUPLICATE_SKU", "Duplicate SKU '" + sku + "' in request.", HttpStatus.CONFLICT);
@@ -926,6 +951,9 @@ public class ProductService {
             List<VariantOption> options = new ArrayList<>();
             if (req.options() != null) {
                 for (VariantOptionRequest opt : req.options()) {
+                    if (opt == null) {
+                        throw new AppException("INVALID_VARIANT", "Variant option cannot be null.", HttpStatus.BAD_REQUEST);
+                    }
                     options.add(VariantOption.builder()
                             .nameEn(opt.nameEn().trim())
                             .nameAr(opt.nameAr().trim())
@@ -985,7 +1013,7 @@ public class ProductService {
             Map<String, Object> rawSpecs,
             ProductStatus status
     ) {
-        Map<String, Object> cleanSpecs = rawSpecs == null ? new LinkedHashMap<>() : new LinkedHashMap<>(rawSpecs);
+        Map<String, Object> cleanSpecs = boundSpecsPayload(rawSpecs);
         Optional<CatalogCategoryService.ResolvedSpecTemplate> resolvedOpt =
                 categoryService.resolveEffectiveTemplateForCategory(category, ancestorsById);
 
@@ -1012,6 +1040,49 @@ public class ProductService {
             throw new AppException("INVALID_PRODUCT_SPECS", msg, HttpStatus.BAD_REQUEST);
         }
         return new SpecSnapshot(template.getId(), template.getSchemaVersion(), cleanSpecs);
+    }
+
+    private Map<String, Object> boundSpecsPayload(Map<String, Object> rawSpecs) {
+        if (rawSpecs == null || rawSpecs.isEmpty()) {
+            return new LinkedHashMap<>();
+        }
+        if (rawSpecs.size() > 60) {
+            throw new AppException("INVALID_PRODUCT_SPECS", "Specifications map must not exceed 60 entries.", HttpStatus.BAD_REQUEST);
+        }
+        Map<String, Object> bounded = new LinkedHashMap<>(rawSpecs.size());
+        for (Map.Entry<String, Object> entry : rawSpecs.entrySet()) {
+            String key = CatalogValidationSupport.cleanOptionalText(entry.getKey());
+            if (key == null || key.length() > 64) {
+                throw new AppException("INVALID_PRODUCT_SPECS", "Spec key must be between 1 and 64 characters.", HttpStatus.BAD_REQUEST);
+            }
+            Object val = entry.getValue();
+            if (val == null || val instanceof Boolean || val instanceof Number) {
+                bounded.put(key, val);
+            } else if (val instanceof String s) {
+                if (s.length() > 500) {
+                    throw new AppException("INVALID_PRODUCT_SPECS", "Spec value for '" + key + "' exceeds 500 characters.", HttpStatus.BAD_REQUEST);
+                }
+                bounded.put(key, s);
+            } else if (val instanceof Iterable<?> iterable) {
+                List<Object> list = new ArrayList<>();
+                for (Object item : iterable) {
+                    if (list.size() >= 30) {
+                        throw new AppException("INVALID_PRODUCT_SPECS", "Spec list '" + key + "' exceeds 30 entries.", HttpStatus.BAD_REQUEST);
+                    }
+                    if (item instanceof String str && str.length() <= 120) {
+                        list.add(str);
+                    } else if (item instanceof Number || item instanceof Boolean) {
+                        list.add(item);
+                    } else {
+                        throw new AppException("INVALID_PRODUCT_SPECS", "Spec list '" + key + "' contains an invalid item.", HttpStatus.BAD_REQUEST);
+                    }
+                }
+                bounded.put(key, list);
+            } else {
+                throw new AppException("INVALID_PRODUCT_SPECS", "Spec '" + key + "' has an unsupported value type.", HttpStatus.BAD_REQUEST);
+            }
+        }
+        return bounded;
     }
 
     private List<ProductKeyFeatureGroup> normalizeKeyFeatures(List<ProductKeyFeatureGroup> rawGroups) {

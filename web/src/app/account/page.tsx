@@ -49,7 +49,11 @@ export default function AccountPage() {
     try {
       await zyntroApi.sendPhoneVerificationOtp(phone);
       setOtpSent(true);
-      setStatusMsg("6-digit OTP sent. Check Spring Boot Mock SMS log.");
+      setStatusMsg(
+        process.env.NODE_ENV === "development"
+          ? "6-digit OTP sent. Check Spring Boot Mock SMS log."
+          : "A 6-digit verification code has been sent to your phone."
+      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to send OTP.");
     }

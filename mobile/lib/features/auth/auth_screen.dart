@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../core/network/zyntro_api_client.dart';
 import '../../core/state/app_state.dart';
@@ -94,7 +95,9 @@ class _AuthScreenState extends State<AuthScreen> {
       await _api.sendLoginOtp(_phoneCtrl.text);
       setState(() {
         _otpSent = true;
-        _info = '6-digit SMS code sent. Check the server SMS log.';
+        _info = kDebugMode
+            ? '6-digit SMS code sent (check the server SMS log).'
+            : 'A 6-digit verification code has been sent via SMS.';
       });
     } catch (ex) {
       setState(() => _error = _friendlyError(ex));

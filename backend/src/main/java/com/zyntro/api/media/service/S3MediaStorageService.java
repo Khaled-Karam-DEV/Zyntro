@@ -16,6 +16,7 @@ import software.amazon.awssdk.services.s3.model.BucketAlreadyOwnedByYouException
 import software.amazon.awssdk.services.s3.model.CORSRule;
 import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadBucketRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
@@ -193,6 +194,70 @@ public class S3MediaStorageService implements MediaStorageService {
                     HttpStatus.BAD_REQUEST
             );
         }
+
+        byte[] headerBytes;
+        try {
+            headerBytes = s3Client.getObjectAsBytes(GetObjectRequest.builder()
+                    .bucket(props.bucket())
+                    .key(objectKey)
+                    .range("bytes=0-15")
+                    .build()).asByteArray();
+        } catch (NoSuchKeyException ex) {
+            throw new AppException(
+                    "MEDIA_NOT_FOUND",
+                    "Media object '" + objectKey + "' was not found in storage.",
+                    HttpStatus.BAD_REQUEST
+            );
+        } catch (S3Exception ex) {
+            if (ex.statusCode() == 404) {
+                throw new AppException(
+                        "MEDIA_NOT_FOUND",
+                        "Media object '" + objectKey + "' was not found in storage.",
+                        HttpStatus.BAD_REQUEST
+                );
+            }
+            throw new AppException(
+                    "MEDIA_STORAGE_UNAVAILABLE",
+                    "Could not verify media object contents in storage.",
+                    HttpStatus.SERVICE_UNAVAILABLE
+            );
+        } catch (RuntimeException ex) {
+            throw new AppException(
+                    "MEDIA_STORAGE_UNAVAILABLE",
+                    "Media storage service is unreachable.",
+                    HttpStatus.SERVICE_UNAVAILABLE
+            );
+        }
+
+        if (!matchesDeclaredImageMagicBytes(storedType, headerBytes)) {
+            throw new AppException(
+                    "INVALID_MEDIA_TYPE",
+                    "Uploaded media '" + objectKey + "' binary signature does not match '" + storedType + "'.",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+    }
+
+    private boolean matchesDeclaredImageMagicBytes(String contentType, byte[] b) {
+        if (b == null) {
+            return false;
+        }
+        return switch (contentType) {
+            case "image/jpeg" -> b.length >= 3
+                    && (b[0] & 0xFF) == 0xFF
+                    && (b[1] & 0xFF) == 0xD8
+                    && (b[2] & 0xFF) == 0xFF;
+            case "image/png" -> b.length >= 8
+                    && (b[0] & 0xFF) == 0x89
+                    && b[1] == 'P' && b[2] == 'N' && b[3] == 'G'
+                    && b[4] == 0x0D && b[5] == 0x0A && b[6] == 0x1A && b[7] == 0x0A;
+            case "image/webp" -> b.length >= 12
+                    && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
+                    && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P';
+            case "image/avif" -> b.length >= 12
+                    && b[4] == 'f' && b[5] == 't' && b[6] == 'y' && b[7] == 'p';
+            default -> false;
+        };
     }
 
     @Override

@@ -184,23 +184,49 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
     }
   };
 
+  const ALLOWED_IMAGE_MIME_TYPES = new Set([
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/avif",
+  ]);
+  const MAX_MEDIA_FILE_BYTES = 5 * 1024 * 1024;
+  const MAX_GALLERY_ITEMS = 12;
+
   const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    if (!ALLOWED_IMAGE_MIME_TYPES.has(file.type)) {
+      onFeedback(null, "Unsupported image type. Use JPEG, PNG, WebP, or AVIF.");
+      return;
+    }
+    if (file.size <= 0 || file.size > MAX_MEDIA_FILE_BYTES) {
+      onFeedback(null, "Image file size must be between 1 byte and 5 MB.");
+      return;
+    }
+    if (gallery.length >= MAX_GALLERY_ITEMS) {
+      onFeedback(null, `Gallery supports at most ${MAX_GALLERY_ITEMS} images per product.`);
+      return;
+    }
     setUploading(true);
     onFeedback(null, null);
     try {
       const presignRes = await zyntroApi.adminPresignMediaUpload({
         filename: file.name,
-        contentType: file.type || "image/png",
+        contentType: file.type,
         fileSizeBytes: file.size,
       });
       const presign = presignRes.data;
       if (!presign) throw new Error("Missing presign response.");
+      if (!/^https?:\/\//i.test(presign.uploadUrl)) {
+        throw new Error("Invalid presigned upload URL scheme.");
+      }
 
       const putResp = await fetch(presign.uploadUrl, {
         method: "PUT",
+        credentials: "omit",
+        signal: AbortSignal.timeout(30000),
         headers: presign.requiredHeaders,
         body: file,
       });

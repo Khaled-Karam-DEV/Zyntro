@@ -251,7 +251,38 @@ async function politeDelayFor(url) {
   }
 }
 
+const MAX_DOWNLOAD_BYTES = 15 * 1024 * 1024;
+const SAFE_SLUG_RE = /^[a-z0-9-]+$/;
+
+function validateExternalHttpsUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error(`Invalid URL: ${rawUrl}`);
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new Error(`Rejected non-HTTPS URL: ${rawUrl}`);
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host === 'localhost' ||
+    host === '::1' ||
+    host === '[::1]' ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^169\.254\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+    /^(fc|fd)[0-9a-f:]+$/.test(host)
+  ) {
+    throw new Error(`Rejected local/private host in URL: ${rawUrl}`);
+  }
+  return parsed;
+}
+
 async function fetchWithRetry(url, expectJson = false) {
+  validateExternalHttpsUrl(url);
   let lastErr;
   for (let attempt = 0; attempt < 5; attempt++) {
     await politeDelayFor(url);
@@ -263,6 +294,9 @@ async function fetchWithRetry(url, expectJson = false) {
         },
         signal: AbortSignal.timeout(25000),
       });
+      if (res.url) {
+        validateExternalHttpsUrl(res.url);
+      }
 
       if (res.status === 429 || res.status === 503 || res.status === 403) {
         const retryAfterSec = Number(res.headers.get('retry-after') || '0');
@@ -279,8 +313,16 @@ async function fetchWithRetry(url, expectJson = false) {
         throw new Error(`HTTP ${res.status} for ${url}`);
       }
 
+      const contentLen = Number(res.headers.get('content-length') || '0');
+      if (contentLen > MAX_DOWNLOAD_BYTES) {
+        throw new Error(`Response too large (${contentLen} bytes) for ${url}`);
+      }
+
       if (expectJson) {
         const text = await res.text();
+        if (Buffer.byteLength(text, 'utf8') > MAX_DOWNLOAD_BYTES) {
+          throw new Error(`JSON response exceeded size limit for ${url}`);
+        }
         if (text.startsWith('You are making too many requests')) {
           await sleep(3000 * (attempt + 1));
           continue;
@@ -293,6 +335,9 @@ async function fetchWithRetry(url, expectJson = false) {
         throw new Error(`Unsupported MIME ${contentType} for ${url}`);
       }
       const arrBuf = await res.arrayBuffer();
+      if (arrBuf.byteLength > MAX_DOWNLOAD_BYTES) {
+        throw new Error(`Downloaded binary exceeded ${MAX_DOWNLOAD_BYTES} bytes for ${url}`);
+      }
       return { buffer: Buffer.from(arrBuf), contentType };
     } catch (err) {
       lastErr = err;
@@ -975,6 +1020,9 @@ async function main() {
   let secondaryCount = 0;
 
   for (const { product, candidates } of productTasks) {
+    if (!SAFE_SLUG_RE.test(product.slug) || !TRACKS.includes(product.track)) {
+      throw new Error(`Unsafe product slug or track: ${product.track}/${product.slug}`);
+    }
     // Clean any old extensions for this slug first
     const trackDir = path.join(OUT_ROOT, product.track);
     for (const suffix of ['-1.jpg', '-1.png', '-2.jpg', '-2.png']) {

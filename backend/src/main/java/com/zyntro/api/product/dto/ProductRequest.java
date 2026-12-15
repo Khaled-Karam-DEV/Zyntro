@@ -5,6 +5,7 @@ import com.zyntro.api.product.domain.ProductStatus;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
@@ -49,20 +50,18 @@ public record ProductRequest(
         ProductStatus status,
         boolean featured,
 
-        @Valid
         @Size(max = 12, message = "Product gallery supports at most 12 images.")
-        List<ProductMediaRequest> gallery,
+        List<@NotNull(message = "Gallery entry cannot be null.") @Valid ProductMediaRequest> gallery,
 
-        @Valid
         @NotEmpty(message = "At least one product variant/SKU is required.")
         @Size(max = 50, message = "A product supports at most 50 variants.")
-        List<ProductVariantRequest> variants,
+        List<@NotNull(message = "Variant entry cannot be null.") @Valid ProductVariantRequest> variants,
 
         @Size(max = 60, message = "Specifications map must not exceed 60 entries.")
         Map<String, Object> specs,
 
         @Size(max = 20, message = "Key features support at most 20 groups.")
-        List<ProductKeyFeatureGroup> keyFeatures,
+        List<@NotNull(message = "Key feature group cannot be null.") @Valid ProductKeyFeatureGroup> keyFeatures,
 
         @Valid
         ProductWarrantyRequest warranty,

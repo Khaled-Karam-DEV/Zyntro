@@ -513,21 +513,36 @@ class ZyntroApiClient {
   final http.Client _client;
 
   String? resolveMediaUrl(String? rawUrl) {
-    if (rawUrl == null || rawUrl.isBlank) {
+    if (rawUrl == null || rawUrl.trim().isEmpty) {
       return null;
     }
     final parsed = Uri.tryParse(rawUrl.trim());
-    if (parsed == null) {
-      return rawUrl;
+    if (parsed == null || !parsed.hasScheme || parsed.host.isEmpty) {
+      return null;
+    }
+    final scheme = parsed.scheme.toLowerCase();
+    if (scheme != 'http' && scheme != 'https') {
+      return null;
     }
     final baseUri = Uri.tryParse(baseUrl);
     if (baseUri != null &&
         baseUri.host.isNotEmpty &&
         (parsed.host == 'localhost' || parsed.host == '127.0.0.1') &&
-        baseUri.host != parsed.host) {
-      return parsed.replace(host: baseUri.host).toString();
+        (baseUri.host != parsed.host ||
+            (baseUri.scheme.isNotEmpty && baseUri.scheme.toLowerCase() != scheme))) {
+      final rewritten = parsed.replace(
+        scheme: baseUri.scheme.isNotEmpty ? baseUri.scheme : scheme,
+        host: baseUri.host,
+      );
+      if (kReleaseMode && rewritten.scheme.toLowerCase() != 'https') {
+        return null;
+      }
+      return rewritten.toString();
     }
-    return rawUrl;
+    if (kReleaseMode && scheme != 'https') {
+      return null;
+    }
+    return parsed.toString();
   }
 
   Future<Map<String, dynamic>> _sendWithBody(
@@ -1046,8 +1061,4 @@ class ZyntroApiClient {
       phoneVerified: user['phoneVerified'] as bool? ?? false,
     );
   }
-}
-
-extension on String {
-  bool get isBlank => trim().isEmpty;
 }

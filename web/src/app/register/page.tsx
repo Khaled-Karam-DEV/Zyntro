@@ -48,7 +48,8 @@ export default function RegisterPage() {
           <h2 className="text-base font-medium text-[var(--text-primary)]">Check your inbox</h2>
           <p className="text-sm text-[var(--text-secondary)]">
             We sent a 30-minute confirmation link to{" "}
-            <span className="font-medium text-[var(--text-primary)]">{registeredEmail}</span> (Mailpit in local dev).
+            <span className="font-medium text-[var(--text-primary)]">{registeredEmail}</span>
+            {process.env.NODE_ENV === "development" ? " (Mailpit in local dev)." : "."}
           </p>
           <Link href="/login" className="block pt-2">
             <Button className="w-full" size="lg">Go to sign in</Button>

@@ -161,17 +161,16 @@ public class ProductReviewService {
 
         ProductDocument product = productService.requirePublishedProductBySlug(rawSlug);
         UUID productUuid = parseUuid(product.getId(), "PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND);
+        User author = userRepository.findByIdAndDeletedFalse(userId)
+                .orElseThrow(() -> new AppException("USER_NOT_FOUND", "Active user account not found.", HttpStatus.UNAUTHORIZED));
 
-        ProductReview existing = reviewRepository.findByProductIdAndUserId(productUuid, userId)
-                .filter(r -> r.getStatus() != ReviewStatus.DELETED)
-                .orElseThrow(() -> new AppException("REVIEW_NOT_FOUND", "Your review for this product was not found.", HttpStatus.NOT_FOUND));
+        ProductReview existing = requireEditableOwnReview(productUuid, userId);
 
         existing.setRating(request.rating().shortValue());
         existing.setTitle(request.title().trim());
         existing.setComment(request.comment().trim());
         ProductReview saved = reviewRepository.save(existing);
 
-        User author = userRepository.findById(userId).orElse(null);
         eventPublisher.publishEvent(new ProductRatingChangedEvent(productUuid));
         return toPublicDto(saved, author, userId, false);
     }
@@ -183,14 +182,30 @@ public class ProductReviewService {
 
         ProductDocument product = productService.requirePublishedProductBySlug(rawSlug);
         UUID productUuid = parseUuid(product.getId(), "PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND);
+        userRepository.findByIdAndDeletedFalse(userId)
+                .orElseThrow(() -> new AppException("USER_NOT_FOUND", "Active user account not found.", HttpStatus.UNAUTHORIZED));
 
-        ProductReview existing = reviewRepository.findByProductIdAndUserId(productUuid, userId)
-                .filter(r -> r.getStatus() != ReviewStatus.DELETED)
-                .orElseThrow(() -> new AppException("REVIEW_NOT_FOUND", "Your review for this product was not found.", HttpStatus.NOT_FOUND));
+        ProductReview existing = requireEditableOwnReview(productUuid, userId);
 
         existing.setStatus(ReviewStatus.DELETED);
         reviewRepository.save(existing);
         eventPublisher.publishEvent(new ProductRatingChangedEvent(productUuid));
+    }
+
+    private ProductReview requireEditableOwnReview(UUID productUuid, UUID userId) {
+        ProductReview existing = reviewRepository.findByProductIdAndUserId(productUuid, userId)
+                .orElseThrow(() -> new AppException("REVIEW_NOT_FOUND", "Your review for this product was not found.", HttpStatus.NOT_FOUND));
+        if (existing.getStatus() == ReviewStatus.HIDDEN) {
+            throw new AppException(
+                    "REVIEW_MODERATED",
+                    "This review has been moderated by an administrator and cannot be modified or deleted.",
+                    HttpStatus.FORBIDDEN
+            );
+        }
+        if (existing.getStatus() != ReviewStatus.PUBLISHED) {
+            throw new AppException("REVIEW_NOT_FOUND", "Your review for this product was not found.", HttpStatus.NOT_FOUND);
+        }
+        return existing;
     }
 
     @Transactional(readOnly = true)

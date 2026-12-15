@@ -288,6 +288,12 @@ void main() {
       client.resolveMediaUrl('http://localhost:9000/zyntro-media/products/seed/phones/a-1.png'),
       'http://10.0.2.2:9000/zyntro-media/products/seed/phones/a-1.png',
     );
+    expect(client.resolveMediaUrl('javascript:alert(1)'), isNull);
+    expect(client.resolveMediaUrl('file:///etc/passwd'), isNull);
+    expect(
+      client.resolveMediaUrl('https://cdn.zyntro.app/img.png'),
+      'https://cdn.zyntro.app/img.png',
+    );
     expect(formatEgp(54999), '54,999');
 
     final paged = await client.fetchProducts(locale: 'en');
