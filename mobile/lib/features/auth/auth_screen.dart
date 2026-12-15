@@ -472,17 +472,9 @@ class _StatusChip extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = isDark ? ZyntroColors.primaryDark : ZyntroColors.primary;
     final color = ok ? accent : ZyntroColors.hotRed;
-    return Container(
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(ZyntroRadii.badge),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: color),
-      ),
+    return Text(
+      label,
+      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: color),
     );
   }
 }

@@ -39,6 +39,12 @@ class ProductModel {
     this.badgeEn,
     this.badgeAr,
     required this.kind,
+    this.slug,
+    this.imageUrl,
+    this.reviewCount = 0,
+    this.inStock = true,
+    this.hasVariants = false,
+    this.hasWarranty = false,
   });
 
   final String id;
@@ -53,6 +59,12 @@ class ProductModel {
   final String? badgeEn;
   final String? badgeAr;
   final HardwareKind kind;
+  final String? slug;
+  final String? imageUrl;
+  final int reviewCount;
+  final bool inStock;
+  final bool hasVariants;
+  final bool hasWarranty;
 }
 
 const mockCategories = [
@@ -60,42 +72,42 @@ const mockCategories = [
     id: 'phones',
     nameEn: 'Smartphones',
     nameAr: 'الهواتف الذكية',
-    count: 148,
+    count: 40,
     kind: HardwareKind.smartphone,
   ),
   CategoryModel(
     id: 'laptops',
     nameEn: 'Laptops',
     nameAr: 'لابتوب',
-    count: 94,
+    count: 20,
     kind: HardwareKind.laptop,
   ),
   CategoryModel(
     id: 'tvs',
     nameEn: '4K OLED TVs',
     nameAr: 'شاشات 4K',
-    count: 62,
+    count: 20,
     kind: HardwareKind.tv,
   ),
   CategoryModel(
     id: 'appliances',
     nameEn: 'Appliances',
     nameAr: 'أجهزة منزلية',
-    count: 185,
+    count: 40,
     kind: HardwareKind.appliance,
   ),
   CategoryModel(
     id: 'audio',
     nameEn: 'Audio',
     nameAr: 'صوتيات',
-    count: 112,
+    count: 20,
     kind: HardwareKind.audio,
   ),
   CategoryModel(
     id: 'gaming',
     nameEn: 'Gaming',
     nameAr: 'الألعاب',
-    count: 76,
+    count: 20,
     kind: HardwareKind.gaming,
   ),
 ];

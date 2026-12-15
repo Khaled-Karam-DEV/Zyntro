@@ -25,6 +25,7 @@ class AppState extends ChangeNotifier {
   Locale _locale = const Locale('en');
   int _cartCount = 2;
   int _navIndex = 0;
+  String _selectedCategorySlug = 'all';
   String _searchQuery = '';
   UserSession? _session;
 
@@ -34,6 +35,7 @@ class AppState extends ChangeNotifier {
   bool get isArabic => _locale.languageCode == 'ar';
   int get cartCount => _cartCount;
   int get navIndex => _navIndex;
+  String get selectedCategorySlug => _selectedCategorySlug;
   String get searchQuery => _searchQuery;
   UserSession? get session => _session;
 
@@ -49,6 +51,18 @@ class AppState extends ChangeNotifier {
 
   void setNavIndex(int index) {
     _navIndex = index;
+    notifyListeners();
+  }
+
+  void setSelectedCategorySlug(String slug) {
+    if (_selectedCategorySlug == slug) return;
+    _selectedCategorySlug = slug;
+    notifyListeners();
+  }
+
+  void openCategory(String slug) {
+    _selectedCategorySlug = slug;
+    _navIndex = 1;
     notifyListeners();
   }
 

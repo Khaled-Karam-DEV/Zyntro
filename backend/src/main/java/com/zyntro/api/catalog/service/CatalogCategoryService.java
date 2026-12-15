@@ -28,6 +28,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -42,6 +43,7 @@ public class CatalogCategoryService {
     private final CatalogBrandService brandService;
     private final SpecValidationService specValidationService;
     private final CatalogCacheService cacheService;
+    private final CatalogProductUsageChecker productUsageChecker;
 
     public List<CategoryTreeNodeDto> getCategoryTree(String rawLocale) {
         String locale = CatalogValidationSupport.normalizeLocale(rawLocale);
@@ -245,7 +247,7 @@ public class CatalogCategoryService {
                     HttpStatus.CONFLICT
             );
         }
-        if (existing.getProductCount() > 0) {
+        if (existing.getProductCount() > 0 || productUsageChecker.hasProductsInCategory(id)) {
             throw new AppException(
                     "CATEGORY_HAS_PRODUCTS",
                     "Cannot delete category with active products. Reassign products or deactivate the category instead.",
@@ -446,7 +448,7 @@ public class CatalogCategoryService {
         return clean;
     }
 
-    private Map<String, CategoryDocument> loadAncestorsMap(CategoryDocument category) {
+    public Map<String, CategoryDocument> loadAncestorsMap(CategoryDocument category) {
         if (category.getAncestors() == null || category.getAncestors().isEmpty()) {
             return Map.of();
         }
@@ -455,6 +457,17 @@ public class CatalogCategoryService {
             byId.put(anc.getId(), anc);
         }
         return byId;
+    }
+
+    public Optional<ResolvedSpecTemplate> resolveEffectiveTemplateForCategory(
+            CategoryDocument category,
+            Map<String, CategoryDocument> ancestorsById
+    ) {
+        return Optional.ofNullable(resolveEffectiveTemplate(category, ancestorsById))
+                .map(resolved -> new ResolvedSpecTemplate(resolved.template(), resolved.inheritedFromCategorySlug()));
+    }
+
+    public record ResolvedSpecTemplate(SpecTemplateDocument template, String inheritedFromCategorySlug) {
     }
 
     private ResolvedTemplate resolveEffectiveTemplate(

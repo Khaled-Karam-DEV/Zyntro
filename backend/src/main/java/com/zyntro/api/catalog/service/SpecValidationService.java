@@ -127,6 +127,17 @@ public class SpecValidationService {
             Map<String, Object> specs,
             boolean strict
     ) {
+        return validateSpecs(template, categorySlug, inheritedFromCategorySlug, specs, strict, true);
+    }
+
+    public SpecValidationResultDto validateSpecs(
+            SpecTemplateDocument template,
+            String categorySlug,
+            String inheritedFromCategorySlug,
+            Map<String, Object> specs,
+            boolean strict,
+            boolean requireMandatoryFields
+    ) {
         Map<String, Object> safeSpecs = specs == null ? Map.of() : specs;
         Map<String, String> fieldErrors = new LinkedHashMap<>();
         List<String> warnings = new ArrayList<>();
@@ -147,7 +158,7 @@ public class SpecValidationService {
         for (SpecFieldDefinition field : template.getFields()) {
             Object rawValue = safeSpecs.get(field.getKey());
             if (isMissingValue(rawValue)) {
-                if (field.isRequired()) {
+                if (requireMandatoryFields && field.isRequired()) {
                     fieldErrors.put(field.getKey(), "Field '" + field.getKey() + "' is required.");
                 }
                 continue;

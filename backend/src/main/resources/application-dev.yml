@@ -11,3 +11,5 @@ zyntro:
   notification:
     sms:
       provider: ${ZYNTRO_SMS_PROVIDER:mock}
+  media:
+    secret-key: ${MINIO_PASSWORD:zyntro_dev_password}

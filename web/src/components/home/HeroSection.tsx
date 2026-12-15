@@ -80,7 +80,7 @@ export function HeroSection() {
         </div>
 
         <div className="lg:col-span-6">
-          <div className="rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-md)] overflow-hidden">
+          <div className="rounded-[14px] bg-[var(--bg-surface)] overflow-hidden">
             <img
               src={imageUrl}
               alt={banner?.title || "Zyntro studio hardware"}

@@ -20,16 +20,16 @@ export function TrustStrip() {
         {items.map((item) => {
           const Icon = item.icon;
           return (
-            <div key={item.title} className="unslop-card flex items-start gap-3 p-4">
+            <div key={item.title} className="unslop-card flex items-start gap-3.5 p-4 sm:p-5">
               <Icon
-                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)]"
-                strokeWidth={1.5}
+                className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent)]"
+                strokeWidth={1.75}
               />
-              <div className="min-w-0">
-                <h3 className="text-sm font-medium text-[var(--text-primary)] truncate">
+              <div className="min-w-0 space-y-0.5">
+                <h3 className="text-[14px] font-semibold leading-snug tracking-[-0.01em] text-[var(--text-primary)]">
                   {item.title}
                 </h3>
-                <p className="mt-0.5 text-xs font-normal text-[var(--text-secondary)] truncate">
+                <p className="text-[13px] font-normal leading-[18px] text-[var(--text-secondary)]">
                   {item.desc}
                 </p>
               </div>

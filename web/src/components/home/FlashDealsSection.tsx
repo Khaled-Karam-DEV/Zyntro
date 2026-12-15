@@ -99,16 +99,9 @@ export function FlashDealsSection() {
           <span className="text-[var(--text-secondary)]">{t.endsIn}</span>
           <div
             dir="ltr"
-            className="flex items-center gap-1 font-mono-tabular text-xs font-medium text-[var(--text-primary)]"
+            className="font-mono-tabular text-sm font-semibold text-[var(--text-primary)]"
           >
-            {[hours, mins, secs].map((unit, idx) => (
-              <React.Fragment key={idx}>
-                <span className="rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-raised)] px-2 py-1">
-                  {unit}
-                </span>
-                {idx < 2 && <span className="text-[var(--text-muted)]">:</span>}
-              </React.Fragment>
-            ))}
+            {hours}:{mins}:{secs}
           </div>
         </div>
       </div>

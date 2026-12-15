@@ -6,8 +6,8 @@ class StaggeredFadeIn extends StatefulWidget {
     super.key,
     required this.index,
     required this.child,
-    this.delayPerItem = const Duration(milliseconds: 100),
-    this.duration = const Duration(milliseconds: 260),
+    this.delayPerItem = const Duration(milliseconds: 25),
+    this.duration = const Duration(milliseconds: 180),
   });
 
   final int index;

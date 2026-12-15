@@ -88,6 +88,7 @@ class _ZyntroShell extends StatelessWidget {
         HomeScreen(
           appState: appState,
           onToggleTheme: onToggleTheme,
+          apiClient: apiClient,
         ),
         CategoriesScreen(
           appState: appState,
@@ -95,7 +96,7 @@ class _ZyntroShell extends StatelessWidget {
         ),
         Center(
           child: Padding(
-            padding: const EdgeInsetsDirectional.all(24),
+            padding: const EdgeInsetsDirectional.fromSTEB(24, 24, 24, 100),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -121,32 +122,154 @@ class _ZyntroShell extends StatelessWidget {
     );
 
     return Scaffold(
+      extendBody: true,
       body: SafeArea(bottom: false, child: body),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: _FloatingBottomNavBar(
         selectedIndex: idx,
-        onDestinationSelected: appState.setNavIndex,
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home_rounded),
-            label: isAr ? 'الرئيسية' : 'Home',
+        cartCount: appState.cartCount,
+        isArabic: isAr,
+        onSelected: appState.setNavIndex,
+      ),
+    );
+  }
+}
+
+class _FloatingBottomNavBar extends StatelessWidget {
+  const _FloatingBottomNavBar({
+    required this.selectedIndex,
+    required this.cartCount,
+    required this.isArabic,
+    required this.onSelected,
+  });
+
+  final int selectedIndex;
+  final int cartCount;
+  final bool isArabic;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final selectedColor = isDark ? ZyntroColors.primaryDark : ZyntroColors.primary;
+    final unselectedColor = isDark ? Colors.white : ZyntroColors.lightMuted;
+
+    final tabs = [
+      (
+        icon: Icons.home_outlined,
+        selectedIcon: Icons.home_rounded,
+        label: isArabic ? 'الرئيسية' : 'Home',
+        badge: 0,
+      ),
+      (
+        icon: Icons.grid_view_outlined,
+        selectedIcon: Icons.grid_view_rounded,
+        label: isArabic ? 'الأقسام' : 'Categories',
+        badge: 0,
+      ),
+      (
+        icon: Icons.shopping_cart_outlined,
+        selectedIcon: Icons.shopping_cart_rounded,
+        label: isArabic ? 'السلة' : 'Cart',
+        badge: cartCount,
+      ),
+      (
+        icon: Icons.person_outline_rounded,
+        selectedIcon: Icons.person_rounded,
+        label: isArabic ? 'حسابي' : 'Account',
+        badge: 0,
+      ),
+    ];
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 10),
+        child: Container(
+          height: 56,
+          decoration: BoxDecoration(
+            color: isDark ? ZyntroColors.darkSurface : ZyntroColors.lightSurface,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.10),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.grid_view_outlined),
-            selectedIcon: const Icon(Icons.grid_view_rounded),
-            label: isAr ? 'الأقسام' : 'Categories',
+          child: Row(
+            children: [
+              for (var i = 0; i < tabs.length; i++)
+                Expanded(
+                  child: _FloatingNavTab(
+                    icon: selectedIndex == i ? tabs[i].selectedIcon : tabs[i].icon,
+                    label: tabs[i].label,
+                    selected: selectedIndex == i,
+                    color: selectedIndex == i ? selectedColor : unselectedColor,
+                    badgeCount: tabs[i].badge,
+                    onTap: () => onSelected(i),
+                  ),
+                ),
+            ],
           ),
-          NavigationDestination(
-            icon: Badge.count(count: appState.cartCount, child: const Icon(Icons.shopping_cart_outlined)),
-            selectedIcon: Badge.count(count: appState.cartCount, child: const Icon(Icons.shopping_cart_rounded)),
-            label: isAr ? 'السلة' : 'Cart',
+        ),
+      ),
+    );
+  }
+}
+
+class _FloatingNavTab extends StatelessWidget {
+  const _FloatingNavTab({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.color,
+    required this.badgeCount,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final Color color;
+  final int badgeCount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final iconWidget = Icon(icon, size: 20, color: color);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                badgeCount > 0
+                    ? Badge.count(count: badgeCount, child: iconWidget)
+                    : iconWidget,
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.person_outline_rounded),
-            selectedIcon: const Icon(Icons.person_rounded),
-            label: isAr ? 'حسابي' : 'Account',
-          ),
-        ],
+        ),
       ),
     );
   }

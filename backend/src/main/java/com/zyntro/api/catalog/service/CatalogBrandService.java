@@ -30,6 +30,7 @@ public class CatalogBrandService {
     private final BrandRepository brandRepository;
     private final CategoryRepository categoryRepository;
     private final CatalogCacheService cacheService;
+    private final CatalogProductUsageChecker productUsageChecker;
 
     public List<BrandDto> getActiveBrands(String rawCategorySlug, String rawLocale) {
         String locale = CatalogValidationSupport.normalizeLocale(rawLocale);
@@ -140,6 +141,7 @@ public class CatalogBrandService {
                 .orElseThrow(() -> new AppException("BRAND_NOT_FOUND", "Brand not found.", HttpStatus.NOT_FOUND));
 
         if (existing.getProductCount() > 0
+                || productUsageChecker.hasProductsForBrand(id)
                 || (existing.getCategorySlugs() != null && !existing.getCategorySlugs().isEmpty())) {
             throw new AppException(
                     "BRAND_IN_USE",

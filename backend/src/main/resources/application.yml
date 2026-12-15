@@ -106,3 +106,22 @@ zyntro:
     seed-enabled: ${ZYNTRO_CATALOG_SEED_ENABLED:true}
     cache:
       ttl-seconds: 600
+  media:
+    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+    public-base-url: ${MINIO_PUBLIC_BASE_URL:http://localhost:9000}
+    region: ${MINIO_REGION:us-east-1}
+    bucket: ${MINIO_BUCKET:zyntro-media}
+    access-key: ${MINIO_USER:zyntro_minio}
+    secret-key: ${MINIO_PASSWORD:}
+    presign-ttl-seconds: 300
+    max-file-size-bytes: 5242880
+    orphan-ttl-hours: 24
+    allowed-content-types:
+      - image/jpeg
+      - image/png
+      - image/webp
+      - image/avif
+    cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:3001}
+    bootstrap-enabled: ${ZYNTRO_MEDIA_BOOTSTRAP_ENABLED:true}
+    orphan-cleanup-enabled: ${ZYNTRO_MEDIA_ORPHAN_CLEANUP_ENABLED:true}
+    orphan-cleanup-interval-ms: 3600000

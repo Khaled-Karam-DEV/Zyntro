@@ -7,6 +7,7 @@ import '../../data/mock_catalog.dart';
 import '../../shared/widgets/staggered_fade_in.dart';
 import '../../shared/widgets/zyntro_product_card.dart';
 import '../../shared/widgets/zyntro_skeleton.dart';
+import '../products/product_detail_screen.dart';
 
 class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({
@@ -34,6 +35,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   CatalogCategoryDetail? _categoryDetail;
   String? _selectedBrandSlug;
   String _selectedSlug = 'all';
+  String _sort = 'featured';
   int _page = 0;
   int _totalPages = 1;
   int _totalItems = 0;
@@ -47,6 +49,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     _ownsClient = widget.apiClient == null;
     _api = widget.apiClient ?? ZyntroApiClient();
     _lastLocale = widget.appState.locale.languageCode;
+    _selectedSlug = widget.appState.selectedCategorySlug;
     _loadMenuAndItems();
   }
 
@@ -54,9 +57,18 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   void didUpdateWidget(covariant CategoriesScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     final currentLocale = widget.appState.locale.languageCode;
+    final incomingSlug = widget.appState.selectedCategorySlug;
     if (currentLocale != _lastLocale) {
       _lastLocale = currentLocale;
+      _selectedSlug = incomingSlug;
+      _selectedBrandSlug = null;
+      _page = 0;
       _loadMenuAndItems();
+    } else if (incomingSlug != _selectedSlug) {
+      _selectedSlug = incomingSlug;
+      _selectedBrandSlug = null;
+      _page = 0;
+      _loadItems();
     }
   }
 
@@ -132,15 +144,25 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final isAr = widget.appState.isArabic;
     final locale = widget.appState.locale.languageCode;
     setState(() => _loading = true);
-    try {
-      final menu = await _api.fetchMegaMenu(locale);
-      if (!mounted) return;
-      _menuNodes = menu.isNotEmpty ? menu : _buildFallbackMenu(isAr);
-    } catch (_) {
-      if (!mounted) return;
-      _menuNodes = _buildFallbackMenu(isAr);
+    Future<void> loadMenu() async {
+      try {
+        final menu = await _api.fetchMegaMenu(locale);
+        if (!mounted) return;
+        setState(() {
+          _menuNodes = menu.isNotEmpty ? menu : _buildFallbackMenu(isAr);
+        });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() {
+          _menuNodes = _buildFallbackMenu(isAr);
+        });
+      }
     }
-    await _loadItems();
+
+    await Future.wait([
+      loadMenu(),
+      _loadItems(),
+    ]);
   }
 
   Future<void> _loadItems() async {
@@ -154,12 +176,24 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     unawaited(_loadCatalogMetadata(slug, locale, seq));
 
     try {
-      final result = await _api.fetchCategoryItems(
-        slug: slug,
-        locale: locale,
-        page: _page,
-        size: _pageSize,
-      );
+      PagedProductsResult result;
+      try {
+        result = await _api.fetchProducts(
+          categorySlug: slug == 'all' ? null : slug,
+          brandSlug: _selectedBrandSlug,
+          sort: _sort,
+          locale: locale,
+          page: _page,
+          size: _pageSize,
+        );
+      } catch (_) {
+        result = await _api.fetchCategoryItems(
+          slug: slug,
+          locale: locale,
+          page: _page,
+          size: _pageSize,
+        );
+      }
       if (!mounted || seq != _requestSeq) return;
       setState(() {
         _items = result.items;
@@ -201,6 +235,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   void _selectSlug(String slug) {
     if (_selectedSlug == slug && _page == 0) return;
+    widget.appState.setSelectedCategorySlug(slug);
     setState(() {
       _selectedSlug = slug;
       _selectedBrandSlug = null;
@@ -219,8 +254,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Widget build(BuildContext context) {
     final isAr = widget.appState.isArabic;
     final isDark = widget.appState.isDark;
-    final borderColor =
-        isDark ? ZyntroColors.darkBorder : ZyntroColors.lightBorder;
     final muted = isDark ? ZyntroColors.darkMuted : ZyntroColors.lightMuted;
     final accent = isDark ? ZyntroColors.primaryDark : ZyntroColors.primary;
     final raised = isDark ? ZyntroColors.darkRaised : ZyntroColors.lightRaised;
@@ -243,10 +276,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         SliverToBoxAdapter(
           child: Container(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 18, 16, 14),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              border: Border(bottom: BorderSide(color: borderColor)),
-            ),
+            color: Theme.of(context).cardColor,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -281,7 +311,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                         label: isAr ? 'الكل' : 'All departments',
                         selected: _selectedSlug == 'all',
                         accent: accent,
-                        borderColor: borderColor,
+                        raised: raised,
                         onTap: () => _selectSlug('all'),
                       ),
                       const SizedBox(width: 8),
@@ -290,7 +320,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           label: dept.name,
                           selected: activeDept?.slug == dept.slug,
                           accent: accent,
-                          borderColor: borderColor,
+                          raised: raised,
                           onTap: () => _selectSlug(dept.slug),
                         ),
                         const SizedBox(width: 8),
@@ -309,8 +339,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           _SubChipButton(
                             label: sub.name,
                             selected: _selectedSlug == sub.slug,
+                            accent: accent,
                             raised: raised,
-                            borderColor: borderColor,
                             onTap: () => _selectSlug(sub.slug),
                           ),
                           const SizedBox(width: 8),
@@ -318,8 +348,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                             _SubChipButton(
                               label: leaf.name,
                               selected: _selectedSlug == leaf.slug,
+                              accent: accent,
                               raised: raised,
-                              borderColor: borderColor,
                               onTap: () => _selectSlug(leaf.slug),
                             ),
                             const SizedBox(width: 8),
@@ -339,21 +369,31 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                         _SubChipButton(
                           label: isAr ? 'كل الماركات' : 'All brands',
                           selected: _selectedBrandSlug == null,
+                          accent: accent,
                           raised: raised,
-                          borderColor: borderColor,
-                          onTap: () => setState(() => _selectedBrandSlug = null),
+                          onTap: () {
+                            setState(() {
+                              _selectedBrandSlug = null;
+                              _page = 0;
+                            });
+                            _loadItems();
+                          },
                         ),
                         const SizedBox(width: 8),
                         for (final brand in _brands) ...[
                           _SubChipButton(
                             label: brand.name,
                             selected: _selectedBrandSlug == brand.slug,
+                            accent: accent,
                             raised: raised,
-                            borderColor: borderColor,
-                            onTap: () => setState(() {
-                              _selectedBrandSlug =
-                                  _selectedBrandSlug == brand.slug ? null : brand.slug;
-                            }),
+                            onTap: () {
+                              setState(() {
+                                _selectedBrandSlug =
+                                    _selectedBrandSlug == brand.slug ? null : brand.slug;
+                                _page = 0;
+                              });
+                              _loadItems();
+                            },
                           ),
                           const SizedBox(width: 8),
                         ],
@@ -361,6 +401,36 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                     ),
                   ),
                 ],
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 30,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (final opt in [
+                        ('featured', isAr ? 'المميزة' : 'Featured'),
+                        ('price_asc', isAr ? 'الأقل سعراً' : 'Price ↑'),
+                        ('price_desc', isAr ? 'الأعلى سعراً' : 'Price ↓'),
+                        ('rating_desc', isAr ? 'الأعلى تقييماً' : 'Top Rated'),
+                      ]) ...[
+                        _SubChipButton(
+                          label: opt.$2,
+                          selected: _sort == opt.$1,
+                          accent: accent,
+                          raised: raised,
+                          onTap: () {
+                            setState(() {
+                              _sort = opt.$1;
+                              _page = 0;
+                            });
+                            _loadItems();
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                    ],
+                  ),
+                ),
                 if (specTemplate != null && specTemplate.fields.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text(
@@ -375,31 +445,23 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   ),
                   const SizedBox(height: 6),
                   SizedBox(
-                    height: 28,
-                    child: ListView(
+                    height: 22,
+                    child: ListView.separated(
                       scrollDirection: Axis.horizontal,
-                      children: [
-                        for (final field in specTemplate.fields.take(6)) ...[
-                          Container(
-                            padding: const EdgeInsetsDirectional.symmetric(
-                              horizontal: 9,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: raised,
-                              borderRadius: BorderRadius.circular(ZyntroRadii.button),
-                              border: Border.all(color: borderColor),
-                            ),
-                            child: Text(
-                              field.unit == null
-                                  ? field.label
-                                  : '${field.label} (${field.unit})',
-                              style: TextStyle(fontSize: 11, color: muted),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                        ],
-                      ],
+                      itemCount: specTemplate.fields.take(6).length,
+                      separatorBuilder: (_, _) => Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Text('·', style: TextStyle(fontSize: 11.5, color: muted)),
+                      ),
+                      itemBuilder: (context, index) {
+                        final field = specTemplate.fields[index];
+                        return Text(
+                          field.unit == null
+                              ? field.label
+                              : '${field.label} (${field.unit})',
+                          style: TextStyle(fontSize: 11.5, color: muted),
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -408,7 +470,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           ),
         ),
         SliverPadding(
-          padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 16),
+          padding: EdgeInsetsDirectional.fromSTEB(16, 16, 16, _loading ? 100 : 16),
           sliver: _loading
               ? const SliverToBoxAdapter(
                   child: ZyntroProductGridSkeleton(itemCount: 6),
@@ -420,7 +482,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                         decoration: BoxDecoration(
                           color: Theme.of(context).cardColor,
                           borderRadius: BorderRadius.circular(ZyntroRadii.card),
-                          border: Border.all(color: borderColor),
                         ),
                         child: Center(
                           child: Text(
@@ -445,11 +506,22 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           final product = displayedItems[index];
                           return StaggeredFadeIn(
                             key: ValueKey('$_selectedSlug-$_page-${product.id}'),
-                            index: index,
+                            index: index % 4,
                             child: ZyntroProductCard(
                               product: product,
                               isArabic: isAr,
                               onAddToCart: widget.appState.addToCart,
+                              onTap: product.slug == null
+                                  ? null
+                                  : () => Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => ProductDetailScreen(
+                                            slug: product.slug!,
+                                            appState: widget.appState,
+                                            apiClient: _api,
+                                          ),
+                                        ),
+                                      ),
                             ),
                           );
                         },
@@ -460,14 +532,13 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         if (!_loading)
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 28),
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 100),
               child: Container(
                 padding:
                     const EdgeInsetsDirectional.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
                   color: Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(ZyntroRadii.card),
-                  border: Border.all(color: borderColor),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -507,14 +578,14 @@ class _FilterChipButton extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.accent,
-    required this.borderColor,
+    required this.raised,
     required this.onTap,
   });
 
   final String label;
   final bool selected;
   final Color accent;
-  final Color borderColor;
+  final Color raised;
   final VoidCallback onTap;
 
   @override
@@ -526,15 +597,14 @@ class _FilterChipButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsetsDirectional.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: selected ? accent : Theme.of(context).cardColor,
+          color: selected ? accent : raised,
           borderRadius: BorderRadius.circular(ZyntroRadii.button),
-          border: Border.all(color: selected ? accent : borderColor),
         ),
         child: Text(
           label,
           style: TextStyle(
             fontSize: 12,
-            fontWeight: FontWeight.w500,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             color: selected
                 ? Colors.white
                 : (isDark ? ZyntroColors.darkText : ZyntroColors.lightText),
@@ -549,34 +619,37 @@ class _SubChipButton extends StatelessWidget {
   const _SubChipButton({
     required this.label,
     required this.selected,
+    required this.accent,
     required this.raised,
-    required this.borderColor,
     required this.onTap,
   });
 
   final String label;
   final bool selected;
+  final Color accent;
   final Color raised;
-  final Color borderColor;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(ZyntroRadii.button),
       child: Container(
         padding: const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? raised : Colors.transparent,
+          color: selected ? accent.withValues(alpha: isDark ? 0.18 : 0.12) : raised,
           borderRadius: BorderRadius.circular(ZyntroRadii.button),
-          border: Border.all(color: borderColor),
         ),
         child: Text(
           label,
           style: TextStyle(
             fontSize: 11.5,
-            fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            color: selected
+                ? accent
+                : (isDark ? ZyntroColors.darkText : ZyntroColors.lightText),
           ),
         ),
       ),

@@ -11,6 +11,10 @@ backend/target/
 node_modules/
 .next/
 out/
+*.tsbuildinfo
+
+# Local Seed Media (regenerated via scripts/fetch-real-seed-media.mjs)
+backend/seed-media/
 
 # Flutter
 mobile/build/

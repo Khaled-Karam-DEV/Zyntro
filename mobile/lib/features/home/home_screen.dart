@@ -1,60 +1,161 @@
 import 'package:flutter/material.dart';
+import '../../core/network/zyntro_api_client.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/zyntro_theme.dart';
 import '../../data/mock_catalog.dart';
+import '../../shared/widgets/staggered_fade_in.dart';
 import '../../shared/widgets/zyntro_category_card.dart';
 import '../../shared/widgets/zyntro_product_card.dart';
+import '../../shared/widgets/zyntro_skeleton.dart';
+import '../products/product_detail_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.appState,
     this.onToggleTheme,
+    this.apiClient,
   });
 
   final AppState appState;
   final ValueChanged<Offset>? onToggleTheme;
+  final ZyntroApiClient? apiClient;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  late final ZyntroApiClient _api;
+  late final bool _ownsClient;
+  List<ProductModel>? _liveFeatured;
+  List<CategoryModel>? _liveCategories;
+  bool _loadingFeatured = true;
+  String? _lastLocale;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsClient = widget.apiClient == null;
+    _api = widget.apiClient ?? ZyntroApiClient();
+    _lastLocale = widget.appState.locale.languageCode;
+    _loadHomeData();
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final currentLocale = widget.appState.locale.languageCode;
+    if (currentLocale != _lastLocale) {
+      _lastLocale = currentLocale;
+      _loadHomeData();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_ownsClient) {
+      _api.close();
+    }
+    super.dispose();
+  }
+
+  HardwareKind _kindForIconKey(String iconKey) {
+    return switch (iconKey) {
+      'laptop' => HardwareKind.laptop,
+      'tv' => HardwareKind.tv,
+      'appliance' => HardwareKind.appliance,
+      'audio' => HardwareKind.audio,
+      'gaming' => HardwareKind.gaming,
+      'smartwatch' => HardwareKind.smartwatch,
+      'speaker' => HardwareKind.speaker,
+      _ => HardwareKind.smartphone,
+    };
+  }
+
+  Future<void> _loadHomeData() async {
+    final locale = widget.appState.locale.languageCode;
+    if (mounted && !_loadingFeatured) {
+      setState(() => _loadingFeatured = true);
+    }
+
+    final productsFuture = _api
+        .fetchProducts(featured: true, locale: locale, page: 0, size: 8)
+        .then<PagedProductsResult?>((v) => v)
+        .catchError((_) => null);
+    final menuFuture = _api
+        .fetchMegaMenu(locale)
+        .catchError((_) => const <MegaMenuNodeItem>[]);
+
+    final resProducts = await productsFuture;
+    final resMenu = await menuFuture;
+    if (!mounted) return;
+    setState(() {
+      if (resProducts != null && resProducts.items.isNotEmpty) {
+        _liveFeatured = resProducts.items;
+      }
+      if (resMenu.isNotEmpty) {
+        _liveCategories = resMenu
+            .map(
+              (node) => CategoryModel(
+                id: node.slug,
+                nameEn: node.name,
+                nameAr: node.name,
+                count: node.itemCount,
+                kind: _kindForIconKey(node.iconKey),
+              ),
+            )
+            .toList();
+      }
+      _loadingFeatured = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final appState = widget.appState;
+    final onToggleTheme = widget.onToggleTheme;
     final isAr = appState.isArabic;
     final isDark = appState.isDark;
-    final borderColor = isDark ? ZyntroColors.darkBorder : ZyntroColors.lightBorder;
-    final raised = isDark ? ZyntroColors.darkRaised : ZyntroColors.lightRaised;
     final muted = isDark ? ZyntroColors.darkMuted : ZyntroColors.lightMuted;
     final accent = isDark ? ZyntroColors.primaryDark : ZyntroColors.primary;
 
+    final sourceProducts = _liveFeatured ?? mockProducts;
     final query = appState.searchQuery.trim().toLowerCase();
     final filtered = query.isEmpty
-        ? mockProducts
-        : mockProducts.where((p) {
+        ? sourceProducts
+        : sourceProducts.where((p) {
             return p.titleEn.toLowerCase().contains(query) ||
                 p.titleAr.toLowerCase().contains(query) ||
                 p.brand.toLowerCase().contains(query);
           }).toList();
-    final visibleProducts = filtered.isEmpty ? mockProducts : filtered;
+    final visibleProducts = filtered.isEmpty ? sourceProducts : filtered;
 
     return CustomScrollView(
       slivers: [
         // Dark Utility Strip
         SliverToBoxAdapter(
           child: Container(
-            decoration: BoxDecoration(
-              color: isDark ? ZyntroColors.darkSurface : ZyntroColors.utilityDark,
-              border: Border(bottom: BorderSide(color: borderColor)),
-            ),
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 8),
+            color: isDark ? ZyntroColors.darkSurface : ZyntroColors.utilityDark,
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 9),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  isAr ? 'تقسيط 0% حتى 36 شهراً' : '0% installments · Same-day Cairo',
-                  style: const TextStyle(
-                    color: ZyntroColors.darkText,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
+                Expanded(
+                  child: Text(
+                    isAr
+                        ? 'تقسيط 0% حتى 36 شهراً · توصيل في نفس اليوم'
+                        : 'Same-day delivery Cairo & Giza · 0% installments 36 mo',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: ZyntroColors.darkText,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 InkWell(
                   onTap: () => appState.setNavIndex(3),
                   child: Text(
@@ -63,8 +164,8 @@ class HomeScreen extends StatelessWidget {
                         : (isAr ? 'تسجيل الدخول' : 'Sign in'),
                     style: const TextStyle(
                       color: ZyntroColors.primaryDark,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -81,10 +182,7 @@ class HomeScreen extends StatelessWidget {
           automaticallyImplyLeading: false,
           backgroundColor: Theme.of(context).cardColor,
           surfaceTintColor: Colors.transparent,
-          flexibleSpace: Container(
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: borderColor)),
-            ),
+          flexibleSpace: Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 16, 10),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -137,7 +235,7 @@ class HomeScreen extends StatelessWidget {
                             final box = btnContext.findRenderObject() as RenderBox?;
                             if (box != null && box.hasSize && onToggleTheme != null) {
                               final origin = box.localToGlobal(box.size.center(Offset.zero));
-                              onToggleTheme!(origin);
+                              onToggleTheme(origin);
                             } else {
                               appState.toggleTheme();
                             }
@@ -180,25 +278,16 @@ class HomeScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(ZyntroRadii.hero),
-                border: Border.all(color: borderColor),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: const EdgeInsetsDirectional.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: raised,
-                      borderRadius: BorderRadius.circular(ZyntroRadii.badge),
-                      border: Border.all(color: borderColor),
-                    ),
-                    child: Text(
-                      isAr ? 'مجموعة 2026' : '2026 collection',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w500,
-                        color: accent,
-                      ),
+                  Text(
+                    isAr ? 'مجموعة 2026' : '2026 collection',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: accent,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -237,7 +326,7 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
 
-        // Quiet Neutral Flash Deals Header Row + Tabular Mono Countdown Keycaps
+        // Quiet Neutral Flash Deals Header Row + Tabular Countdown Keycaps
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 6),
@@ -246,7 +335,6 @@ class HomeScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(ZyntroRadii.panel),
-                border: Border.all(color: borderColor),
               ),
               child: Row(
                 children: [
@@ -274,21 +362,14 @@ class HomeScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _CountdownKeycap(value: '05', bg: raised, borderColor: borderColor),
-                      Padding(
-                        padding: const EdgeInsetsDirectional.symmetric(horizontal: 3),
-                        child: Text(':', style: TextStyle(color: muted, fontWeight: FontWeight.w600)),
-                      ),
-                      _CountdownKeycap(value: '42', bg: raised, borderColor: borderColor),
-                      Padding(
-                        padding: const EdgeInsetsDirectional.symmetric(horizontal: 3),
-                        child: Text(':', style: TextStyle(color: muted, fontWeight: FontWeight.w600)),
-                      ),
-                      _CountdownKeycap(value: '18', bg: raised, borderColor: borderColor),
-                    ],
+                  const Text(
+                    '05:42:18',
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ],
               ),
@@ -313,14 +394,14 @@ class HomeScreen extends StatelessWidget {
                 child: ListView.separated(
                   padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
                   scrollDirection: Axis.horizontal,
-                  itemCount: mockCategories.length,
+                  itemCount: (_liveCategories ?? mockCategories).length,
                   separatorBuilder: (_, _) => const SizedBox(width: 10),
                   itemBuilder: (context, index) {
-                    final cat = mockCategories[index];
+                    final cat = (_liveCategories ?? mockCategories)[index];
                     return ZyntroCategoryCard(
                       category: cat,
                       isArabic: isAr,
-                      onTap: () => appState.setSearchQuery(cat.nameEn.split(' ').first),
+                      onTap: () => appState.openCategory(cat.id),
                     );
                   },
                 ),
@@ -341,7 +422,7 @@ class HomeScreen extends StatelessWidget {
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 ),
                 InkWell(
-                  onTap: () => appState.setSearchQuery(''),
+                  onTap: () => appState.setNavIndex(1),
                   child: Text(
                     isAr ? 'عرض الكل' : 'View all',
                     style: TextStyle(
@@ -357,11 +438,19 @@ class HomeScreen extends StatelessWidget {
         ),
 
         SliverPadding(
-          padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 24),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 100),
           sliver: SliverLayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.crossAxisExtent;
               final crossAxisCount = width >= 900 ? 4 : (width >= 600 ? 3 : 2);
+              if (_loadingFeatured) {
+                return SliverToBoxAdapter(
+                  child: ZyntroProductGridSkeleton(
+                    itemCount: crossAxisCount * 2,
+                    crossAxisCount: crossAxisCount,
+                  ),
+                );
+              }
               return SliverGrid(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: crossAxisCount,
@@ -372,20 +461,35 @@ class HomeScreen extends StatelessWidget {
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
                     final product = visibleProducts[index];
-                    return ZyntroProductCard(
-                      product: product,
-                      isArabic: isAr,
-                      onAddToCart: () {
-                        appState.addToCart();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              '${isAr ? 'تمت الإضافة:' : 'Added to cart:'} ${isAr ? product.titleAr : product.titleEn}',
+                    return StaggeredFadeIn(
+                      key: ValueKey('home-${product.id}'),
+                      index: index % 4,
+                      child: ZyntroProductCard(
+                        product: product,
+                        isArabic: isAr,
+                        onTap: product.slug == null
+                            ? null
+                            : () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => ProductDetailScreen(
+                                      slug: product.slug!,
+                                      appState: appState,
+                                      apiClient: _api,
+                                    ),
+                                  ),
+                                ),
+                        onAddToCart: () {
+                          appState.addToCart();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                '${isAr ? 'تمت الإضافة:' : 'Added to cart:'} ${isAr ? product.titleAr : product.titleEn}',
+                              ),
+                              duration: const Duration(seconds: 1),
                             ),
-                            duration: const Duration(seconds: 1),
-                          ),
-                        );
-                      },
+                          );
+                        },
+                      ),
                     );
                   },
                   childCount: visibleProducts.length,
@@ -395,39 +499,6 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _CountdownKeycap extends StatelessWidget {
-  const _CountdownKeycap({
-    required this.value,
-    required this.bg,
-    required this.borderColor,
-  });
-
-  final String value;
-  final Color bg;
-  final Color borderColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 7, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(ZyntroRadii.badge),
-        border: Border.all(color: borderColor),
-      ),
-      child: Text(
-        value,
-        style: const TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w600,
-          fontFamily: 'monospace',
-          fontFeatures: [FontFeature.tabularFigures()],
-        ),
-      ),
     );
   }
 }
@@ -448,10 +519,8 @@ class _HeaderChipButton extends StatelessWidget {
         height: 36,
         padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
         decoration: BoxDecoration(
+          color: isDark ? ZyntroColors.darkRaised : ZyntroColors.lightRaised,
           borderRadius: BorderRadius.circular(ZyntroRadii.button),
-          border: Border.all(
-            color: isDark ? ZyntroColors.darkBorder : ZyntroColors.lightBorder,
-          ),
         ),
         alignment: Alignment.center,
         child: child,

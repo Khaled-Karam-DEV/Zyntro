@@ -13,11 +13,12 @@ import {
   filterProductsByQuery,
   flashDeals,
   IllustrationKind,
-  mapDealToProduct,
+  mapProductCardToItem,
   ProductItem,
   trendingProducts,
 } from "@/data/catalog";
-import { ApiClientError, CatalogBrand, CatalogCategoryDetail, MegaMenuNode, zyntroApi } from "@/lib/api";
+import { formatNumber } from "@/lib/format";
+import { CatalogBrand, CatalogCategoryDetail, MegaMenuNode, zyntroApi } from "@/lib/api";
 
 const PAGE_SIZE = 12;
 
@@ -62,14 +63,11 @@ function CategoriesContent() {
     dept: requestedDept,
     slug: null,
   });
+  const [sort, setSort] = useState<string>("featured");
   const [categoryDetail, setCategoryDetail] = useState<CatalogCategoryDetail | null>(null);
 
   const page = pageState.dept === requestedDept ? pageState.page : 0;
   const selectedBrandSlug = brandState.dept === requestedDept ? brandState.slug : null;
-  const selectedBrand = useMemo(
-    () => brands.find((b) => b.slug === selectedBrandSlug) ?? null,
-    [brands, selectedBrandSlug]
-  );
 
   const { dept: activeDept } = useMemo(() => {
     if (requestedDept === "all") {
@@ -107,21 +105,22 @@ function CategoriesContent() {
     };
 
     zyntroApi
-      .getCategoryItems(requestedDept, locale, page, PAGE_SIZE)
+      .listProducts({
+        category: requestedDept === "all" ? undefined : requestedDept,
+        brand: selectedBrandSlug ?? undefined,
+        sort,
+        locale,
+        page,
+        size: PAGE_SIZE,
+      })
       .then((res) => {
         if (!active || !res.data) return;
-        setItems(res.data.items.map(mapDealToProduct));
+        setItems(res.data.items.map(mapProductCardToItem));
         setTotalItems(res.data.totalItems);
         setTotalPages(Math.max(1, res.data.totalPages));
       })
-      .catch((err) => {
+      .catch(() => {
         if (!active) return;
-        if (err instanceof ApiClientError && err.status === 404) {
-          setItems([]);
-          setTotalItems(0);
-          setTotalPages(1);
-          return;
-        }
         loadFallback();
       })
       .finally(() => {
@@ -131,7 +130,7 @@ function CategoriesContent() {
     return () => {
       active = false;
     };
-  }, [locale, page, requestedDept]);
+  }, [locale, page, requestedDept, selectedBrandSlug, sort]);
 
   useEffect(() => {
     let active = true;
@@ -170,17 +169,8 @@ function CategoriesContent() {
   }, [locale, requestedDept]);
 
   const visibleItems = useMemo(() => {
-    const byQuery = filterProductsByQuery(items, searchQuery);
-    if (!selectedBrand) {
-      return byQuery;
-    }
-    const targetSlug = selectedBrand.slug.toLowerCase();
-    const targetName = selectedBrand.name.toLowerCase();
-    return byQuery.filter((p) => {
-      const b = p.brand.toLowerCase();
-      return b === targetSlug || b === targetName;
-    });
-  }, [items, searchQuery, selectedBrand]);
+    return filterProductsByQuery(items, searchQuery);
+  }, [items, searchQuery]);
 
   const selectCategory = (slug: string) => {
     setPageState({ dept: slug, page: 0 });
@@ -219,8 +209,30 @@ function CategoriesContent() {
           </p>
         </div>
 
-        <div className="font-mono-tabular text-xs font-normal text-[var(--text-muted)]">
-          {totalItems} {t.itemsLabel}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <label htmlFor="cat-sort" className="text-xs font-medium text-[var(--text-muted)]">
+              {t.sortLabel}:
+            </label>
+            <select
+              id="cat-sort"
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value);
+                setPageState({ dept: requestedDept, page: 0 });
+              }}
+              className="h-8 rounded-[8px] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+            >
+              <option value="featured">{t.sortFeatured}</option>
+              <option value="newest">{t.sortNewest}</option>
+              <option value="price_asc">{t.sortPriceAsc}</option>
+              <option value="price_desc">{t.sortPriceDesc}</option>
+              <option value="rating_desc">{t.sortTopRated}</option>
+            </select>
+          </div>
+          <div className="font-mono-tabular text-xs font-normal text-[var(--text-muted)]" dir="ltr">
+            {formatNumber(totalItems)} {t.itemsLabel}
+          </div>
         </div>
       </div>
 
@@ -229,10 +241,10 @@ function CategoriesContent() {
         <button
           type="button"
           onClick={() => selectCategory("all")}
-          className={`rounded-[8px] border px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors ${
+          className={`rounded-[8px] px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors ${
             requestedDept === "all"
-              ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]"
-              : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              ? "bg-[var(--accent)] text-[var(--accent-ink)]"
+              : "bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
           }`}
         >
           {t.allDepartments}
@@ -244,10 +256,10 @@ function CategoriesContent() {
               key={dept.id}
               type="button"
               onClick={() => selectCategory(dept.slug)}
-              className={`rounded-[8px] border px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors ${
+              className={`rounded-[8px] px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors ${
                 isSelected
-                  ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]"
-                  : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                  ? "bg-[var(--accent)] text-[var(--accent-ink)]"
+                  : "bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
               }`}
             >
               {dept.name}
@@ -266,10 +278,10 @@ function CategoriesContent() {
                 <button
                   type="button"
                   onClick={() => selectCategory(sub.slug)}
-                  className={`rounded-[8px] border px-3 py-1.5 text-xs font-normal cursor-pointer transition-colors ${
+                  className={`rounded-[8px] px-3 py-1.5 text-xs font-normal cursor-pointer transition-colors ${
                     subActive
-                      ? "border-[var(--border-strong)] bg-[var(--bg-raised)] text-[var(--text-primary)] font-medium"
-                      : "border-[var(--border-hairline)] bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      ? "bg-[var(--bg-raised)] text-[var(--text-primary)] font-medium"
+                      : "bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   {sub.name}
@@ -281,10 +293,10 @@ function CategoriesContent() {
                       key={leaf.id}
                       type="button"
                       onClick={() => selectCategory(leaf.slug)}
-                      className={`rounded-[8px] border px-3 py-1.5 text-xs font-normal cursor-pointer transition-colors ${
+                      className={`rounded-[8px] px-3 py-1.5 text-xs font-normal cursor-pointer transition-colors ${
                         leafActive
-                          ? "border-[var(--border-strong)] bg-[var(--bg-raised)] text-[var(--text-primary)] font-medium"
-                          : "border-[var(--border-hairline)] bg-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                          ? "bg-[var(--bg-raised)] text-[var(--text-primary)] font-medium"
+                          : "bg-[var(--bg-surface)] text-[var(--text-muted)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
                       }`}
                     >
                       {leaf.name}
@@ -303,11 +315,14 @@ function CategoriesContent() {
           <span className="text-xs font-medium text-[var(--text-muted)] me-1">{t.officialBrands}:</span>
           <button
             type="button"
-            onClick={() => setBrandState({ dept: requestedDept, slug: null })}
-            className={`rounded-[8px] border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
+            onClick={() => {
+              setBrandState({ dept: requestedDept, slug: null });
+              setPageState({ dept: requestedDept, page: 0 });
+            }}
+            className={`rounded-[8px] px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
               !selectedBrandSlug
-                ? "border-[var(--border-strong)] bg-[var(--bg-raised)] text-[var(--text-primary)]"
-                : "border-[var(--border-hairline)] bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                ? "bg-[var(--bg-raised)] text-[var(--text-primary)]"
+                : "bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
             }`}
           >
             {t.allBrands}
@@ -319,11 +334,14 @@ function CategoriesContent() {
                 key={brand.id}
                 type="button"
                 title={brand.officialWarranty ?? undefined}
-                onClick={() => setBrandState({ dept: requestedDept, slug: active ? null : brand.slug })}
-                className={`rounded-[8px] border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
+                onClick={() => {
+                  setBrandState({ dept: requestedDept, slug: active ? null : brand.slug });
+                  setPageState({ dept: requestedDept, page: 0 });
+                }}
+                className={`rounded-[8px] px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
                   active
-                    ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
-                    : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                    ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                    : "bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 {brand.name}
@@ -335,32 +353,32 @@ function CategoriesContent() {
 
       {/* Resolved Dynamic Spec Template Summary */}
       {categoryDetail?.resolvedSpecTemplate && (
-        <div className="mt-4 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
+        <div className="mt-4 rounded-[12px] bg-[var(--bg-surface)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-medium text-[var(--text-primary)]">
                 {t.keySpecsLabel}: {categoryDetail.resolvedSpecTemplate.name}
               </span>
               {categoryDetail.inheritedFromCategorySlug && (
-                <span className="rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-raised)] px-2 py-0.5 text-[11px] text-[var(--text-muted)]">
-                  {t.inheritedFrom} {categoryDetail.inheritedFromCategorySlug}
+                <span className="text-xs text-[var(--text-muted)]">
+                  · {t.inheritedFrom} {categoryDetail.inheritedFromCategorySlug}
                 </span>
               )}
             </div>
-            <span className="font-mono-tabular text-[11px] text-[var(--text-muted)]">
+            <span className="font-mono-tabular text-xs text-[var(--text-muted)]">
               v{categoryDetail.resolvedSpecTemplate.schemaVersion}
             </span>
           </div>
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
+          <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5">
             {categoryDetail.resolvedSpecTemplate.fields.slice(0, 8).map((field) => (
               <span
                 key={field.key}
-                className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-1 text-[11px] text-[var(--text-secondary)]"
+                className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)]"
               >
                 <span>{field.label}</span>
                 {field.unit && <span className="text-[var(--text-muted)]">({field.unit})</span>}
                 {field.filterable && (
-                  <span className="text-[10px] text-[var(--accent)]">· {t.filterableLabel}</span>
+                  <span className="text-[11px] text-[var(--accent)]">· {t.filterableLabel}</span>
                 )}
               </span>
             ))}
@@ -368,12 +386,12 @@ function CategoriesContent() {
         </div>
       )}
 
-      {/* Items Grid with Skeleton & 100ms Staggered Pop-In */}
+      {/* Items Grid */}
       <div className="mt-8">
         {loading ? (
-          <ProductGridSkeleton count={8} />
+          <ProductGridSkeleton count={12} />
         ) : visibleItems.length === 0 ? (
-          <div className="rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-12 text-center text-sm font-normal text-[var(--text-secondary)]">
+          <div className="rounded-[12px] bg-[var(--bg-surface)] p-12 text-center text-sm font-normal text-[var(--text-secondary)]">
             {t.noItemsFound}
           </div>
         ) : (
@@ -384,8 +402,8 @@ function CategoriesContent() {
             {visibleItems.map((product, idx) => (
               <div
                 key={product.id}
-                className="zyntro-stagger-item"
-                style={{ animationDelay: `${idx * 100}ms` }}
+                className="zyntro-card-reveal"
+                style={{ animationDelay: `${(idx % 4) * 25}ms` }}
               >
                 <ProductCard product={product} />
               </div>
@@ -401,7 +419,7 @@ function CategoriesContent() {
             type="button"
             disabled={page <= 0}
             onClick={() => changePage(Math.max(0, page - 1))}
-            className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed hover:border-[var(--border-strong)] transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-[8px] bg-[var(--bg-surface)] hover:bg-[var(--bg-raised)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
           >
             <PrevIcon className="h-4 w-4" strokeWidth={1.5} />
             <span>{t.previousPage}</span>
@@ -415,7 +433,7 @@ function CategoriesContent() {
             type="button"
             disabled={page + 1 >= totalPages}
             onClick={() => changePage(Math.min(totalPages - 1, page + 1))}
-            className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed hover:border-[var(--border-strong)] transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-[8px] bg-[var(--bg-surface)] hover:bg-[var(--bg-raised)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
           >
             <span>{t.nextPage}</span>
             <NextIcon className="h-4 w-4" strokeWidth={1.5} />
@@ -434,7 +452,7 @@ export default function CategoriesPage() {
         <Suspense
           fallback={
             <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-              <ProductGridSkeleton count={8} />
+              <ProductGridSkeleton count={12} />
             </div>
           }
         >

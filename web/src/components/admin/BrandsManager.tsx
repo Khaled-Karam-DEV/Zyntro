@@ -143,13 +143,9 @@ export function BrandsManager({ brands, onChanged, onFeedback }: Props) {
                     <div className="font-mono-tabular text-[11px] text-[var(--text-muted)]">{brand.slug}</div>
                   </td>
                   <td className="px-3 py-2.5">
-                    <div className="flex flex-wrap gap-1">
-                      {brand.categorySlugs.map((slug) => (
-                        <Badge key={slug} variant="neutral">
-                          {slug}
-                        </Badge>
-                      ))}
-                    </div>
+                    <span className="text-xs text-[var(--text-secondary)]">
+                      {brand.categorySlugs.join(", ")}
+                    </span>
                   </td>
                   <td className="px-3 py-2.5">
                     <Badge variant={brand.active ? "positive" : "neutral"}>

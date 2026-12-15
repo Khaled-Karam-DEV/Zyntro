@@ -1,4 +1,4 @@
-import type { FlashDealItem, MegaMenuNode } from "@/lib/api";
+import type { FlashDealItem, MegaMenuNode, ProductCard } from "@/lib/api";
 
 export type IllustrationKind =
   | "smartphone"
@@ -21,6 +21,7 @@ export interface CategoryItem {
 
 export interface ProductItem {
   id: string;
+  slug?: string;
   title?: string;
   titleEn: string;
   titleAr: string;
@@ -30,7 +31,12 @@ export interface ProductItem {
   oldPriceEgp?: number;
   monthlyInstallmentEgp: number;
   rating: number;
+  reviewCount?: number;
   discountBadge?: string;
+  imageUrl?: string | null;
+  inStock?: boolean;
+  hasVariants?: boolean;
+  hasWarranty?: boolean;
   kind: IllustrationKind;
 }
 
@@ -47,6 +53,45 @@ const VALID_KINDS: Set<string> = new Set([
 
 export function toIllustrationKind(iconKey: string): IllustrationKind {
   return VALID_KINDS.has(iconKey) ? (iconKey as IllustrationKind) : "smartphone";
+}
+
+export function categorySlugToIllustrationKind(slug: string): IllustrationKind {
+  const s = slug.toLowerCase();
+  if (s.includes("watch")) return "smartwatch";
+  if (s.includes("laptop") || s.includes("ultrabook") || s.includes("apple-silicon")) return "laptop";
+  if (s.includes("tv") || s.includes("oled") || s.includes("qled")) return "tv";
+  if (s.includes("fridge") || s.includes("refrigerator") || s.includes("microwave") || s.includes("appliance")) {
+    return "appliance";
+  }
+  if (s.includes("speaker")) return "speaker";
+  if (s.includes("audio") || s.includes("earbud") || s.includes("anc")) return "audio";
+  if (s.includes("ps5") || s.includes("console") || s.includes("controller") || s.includes("gaming")) {
+    return "gaming";
+  }
+  return "smartphone";
+}
+
+export function mapProductCardToItem(card: ProductCard): ProductItem {
+  return {
+    id: card.id,
+    slug: card.slug,
+    title: card.name,
+    titleEn: card.name,
+    titleAr: card.name,
+    brand: card.brandName,
+    specChip: card.shortDescription ?? card.modelNumber ?? card.categoryName,
+    priceEgp: card.minPrice,
+    oldPriceEgp: card.compareAtPrice && card.compareAtPrice > card.minPrice ? card.compareAtPrice : undefined,
+    monthlyInstallmentEgp: Math.max(1, Math.round(card.minPrice / 12)),
+    rating: card.averageRating > 0 ? card.averageRating : 4.8,
+    reviewCount: card.reviewCount,
+    discountBadge: card.discountPercent && card.discountPercent > 0 ? `-${card.discountPercent}%` : undefined,
+    imageUrl: card.primaryImageUrl,
+    inStock: card.inStock,
+    hasVariants: card.hasVariants,
+    hasWarranty: card.hasWarranty,
+    kind: categorySlugToIllustrationKind(card.categorySlug),
+  };
 }
 
 export function mapDealToProduct(deal: FlashDealItem): ProductItem {
@@ -104,7 +149,7 @@ export const categories: CategoryItem[] = [
     id: "phones",
     nameEn: "Smartphones",
     nameAr: "الهواتف الذكية",
-    count: 148,
+    count: 40,
     kind: "smartphone",
     subcategories: [
       { slug: "flagship-phones", nameEn: "Flagship phones", nameAr: "هواتف رائدة" },
@@ -116,7 +161,7 @@ export const categories: CategoryItem[] = [
     id: "laptops",
     nameEn: "Laptops and PCs",
     nameAr: "لابتوب وكمبيوتر",
-    count: 94,
+    count: 20,
     kind: "laptop",
     subcategories: [
       { slug: "ultrabooks", nameEn: "Ultrabooks", nameAr: "ألترابوك" },
@@ -128,7 +173,7 @@ export const categories: CategoryItem[] = [
     id: "tvs",
     nameEn: "4K OLED TVs",
     nameAr: "شاشات 4K OLED",
-    count: 62,
+    count: 20,
     kind: "tv",
     subcategories: [
       { slug: "oled-tvs", nameEn: "OLED TVs", nameAr: "شاشات OLED" },
@@ -140,7 +185,7 @@ export const categories: CategoryItem[] = [
     id: "appliances",
     nameEn: "Home appliances",
     nameAr: "الأجهزة المنزلية",
-    count: 185,
+    count: 40,
     kind: "appliance",
     subcategories: [
       { slug: "refrigerators", nameEn: "Refrigerators", nameAr: "ثلاجات" },
@@ -152,7 +197,7 @@ export const categories: CategoryItem[] = [
     id: "audio",
     nameEn: "Audio and earbuds",
     nameAr: "السماعات والصوتيات",
-    count: 112,
+    count: 20,
     kind: "audio",
     subcategories: [
       { slug: "wireless-earbuds", nameEn: "Wireless earbuds", nameAr: "سماعات لاسلكية" },
@@ -164,7 +209,7 @@ export const categories: CategoryItem[] = [
     id: "gaming",
     nameEn: "Gaming hardware",
     nameAr: "أجهزة الألعاب",
-    count: 76,
+    count: 20,
     kind: "gaming",
     subcategories: [
       { slug: "consoles", nameEn: "Consoles", nameAr: "منصات ألعاب" },

@@ -46,6 +46,8 @@ class CatalogCategoryServiceTest {
     private SpecTemplateRepository specTemplateRepository;
     @Mock
     private BrandRepository brandRepository;
+    @Mock
+    private CatalogProductUsageChecker productUsageChecker;
 
     private CatalogCategoryService service;
 
@@ -61,13 +63,14 @@ class CatalogCategoryServiceTest {
             public void evictAll() {
             }
         };
-        CatalogBrandService brandService = new CatalogBrandService(brandRepository, categoryRepository, passThroughCache);
+        CatalogBrandService brandService = new CatalogBrandService(brandRepository, categoryRepository, passThroughCache, productUsageChecker);
         service = new CatalogCategoryService(
                 categoryRepository,
                 specTemplateRepository,
                 brandService,
                 new SpecValidationService(),
-                passThroughCache
+                passThroughCache,
+                productUsageChecker
         );
     }
 
@@ -196,6 +199,12 @@ class CatalogCategoryServiceTest {
         when(categoryRepository.findById("p2")).thenReturn(Optional.of(withProducts));
         when(categoryRepository.existsByParentId("p2")).thenReturn(false);
         assertEquals("CATEGORY_HAS_PRODUCTS", assertThrows(AppException.class, () -> service.deleteCategory("p2")).getErrorCode());
+
+        CategoryDocument liveLinked = CategoryDocument.builder().id("p3").slug("audio").productCount(0).version(1L).build();
+        when(categoryRepository.findById("p3")).thenReturn(Optional.of(liveLinked));
+        when(categoryRepository.existsByParentId("p3")).thenReturn(false);
+        when(productUsageChecker.hasProductsInCategory("p3")).thenReturn(true);
+        assertEquals("CATEGORY_HAS_PRODUCTS", assertThrows(AppException.class, () -> service.deleteCategory("p3")).getErrorCode());
 
         lenient().when(specTemplateRepository.existsById(any())).thenReturn(true);
         CategoryRequest staleUpdate = new CategoryRequest(

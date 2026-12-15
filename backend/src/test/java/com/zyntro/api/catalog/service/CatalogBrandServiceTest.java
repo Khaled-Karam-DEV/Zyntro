@@ -31,6 +31,8 @@ class CatalogBrandServiceTest {
     private BrandRepository brandRepository;
     @Mock
     private CategoryRepository categoryRepository;
+    @Mock
+    private CatalogProductUsageChecker productUsageChecker;
 
     private int evictions;
     private String lastCacheKey;
@@ -53,7 +55,7 @@ class CatalogBrandServiceTest {
                 evictions++;
             }
         };
-        service = new CatalogBrandService(brandRepository, categoryRepository, cache);
+        service = new CatalogBrandService(brandRepository, categoryRepository, cache, productUsageChecker);
     }
 
     @Test
@@ -94,8 +96,15 @@ class CatalogBrandServiceTest {
         when(brandRepository.findById("b1")).thenReturn(Optional.of(inUse));
         assertEquals("BRAND_IN_USE", assertThrows(AppException.class, () -> service.deleteBrand("b1")).getErrorCode());
 
+        BrandDocument withLiveProducts = BrandDocument.builder()
+                .id("b3").slug("live-brand").categorySlugs(List.of()).productCount(0).build();
+        when(brandRepository.findById("b3")).thenReturn(Optional.of(withLiveProducts));
+        when(productUsageChecker.hasProductsForBrand("b3")).thenReturn(true);
+        assertEquals("BRAND_IN_USE", assertThrows(AppException.class, () -> service.deleteBrand("b3")).getErrorCode());
+
         BrandDocument unused = BrandDocument.builder().id("b2").slug("unused").categorySlugs(List.of()).productCount(0).build();
         when(brandRepository.findById("b2")).thenReturn(Optional.of(unused));
+        when(productUsageChecker.hasProductsForBrand("b2")).thenReturn(false);
         service.deleteBrand("b2");
         verify(brandRepository).delete(unused);
         assertEquals(1, evictions);

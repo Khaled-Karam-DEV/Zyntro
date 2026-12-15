@@ -10,9 +10,11 @@ import { AdminCatalogBrand, AdminCatalogCategory, AdminSpecTemplate, zyntroApi }
 import { CategoriesManager } from "@/components/admin/CategoriesManager";
 import { BrandsManager } from "@/components/admin/BrandsManager";
 import { SpecTemplatesManager } from "@/components/admin/SpecTemplatesManager";
+import { ProductsManager } from "@/components/admin/ProductsManager";
+import { ReviewsManager } from "@/components/admin/ReviewsManager";
 import { extractErrorMessage } from "@/components/admin/adminStyles";
 
-type AdminTab = "categories" | "brands" | "templates";
+type AdminTab = "categories" | "brands" | "templates" | "products" | "reviews";
 
 export default function AdminCatalogPage() {
   const { user, authReady } = useApp();
@@ -55,10 +57,10 @@ export default function AdminCatalogPage() {
     }
   }, [authReady, isCatalogAdmin, refreshAll]);
 
-  const handleFeedback = (msg: string | null, err: string | null) => {
+  const handleFeedback = useCallback((msg: string | null, err: string | null) => {
     setStatusMsg(msg);
     setErrorMsg(err);
-  };
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -97,6 +99,8 @@ export default function AdminCatalogPage() {
                     ["categories", "Categories"],
                     ["brands", "Brands"],
                     ["templates", "Spec Templates"],
+                    ["products", "Products"],
+                    ["reviews", "Reviews"],
                   ] as const
                 ).map(([key, label]) => (
                   <button
@@ -116,14 +120,14 @@ export default function AdminCatalogPage() {
             </div>
 
             {statusMsg && (
-              <div className="rounded-[8px] border border-emerald-500/20 bg-emerald-500/10 p-3 text-xs font-medium text-[var(--positive)]">
+              <p className="text-xs font-medium text-[var(--positive)]">
                 {statusMsg}
-              </div>
+              </p>
             )}
             {errorMsg && (
-              <div className="rounded-[8px] border border-red-500/20 bg-red-500/10 p-3 text-xs font-medium text-[var(--negative)]">
+              <p className="text-xs font-medium text-[var(--negative)]">
                 {errorMsg}
-              </div>
+              </p>
             )}
 
             {loading ? (
@@ -137,13 +141,22 @@ export default function AdminCatalogPage() {
               />
             ) : tab === "brands" ? (
               <BrandsManager brands={brands} onChanged={refreshAll} onFeedback={handleFeedback} />
-            ) : (
+            ) : tab === "templates" ? (
               <SpecTemplatesManager
                 templates={templates}
                 categories={categories}
                 onChanged={refreshAll}
                 onFeedback={handleFeedback}
               />
+            ) : tab === "products" ? (
+              <ProductsManager
+                categories={categories}
+                brands={brands}
+                templates={templates}
+                onFeedback={handleFeedback}
+              />
+            ) : (
+              <ReviewsManager onFeedback={handleFeedback} />
             )}
           </>
         )}

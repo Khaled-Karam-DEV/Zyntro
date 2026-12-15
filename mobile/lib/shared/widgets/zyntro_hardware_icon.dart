@@ -39,7 +39,6 @@ class ZyntroHardwareIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? ZyntroColors.darkRaised : ZyntroColors.lightRaised;
-    final borderColor = isDark ? ZyntroColors.darkBorder : ZyntroColors.lightBorder;
     final iconColor = accent ?? (isDark ? ZyntroColors.darkText : ZyntroColors.lightText);
 
     return Container(
@@ -48,7 +47,6 @@ class ZyntroHardwareIcon extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(ZyntroRadii.media),
-        border: Border.all(color: borderColor),
       ),
       child: Icon(
         _iconForKind(),

@@ -37,12 +37,14 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40">
-      {/* Quiet Top Utility Bar */}
-      <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-raised)] text-xs font-normal text-[var(--text-secondary)]">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
-          <div className="hidden md:flex items-center gap-6">
+      {/* Clean Top Utility Bar */}
+      <div className="bg-[var(--bg-raised)] text-[13px] font-medium text-[var(--text-primary)]">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:px-6">
+          <div className="hidden md:flex items-center gap-4">
             <span>{t.announcementShipping}</span>
+            <span className="h-3 w-px bg-[var(--border-strong)]" aria-hidden="true" />
             <span>{t.announcementInstallments}</span>
+            <span className="h-3 w-px bg-[var(--border-strong)]" aria-hidden="true" />
             <span>{t.announcementWarranty}</span>
           </div>
           <div className="flex md:hidden min-w-0 items-center truncate">
@@ -50,7 +52,7 @@ export function Navbar() {
           </div>
           <Link
             href={user ? "/account" : "/login"}
-            className="shrink-0 font-medium text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors"
+            className="shrink-0 font-semibold text-[var(--accent)] hover:underline transition-colors"
           >
             {user ? `${user.fullName.split(" ")[0]} · ${t.myAccount}` : t.loginRegister}
           </Link>
@@ -85,7 +87,7 @@ export function Navbar() {
 
               {megaMenuOpen && megaMenuNodes.length > 0 && (
                 <div className="absolute start-0 top-full z-50 w-[640px] max-w-[90vw] pt-2">
-                  <div className="rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 shadow-lg">
+                  <div className="rounded-[12px] bg-[var(--bg-surface)] p-4 shadow-xl">
                     <div className="mb-3 flex items-center justify-between border-b border-[var(--border-hairline)] pb-2.5">
                       <span className="text-xs font-medium text-[var(--text-secondary)]">
                         {t.allDepartments}
@@ -159,7 +161,7 @@ export function Navbar() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t.searchPlaceholder}
-              className="h-9 w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-raised)] ps-9 pe-3 text-sm font-normal text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-strong)] transition-colors"
+              className="h-9 w-full rounded-full bg-[var(--bg-raised)] ps-9 pe-3 text-sm font-normal text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition-colors"
             />
           </div>
 
@@ -170,7 +172,7 @@ export function Navbar() {
               onClick={toggleLocale}
               title={t.ariaSwitchLang}
               aria-label={t.ariaSwitchLang}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 sm:px-2.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[8px] bg-[var(--bg-raised)] hover:opacity-85 px-2 sm:px-2.5 text-xs font-medium text-[var(--text-primary)] cursor-pointer transition-opacity"
             >
               <Languages className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.5} />
               <span>{locale === "en" ? "AR" : "EN"}</span>
@@ -187,7 +189,7 @@ export function Navbar() {
               }}
               title={t.ariaToggleTheme}
               aria-label={t.ariaToggleTheme}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] bg-[var(--bg-raised)] hover:opacity-85 text-[var(--text-primary)] cursor-pointer transition-opacity"
             >
               {theme === "light" ? (
                 <Moon className="h-4 w-4 text-[var(--text-secondary)]" strokeWidth={1.5} />
@@ -199,7 +201,7 @@ export function Navbar() {
             <Link
               href={user ? "/account" : "/login"}
               aria-label={t.ariaAccount}
-              className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors"
+              className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-[8px] bg-[var(--bg-raised)] hover:opacity-85 text-[var(--text-primary)] transition-opacity"
             >
               <User className="h-4 w-4 text-[var(--text-secondary)]" strokeWidth={1.5} />
             </Link>
@@ -207,7 +209,7 @@ export function Navbar() {
             <Link
               href="/#trending"
               aria-label={t.ariaCart}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 sm:px-3 text-sm font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[8px] bg-[var(--bg-raised)] hover:opacity-85 px-2.5 sm:px-3 text-sm font-medium text-[var(--text-primary)] transition-opacity"
             >
               <ShoppingCart className="h-4 w-4 text-[var(--text-secondary)]" strokeWidth={1.5} />
               <span className="font-mono-tabular text-xs font-medium text-[var(--text-primary)]">
@@ -219,7 +221,7 @@ export function Navbar() {
               type="button"
               onClick={() => setMobileOpen((prev) => !prev)}
               aria-label={t.ariaToggleMenu}
-              className="inline-flex lg:hidden h-9 w-9 items-center justify-center rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+              className="inline-flex lg:hidden h-9 w-9 items-center justify-center rounded-[8px] bg-[var(--bg-raised)] hover:opacity-85 text-[var(--text-primary)] cursor-pointer transition-opacity"
             >
               {mobileOpen ? (
                 <X className="h-4 w-4 text-[var(--text-secondary)]" strokeWidth={1.5} />
@@ -242,7 +244,7 @@ export function Navbar() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t.searchPlaceholder}
-              className="h-9 w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-raised)] ps-9 pe-3 text-sm font-normal text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-strong)] transition-colors"
+              className="h-9 w-full rounded-full bg-[var(--bg-raised)] ps-9 pe-3 text-sm font-normal text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition-colors"
             />
           </div>
         </div>

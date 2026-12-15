@@ -247,6 +247,276 @@ export interface SpecValidationResult {
   warnings: string[];
 }
 
+export type ProductStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
+export type WarrantyType = "MANUFACTURER" | "EXTENDED" | "DISTRIBUTOR";
+export type ReviewStatus = "PUBLISHED" | "HIDDEN" | "DELETED";
+
+export interface ProductCard {
+  id: string;
+  slug: string;
+  name: string;
+  shortDescription: string | null;
+  modelNumber: string | null;
+  brandName: string;
+  brandSlug: string;
+  categoryName: string;
+  categorySlug: string;
+  primaryImageUrl: string | null;
+  minPrice: number;
+  maxPrice: number;
+  compareAtPrice: number | null;
+  discountPercent: number | null;
+  inStock: boolean;
+  hasVariants: boolean;
+  hasWarranty: boolean;
+  featured: boolean;
+  averageRating: number;
+  reviewCount: number;
+}
+
+export interface ProductMedia {
+  objectKey: string;
+  url: string;
+  alt: string | null;
+  sortOrder: number;
+  primary: boolean;
+}
+
+export interface VariantOption {
+  name: string;
+  value: string;
+}
+
+export interface ProductVariant {
+  id: string;
+  sku: string;
+  label: string | null;
+  options: VariantOption[];
+  price: number;
+  compareAtPrice: number | null;
+  discountPercent: number | null;
+  stockQuantity: number;
+  inStock: boolean;
+  defaultVariant: boolean;
+  imageKeys: string[];
+}
+
+export interface ProductSpecEntry {
+  key: string;
+  label: string;
+  displayValue: string;
+  rawValue: unknown;
+  unit: string | null;
+  comparable: boolean;
+}
+
+export interface ProductSpecGroup {
+  groupName: string;
+  items: ProductSpecEntry[];
+}
+
+export interface ProductKeyFeatureGroup {
+  title: string;
+  bullets: string[];
+}
+
+export interface ProductWarranty {
+  durationMonths: number;
+  type: WarrantyType;
+  provider: string;
+  notes: string | null;
+}
+
+export interface RatingSummary {
+  averageRating: number;
+  reviewCount: number;
+  verifiedReviewCount: number;
+  distribution: Record<string, number>;
+}
+
+export interface ProductDetail {
+  id: string;
+  requestedSlug: string;
+  canonicalSlug: string;
+  name: string;
+  shortDescription: string | null;
+  description: string | null;
+  modelNumber: string | null;
+  brand: { id: string; slug: string; name: string; logoUrl: string | null };
+  breadcrumbs: { id: string; slug: string; name: string }[];
+  gallery: ProductMedia[];
+  variants: ProductVariant[];
+  defaultSelectedVariantId: string | null;
+  specGroups: ProductSpecGroup[];
+  keyFeatures: ProductKeyFeatureGroup[];
+  warranty: ProductWarranty | null;
+  ratingSummary: RatingSummary;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductReview {
+  id: string;
+  productId: string;
+  authorName: string;
+  rating: number;
+  title: string;
+  comment: string;
+  verifiedPurchase: boolean;
+  ownReview: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductReviewsPage {
+  summary: RatingSummary;
+  reviews: PagedResponse<ProductReview>;
+  myReview: ProductReview | null;
+}
+
+export interface PresignUploadResponse {
+  objectKey: string;
+  uploadUrl: string;
+  publicUrl: string;
+  contentType: string;
+  fileSizeBytes: number;
+  expiresAt: string;
+  requiredHeaders: Record<string, string>;
+}
+
+export interface AdminProductMediaInput {
+  objectKey: string;
+  url?: string;
+  altEn?: string | null;
+  altAr?: string | null;
+  sortOrder: number;
+  primary: boolean;
+}
+
+export interface AdminVariantOptionInput {
+  nameEn: string;
+  nameAr: string;
+  valueEn: string;
+  valueAr: string;
+}
+
+export interface AdminProductVariantInput {
+  id?: string | null;
+  sku: string;
+  labelEn?: string | null;
+  labelAr?: string | null;
+  options: AdminVariantOptionInput[];
+  price: number;
+  compareAtPrice?: number | null;
+  stockQuantity: number;
+  active: boolean;
+  defaultVariant: boolean;
+  imageKeys: string[];
+}
+
+export interface AdminProductWarrantyInput {
+  durationMonths: number;
+  type: WarrantyType;
+  providerEn: string;
+  providerAr: string;
+  notesEn?: string | null;
+  notesAr?: string | null;
+}
+
+export interface AdminProductSummary {
+  id: string;
+  slug: string;
+  nameEn: string;
+  nameAr: string;
+  modelNumber: string | null;
+  categoryId: string;
+  categoryNameEn: string;
+  brandId: string;
+  brandNameEn: string;
+  status: ProductStatus;
+  featured: boolean;
+  primaryImageUrl: string | null;
+  minPrice: number;
+  maxPrice: number;
+  variantCount: number;
+  totalStock: number;
+  hasWarranty: boolean;
+  averageRating: number;
+  reviewCount: number;
+  updatedAt: string;
+  version: number | null;
+}
+
+export interface AdminProduct {
+  id: string;
+  slug: string;
+  previousSlugs: string[];
+  categoryId: string;
+  categoryPathIds: string[];
+  brandId: string;
+  modelNumber: string | null;
+  nameEn: string;
+  nameAr: string;
+  shortDescriptionEn: string | null;
+  shortDescriptionAr: string | null;
+  descriptionEn: string | null;
+  descriptionAr: string | null;
+  status: ProductStatus;
+  featured: boolean;
+  gallery: AdminProductMediaInput[];
+  variants: AdminProductVariantInput[];
+  minPrice: number;
+  maxPrice: number;
+  hasDiscount: boolean;
+  inStock: boolean;
+  specTemplateId: string | null;
+  specTemplateVersion: number | null;
+  specs: Record<string, unknown>;
+  warranty: AdminProductWarrantyInput | null;
+  ratingSummary: {
+    averageRating: number;
+    reviewCount: number;
+    verifiedReviewCount: number;
+  };
+  createdAt: string;
+  updatedAt: string;
+  version: number | null;
+}
+
+export interface AdminProductRequest {
+  slug: string;
+  categoryId: string;
+  brandId: string;
+  modelNumber?: string | null;
+  nameEn: string;
+  nameAr: string;
+  shortDescriptionEn?: string | null;
+  shortDescriptionAr?: string | null;
+  descriptionEn?: string | null;
+  descriptionAr?: string | null;
+  status: ProductStatus;
+  featured: boolean;
+  gallery: AdminProductMediaInput[];
+  variants: AdminProductVariantInput[];
+  specs: Record<string, unknown>;
+  warranty: AdminProductWarrantyInput | null;
+  version?: number | null;
+}
+
+export interface AdminReview {
+  id: string;
+  productId: string;
+  userId: string;
+  authorName: string;
+  rating: number;
+  title: string;
+  comment: string;
+  verifiedPurchase: boolean;
+  status: ReviewStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
 export class ApiClientError extends Error {
@@ -542,4 +812,149 @@ export const zyntroApi = {
 
   adminDeleteSpecTemplate: (id: string) =>
     request<void>(`/api/v1/admin/catalog/spec-templates/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+  listProducts: (params: {
+    category?: string;
+    brand?: string;
+    featured?: boolean;
+    discounted?: boolean;
+    sort?: string;
+    locale: string;
+    page?: number;
+    size?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params.category && params.category !== "all") qs.set("category", params.category);
+    if (params.brand) qs.set("brand", params.brand);
+    if (params.featured !== undefined) qs.set("featured", String(params.featured));
+    if (params.discounted !== undefined) qs.set("discounted", String(params.discounted));
+    if (params.sort) qs.set("sort", params.sort);
+    qs.set("locale", params.locale);
+    qs.set("page", String(params.page ?? 0));
+    qs.set("size", String(params.size ?? 12));
+    return request<PagedResponse<ProductCard>>(`/api/v1/products?${qs.toString()}`);
+  },
+
+  getProductDetail: (slug: string, locale: string) =>
+    request<ProductDetail>(
+      `/api/v1/products/${encodeURIComponent(slug)}?locale=${encodeURIComponent(locale)}`
+    ),
+
+  listProductReviews: (
+    slug: string,
+    params: {
+      verifiedOnly?: boolean;
+      rating?: number | null;
+      sort?: string;
+      locale: string;
+      page?: number;
+      size?: number;
+    }
+  ) => {
+    const qs = new URLSearchParams();
+    if (params.verifiedOnly) qs.set("verifiedOnly", "true");
+    if (params.rating) qs.set("rating", String(params.rating));
+    if (params.sort) qs.set("sort", params.sort);
+    qs.set("locale", params.locale);
+    qs.set("page", String(params.page ?? 0));
+    qs.set("size", String(params.size ?? 10));
+    return request<ProductReviewsPage>(
+      `/api/v1/products/${encodeURIComponent(slug)}/reviews?${qs.toString()}`
+    );
+  },
+
+  createProductReview: (slug: string, body: { rating: number; title: string; comment: string }) =>
+    request<ProductReview>(`/api/v1/products/${encodeURIComponent(slug)}/reviews`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  updateOwnProductReview: (slug: string, body: { rating: number; title: string; comment: string }) =>
+    request<ProductReview>(`/api/v1/products/${encodeURIComponent(slug)}/reviews/me`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+
+  deleteOwnProductReview: (slug: string) =>
+    request<void>(`/api/v1/products/${encodeURIComponent(slug)}/reviews/me`, {
+      method: "DELETE",
+    }),
+
+  adminPresignMediaUpload: (body: { filename: string; contentType: string; fileSizeBytes: number }) =>
+    request<PresignUploadResponse>("/api/v1/admin/media/presign", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  adminListProducts: (params: {
+    status?: ProductStatus;
+    categoryId?: string;
+    brandId?: string;
+    query?: string;
+    page?: number;
+    size?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params.status) qs.set("status", params.status);
+    if (params.categoryId) qs.set("categoryId", params.categoryId);
+    if (params.brandId) qs.set("brandId", params.brandId);
+    if (params.query) qs.set("query", params.query);
+    qs.set("page", String(params.page ?? 0));
+    qs.set("size", String(params.size ?? 20));
+    return request<PagedResponse<AdminProductSummary>>(`/api/v1/admin/products?${qs.toString()}`);
+  },
+
+  adminGetProduct: (id: string) =>
+    request<AdminProduct>(`/api/v1/admin/products/${encodeURIComponent(id)}`),
+
+  adminCreateProduct: (body: AdminProductRequest) =>
+    request<AdminProduct>("/api/v1/admin/products", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  adminUpdateProduct: (id: string, body: AdminProductRequest) =>
+    request<AdminProduct>(`/api/v1/admin/products/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+
+  adminUpdateProductStatus: (id: string, status: ProductStatus, version?: number | null) =>
+    request<AdminProduct>(`/api/v1/admin/products/${encodeURIComponent(id)}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status, version: version ?? null }),
+    }),
+
+  adminDeleteProduct: (id: string) =>
+    request<void>(`/api/v1/admin/products/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+  adminListReviews: (params: {
+    productId?: string;
+    status?: ReviewStatus;
+    verifiedPurchase?: boolean;
+    page?: number;
+    size?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params.productId) qs.set("productId", params.productId);
+    if (params.status) qs.set("status", params.status);
+    if (params.verifiedPurchase !== undefined) {
+      qs.set("verifiedPurchase", String(params.verifiedPurchase));
+    }
+    qs.set("page", String(params.page ?? 0));
+    qs.set("size", String(params.size ?? 20));
+    return request<PagedResponse<AdminReview>>(`/api/v1/admin/reviews?${qs.toString()}`);
+  },
+
+  adminToggleReviewVerify: (id: string, verifiedPurchase: boolean) =>
+    request<AdminReview>(`/api/v1/admin/reviews/${encodeURIComponent(id)}/verify`, {
+      method: "PATCH",
+      body: JSON.stringify({ verifiedPurchase }),
+    }),
+
+  adminModerateReview: (id: string, status: ReviewStatus) =>
+    request<AdminReview>(`/api/v1/admin/reviews/${encodeURIComponent(id)}/moderation`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }),
 };

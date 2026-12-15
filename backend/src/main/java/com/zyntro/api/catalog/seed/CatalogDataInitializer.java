@@ -14,11 +14,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +29,7 @@ import java.util.UUID;
 /** Idempotently seeds MongoDB spec_templates, 3-level categories, and official brands on startup. */
 @Slf4j
 @Component
+@Order(10)
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "zyntro.catalog.seed-enabled", havingValue = "true", matchIfMissing = true)
 public class CatalogDataInitializer implements ApplicationRunner {
@@ -48,14 +51,41 @@ public class CatalogDataInitializer implements ApplicationRunner {
 
     private Map<String, String> seedSpecTemplatesIfEmpty() {
         Map<String, String> idsBySlug = new HashMap<>();
+        Instant now = Instant.now();
+        List<SpecTemplateDocument> builtTemplates = buildSpecTemplates(now);
         if (specTemplateRepository.count() == 0) {
-            Instant now = Instant.now();
-            List<SpecTemplateDocument> templates = buildSpecTemplates(now);
-            specTemplateRepository.saveAll(templates);
-            templates.forEach(t -> idsBySlug.put(t.getSlug(), t.getId()));
-            log.info("Seeded {} MongoDB spec templates.", templates.size());
+            specTemplateRepository.saveAll(builtTemplates);
+            builtTemplates.forEach(t -> idsBySlug.put(t.getSlug(), t.getId()));
+            log.info("Seeded {} MongoDB spec templates.", builtTemplates.size());
         } else {
-            specTemplateRepository.findAll().forEach(t -> idsBySlug.put(t.getSlug(), t.getId()));
+            List<SpecTemplateDocument> existing = specTemplateRepository.findAll();
+            Map<String, SpecTemplateDocument> existingBySlug = new HashMap<>();
+            for (SpecTemplateDocument dbTmpl : existing) {
+                existingBySlug.put(dbTmpl.getSlug(), dbTmpl);
+                idsBySlug.put(dbTmpl.getSlug(), dbTmpl.getId());
+            }
+            List<SpecTemplateDocument> toSave = new ArrayList<>();
+            for (SpecTemplateDocument built : builtTemplates) {
+                SpecTemplateDocument dbTmpl = existingBySlug.get(built.getSlug());
+                if (dbTmpl == null) {
+                    toSave.add(built);
+                    idsBySlug.put(built.getSlug(), built.getId());
+                } else {
+                    int existingCount = dbTmpl.getFields() == null ? 0 : dbTmpl.getFields().size();
+                    int builtCount = built.getFields() == null ? 0 : built.getFields().size();
+                    if (existingCount < builtCount) {
+                        dbTmpl.setFields(built.getFields());
+                        dbTmpl.setSchemaVersion(dbTmpl.getSchemaVersion() + 1);
+                        dbTmpl.setUpdatedAt(now);
+                        toSave.add(dbTmpl);
+                    }
+                    idsBySlug.put(dbTmpl.getSlug(), dbTmpl.getId());
+                }
+            }
+            if (!toSave.isEmpty()) {
+                specTemplateRepository.saveAll(toSave);
+                log.info("Upgraded {} MongoDB spec template(s) with expanded fields.", toSave.size());
+            }
         }
         return idsBySlug;
     }
@@ -83,54 +113,84 @@ public class CatalogDataInitializer implements ApplicationRunner {
     private List<SpecTemplateDocument> buildSpecTemplates(Instant now) {
         return List.of(
                 template("smartphone-specs", "Smartphone specifications", "مواصفات الهواتف الذكية",
-                        "Display, chipset memory, battery, and 5G connectivity fields.", "حقول الشاشة والذاكرة والبطارية وشبكات 5G.", now, List.of(
+                        "Display, chipset memory, camera, battery, and 5G connectivity fields.", "حقول الشاشة والمعالج والذاكرة والكاميرا والبطارية وشبكات 5G.", now, List.of(
                                 num("screen_size_inch", "Screen size", "حجم الشاشة", "Display", "الشاشة", "in", "بوصة", true, true, true, "4.0", "8.5", 1),
                                 enm("display_type", "Panel type", "نوع الشاشة", "Display", "الشاشة", true, true, true, 2,
                                         opt("OLED", "OLED / AMOLED", "OLED / AMOLED"),
                                         opt("LTPO_OLED", "LTPO OLED", "LTPO OLED"),
                                         opt("IPS_LCD", "IPS LCD", "IPS LCD")),
-                                enm("refresh_rate_hz", "Refresh rate", "معدل التحديث", "Display", "الشاشة", false, true, true, 3,
+                                txt("display_resolution", "Display Resolution", "دقة الشاشة", "Display", "الشاشة", false, false, true, 3),
+                                enm("refresh_rate_hz", "Refresh rate", "معدل التحديث", "Display", "الشاشة", false, true, true, 4,
                                         opt("60", "60 Hz", "60 هرتز"), opt("90", "90 Hz", "90 هرتز"),
                                         opt("120", "120 Hz", "120 هرتز"), opt("144", "144 Hz", "144 هرتز")),
-                                num("ram_gb", "RAM memory", "الذاكرة العشوائية", "Performance", "الأداء", "GB", "جيجابايت", true, true, true, "2", "32", 4),
-                                num("storage_gb", "Internal storage", "مساحة التخزين", "Performance", "الأداء", "GB", "جيجابايت", true, true, true, "32", "2048", 5),
-                                bool("network_5g", "5G support", "دعم 5G", "Connectivity", "الاتصال", false, true, true, 6),
-                                num("battery_mah", "Battery capacity", "سعة البطارية", "Power", "الطاقة", "mAh", "مللي أمبير", true, false, true, "1500", "10000", 7),
-                                num("camera_mp", "Main camera", "الكاميرا الرئيسية", "Camera", "الكاميرا", "MP", "ميجابكسل", false, false, true, "8", "250", 8),
-                                bool("dual_sim", "Dual SIM", "شريحتي اتصال", "Connectivity", "الاتصال", false, true, false, 9)
+                                txt("operating_system", "Operating System Type", "نظام التشغيل", "Performance", "الأداء", false, false, true, 5),
+                                txt("chipset", "Chipset / Processor", "المعالج", "Performance", "الأداء", false, false, true, 6),
+                                num("ram_gb", "RAM memory", "الذاكرة العشوائية", "Performance", "الأداء", "GB", "جيجابايت", true, true, true, "2", "32", 7),
+                                num("storage_gb", "Internal storage", "مساحة التخزين", "Performance", "الأداء", "GB", "جيجابايت", true, true, true, "32", "2048", 8),
+                                num("camera_mp", "Main camera", "الكاميرا الرئيسية", "Camera", "الكاميرا", "MP", "ميجابكسل", false, false, true, "8", "250", 9),
+                                txt("primary_camera_detail", "Primary Camera", "الكاميرا الخلفية", "Camera", "الكاميرا", false, false, true, 10),
+                                txt("front_camera", "Front Camera", "الكاميرا الأمامية", "Camera", "الكاميرا", false, false, true, 11),
+                                txt("zoom_capability", "Zoom Capability", "قدرة التقريب", "Camera", "الكاميرا", false, false, true, 12),
+                                txt("video_capture", "Video Capture Format", "تنسيق تصوير الفيديو", "Camera", "الكاميرا", false, false, true, 13),
+                                num("battery_mah", "Battery capacity", "سعة البطارية", "Power", "الطاقة", "mAh", "مللي أمبير", true, false, true, "1500", "10000", 14),
+                                txt("charging_type", "Charging Type", "نوع الشحن", "Power", "الطاقة", false, false, true, 15),
+                                bool("network_5g", "5G support", "دعم 5G", "Connectivity", "الاتصال", false, true, true, 16),
+                                txt("network", "Network", "الشبكة", "Connectivity", "الاتصال", false, false, true, 17),
+                                bool("dual_sim", "Dual SIM", "شريحتي اتصال", "Connectivity", "الاتصال", false, true, false, 18),
+                                txt("sim_type", "SIM Type", "نوع الشريحة", "Connectivity", "الاتصال", false, false, true, 19),
+                                txt("number_of_sim", "Number of SIM", "عدد الشرائح", "Connectivity", "الاتصال", false, false, true, 20),
+                                txt("port_type", "Port Type", "نوع المنفذ", "Connectivity", "الاتصال", false, false, true, 21),
+                                txt("connectivity", "Connectivity", "الاتصال", "Connectivity", "الاتصال", false, false, true, 22),
+                                txt("dimensions", "Dimensions", "الأبعاد", "Design", "التصميم", false, false, true, 23)
                         )),
                 template("smartwatch-specs", "Smartwatch specifications", "مواصفات الساعات الذكية",
-                        "Wearable case size, battery endurance, and sensors.", "حجم الهيكل وعمر البطارية والمستشعرات.", now, List.of(
+                        "Wearable case size, display, battery endurance, and sensors.", "حجم الهيكل والشاشة وعمر البطارية والمستشعرات.", now, List.of(
                                 num("case_size_mm", "Case size", "مقاس الهيكل", "Design", "التصميم", "mm", "مم", true, true, true, "36", "55", 1),
-                                num("water_resistance_atm", "Water resistance", "مقاومة الماء", "Durability", "المتانة", "ATM", "ضغط جوي", true, true, true, "1", "20", 2),
-                                bool("gps_dual_band", "Dual-band GPS", "نظام GPS مزدوج", "Sensors", "المستشعرات", false, true, true, 3),
-                                num("battery_days", "Battery life", "عمر البطارية", "Power", "الطاقة", "days", "أيام", true, true, true, "1", "30", 4),
-                                enm("strap_material", "Strap material", "خامة السوار", "Design", "التصميم", false, true, false, 5,
+                                enm("strap_material", "Strap material", "خامة السوار", "Design", "التصميم", false, true, false, 2,
                                         opt("TITANIUM", "Titanium", "تيتانيوم"),
                                         opt("FLUOROELASTOMER", "Sport Fluoroelastomer", "مطاط رياضي"),
-                                        opt("LEATHER", "Leather", "جلد طبيعي"))
+                                        opt("LEATHER", "Leather", "جلد طبيعي")),
+                                txt("dimensions", "Dimensions", "الأبعاد", "Design", "التصميم", false, false, true, 3),
+                                txt("display_type", "Display Type", "نوع الشاشة", "Display", "الشاشة", false, false, true, 4),
+                                txt("display_resolution", "Display Resolution", "دقة الشاشة", "Display", "الشاشة", false, false, true, 5),
+                                num("water_resistance_atm", "Water resistance", "مقاومة الماء", "Durability", "المتانة", "ATM", "ضغط جوي", true, true, true, "1", "20", 6),
+                                bool("gps_dual_band", "Dual-band GPS", "نظام GPS مزدوج", "Sensors", "المستشعرات", false, true, true, 7),
+                                txt("sensors", "Sensors", "المستشعرات", "Sensors", "المستشعرات", false, false, true, 8),
+                                num("battery_days", "Battery life", "عمر البطارية", "Power", "الطاقة", "days", "أيام", true, true, true, "1", "30", 9),
+                                txt("charging_type", "Charging Type", "نوع الشحن", "Power", "الطاقة", false, false, true, 10),
+                                txt("operating_system", "Operating System", "نظام التشغيل", "Software", "النظام", false, false, true, 11),
+                                txt("connectivity", "Connectivity", "الاتصال", "Connectivity", "الاتصال", false, false, true, 12)
                         )),
                 template("laptop-specs", "Laptop specifications", "مواصفات اللابتوب",
-                        "Processor, memory, SSD, graphics tier, and panel specs.", "المعالج والذاكرة وكرت الشاشة والشاشة.", now, List.of(
+                        "Processor, memory, SSD, graphics tier, connectivity, and panel specs.", "المعالج والذاكرة وكرت الشاشة والمنافذ والشاشة.", now, List.of(
                                 enm("cpu_family", "Processor family", "عائلة المعالج", "Performance", "الأداء", true, true, true, 1,
                                         opt("APPLE_M", "Apple Silicon (M-Series)", "معالجات Apple M"),
                                         opt("INTEL_CORE_ULTRA", "Intel Core Ultra / i-Series", "Intel Core"),
                                         opt("AMD_RYZEN", "AMD Ryzen", "AMD Ryzen")),
-                                num("ram_gb", "RAM memory", "الذاكرة العشوائية", "Performance", "الأداء", "GB", "جيجابايت", true, true, true, "4", "192", 2),
-                                num("storage_gb", "NVMe SSD storage", "سعة SSD", "Storage", "التخزين", "GB", "جيجابايت", true, true, true, "128", "8192", 3),
-                                num("screen_size_inch", "Display size", "حجم الشاشة", "Display", "الشاشة", "in", "بوصة", true, true, true, "11", "18.5", 4),
+                                txt("processor_model", "Processor Model", "طراز المعالج", "Performance", "الأداء", false, false, true, 2),
+                                num("ram_gb", "RAM memory", "الذاكرة العشوائية", "Performance", "الأداء", "GB", "جيجابايت", true, true, true, "4", "192", 3),
+                                num("storage_gb", "NVMe SSD storage", "سعة SSD", "Storage", "التخزين", "GB", "جيجابايت", true, true, true, "128", "8192", 4),
                                 enm("gpu_tier", "Graphics tier", "معالج الرسوميات", "Graphics", "الرسوميات", true, true, true, 5,
                                         opt("INTEGRATED", "Integrated GPU", "كرت مدمج"),
                                         opt("RTX_4060", "NVIDIA RTX 4060", "RTX 4060"),
                                         opt("RTX_4070", "NVIDIA RTX 4070", "RTX 4070"),
                                         opt("RTX_4080_PLUS", "NVIDIA RTX 4080 / 4090", "RTX 4080+")),
-                                enm("refresh_rate_hz", "Refresh rate", "معدل التحديث", "Display", "الشاشة", false, true, true, 6,
+                                num("screen_size_inch", "Display size", "حجم الشاشة", "Display", "الشاشة", "in", "بوصة", true, true, true, "11", "18.5", 6),
+                                txt("display_type", "Display Type", "نوع الشاشة", "Display", "الشاشة", false, false, true, 7),
+                                txt("display_resolution", "Display Resolution", "دقة الشاشة", "Display", "الشاشة", false, false, true, 8),
+                                enm("refresh_rate_hz", "Refresh rate", "معدل التحديث", "Display", "الشاشة", false, true, true, 9,
                                         opt("60", "60 Hz", "60 هرتز"), opt("120", "120 Hz", "120 هرتز"),
                                         opt("165", "165 Hz", "165 هرتز"), opt("240", "240 Hz", "240 هرتز")),
-                                num("battery_hours", "Battery runtime", "عمر البطارية", "Power", "الطاقة", "hrs", "ساعات", false, false, true, "2", "30", 7)
+                                txt("operating_system", "Operating System", "نظام التشغيل", "Software", "النظام", false, false, true, 10),
+                                txt("port_type", "Port Type", "المنافذ والتوصيل", "Connectivity", "الاتصال", false, false, true, 11),
+                                txt("connectivity", "Connectivity", "الاتصال اللاسلكي", "Connectivity", "الاتصال", false, false, true, 12),
+                                num("battery_hours", "Battery runtime", "عمر البطارية", "Power", "الطاقة", "hrs", "ساعات", false, false, true, "2", "30", 13),
+                                txt("charging_type", "Charging Type", "الشاحن والطاقة", "Power", "الطاقة", false, false, true, 14),
+                                num("weight_kg", "Weight", "الوزن", "Design", "التصميم", "kg", "kg", false, false, true, "0.5", "6.0", 15),
+                                txt("dimensions", "Dimensions", "الأبعاد", "Design", "التصميم", false, false, true, 16)
                         )),
                 template("tv-specs", "4K & OLED TV specifications", "مواصفات شاشات التلفزيون",
-                        "Panel technology, HDR formats, HDMI 2.1, and smart OS.", "نوع اللوحة وتقنيات HDR ومنافذ HDMI.", now, List.of(
+                        "Panel technology, HDR formats, audio output, HDMI 2.1, and smart OS.", "نوع اللوحة وتقنيات HDR والصوت ومنافذ HDMI.", now, List.of(
                                 num("screen_size_inch", "Screen size", "مقاس الشاشة", "Display", "الشاشة", "in", "بوصة", true, true, true, "32", "115", 1),
                                 enm("panel_type", "Panel technology", "تقنية اللوحة", "Display", "الشاشة", true, true, true, 2,
                                         opt("OLED", "OLED Evo / QD-OLED", "OLED"),
@@ -142,67 +202,97 @@ public class CatalogDataInitializer implements ApplicationRunner {
                                         opt("8K_UHD", "8K UHD (7680x4320)", "8K UHD")),
                                 enm("refresh_rate_hz", "Native refresh rate", "معدل التحديث", "Gaming", "الألعاب", true, true, true, 4,
                                         opt("60", "60 Hz", "60 هرتز"), opt("120", "120 Hz", "120 هرتز"), opt("144", "144 Hz", "144 هرتز")),
-                                multi("hdr_formats", "HDR formats", "تنسيقات HDR", "Picture", "الصورة", false, true, true, 5,
+                                txt("processor", "Picture Processor", "معالج الصورة", "Picture", "الصورة", false, false, true, 5),
+                                multi("hdr_formats", "HDR formats", "تنسيقات HDR", "Picture", "الصورة", false, true, true, 6,
                                         opt("DOLBY_VISION", "Dolby Vision", "دولبي فيجن"),
                                         opt("HDR10_PLUS", "HDR10+", "HDR10+"),
                                         opt("HLG", "HLG", "HLG")),
-                                num("hdmi_2_1_ports", "HDMI 2.1 ports", "منافذ HDMI 2.1", "Connectivity", "الاتصال", null, null, false, true, true, "0", "4", 6),
-                                txt("smart_os", "Smart TV platform", "نظام التشغيل الذكي", "Software", "النظام", false, false, true, 7)
+                                txt("audio_output", "Audio Output", "قدرة الصوت", "Audio", "الصوت", false, false, true, 7),
+                                num("hdmi_2_1_ports", "HDMI 2.1 ports", "منافذ HDMI 2.1", "Connectivity", "الاتصال", null, null, false, true, true, "0", "4", 8),
+                                txt("port_type", "Ports & Inputs", "المنافذ والمداخل", "Connectivity", "الاتصال", false, false, true, 9),
+                                txt("connectivity", "Connectivity", "الاتصال اللاسلكي", "Connectivity", "الاتصال", false, false, true, 10),
+                                txt("smart_os", "Smart TV platform", "نظام التشغيل الذكي", "Software", "النظام", false, false, true, 11),
+                                txt("dimensions", "Dimensions", "الأبعاد", "Design", "التصميم", false, false, true, 12),
+                                txt("mounting_vesa", "VESA Mount", "مقاس التثبيت VESA", "Design", "التصميم", false, false, true, 13)
                         )),
                 template("refrigerator-specs", "Refrigerator specifications", "مواصفات الثلاجات",
-                        "Liter capacity, inverter compressor, no-frost, and energy rating.", "السعة باللتر وكمبريسور الإنفرتر وكفاءة الطاقة.", now, List.of(
+                        "Liter capacity, cooling system, inverter compressor, and energy rating.", "السعة باللتر ونظام التبريد وكمبريسور الإنفرتر وكفاءة الطاقة.", now, List.of(
                                 num("capacity_liters", "Total capacity", "السعة الإجمالية", "Capacity", "السعة", "L", "لتر", true, true, true, "100", "900", 1),
                                 bool("no_frost", "No-Frost cooling", "تبريد نوفروست", "Cooling", "التبريد", true, true, true, 2),
-                                bool("inverter_compressor", "Digital inverter compressor", "كمبريسور إنفرتر", "Efficiency", "الكفاءة", true, true, true, 3),
-                                enm("energy_class", "Energy efficiency class", "فئة كفاءة الطاقة", "Efficiency", "الكفاءة", true, true, true, 4,
+                                txt("cooling_system", "Cooling System", "نظام التبريد", "Cooling", "التبريد", false, false, true, 3),
+                                bool("inverter_compressor", "Digital inverter compressor", "كمبريسور إنفرتر", "Efficiency", "الكفاءة", true, true, true, 4),
+                                enm("energy_class", "Energy efficiency class", "فئة كفاءة الطاقة", "Efficiency", "الكفاءة", true, true, true, 5,
                                         opt("A_PLUS_PLUS", "A++", "A++"),
                                         opt("A_PLUS", "A+", "A+"),
                                         opt("A", "A", "A"),
                                         opt("B", "B", "B")),
-                                enm("door_style", "Door configuration", "تصميم الأبواب", "Design", "التصميم", false, true, true, 5,
+                                num("noise_level_db", "Noise Level", "مستوى الضوضاء", "Efficiency", "الكفاءة", "dB", "dB", false, false, true, "20", "65", 6),
+                                txt("dispenser_type", "Dispenser Type", "موزع المياه والثلج", "Features", "المزايا", false, false, true, 7),
+                                enm("door_style", "Door configuration", "تصميم الأبواب", "Design", "التصميم", false, true, true, 8,
                                         opt("TOP_FREEZER", "Top freezer", "فريزر علوي"),
                                         opt("BOTTOM_FREEZER", "Bottom freezer", "فريزر سفلي"),
                                         opt("SIDE_BY_SIDE", "Side-by-side", "بابين متجاورين"),
-                                        opt("FRENCH_DOOR", "Multi-door / French", "متعدد الأبواب"))
+                                        opt("FRENCH_DOOR", "Multi-door / French", "متعدد الأبواب")),
+                                txt("color_finish", "Color & Finish", "اللون والتشطيب", "Design", "التصميم", false, false, true, 9),
+                                txt("dimensions", "Dimensions", "الأبعاد", "Design", "التصميم", false, false, true, 10),
+                                txt("compressor_warranty", "Compressor Warranty", "ضمان الضاغط", "Warranty", "الضمان", false, false, true, 11)
                         )),
                 template("microwave-specs", "Microwave & oven specifications", "مواصفات الميكروويف والأفران",
-                        "Cavity capacity, wattage, grill function, and control style.", "السعة والقوة الكهربائية والشواية ولوحة التحكم.", now, List.of(
+                        "Cavity capacity, wattage, grill function, safety, and control style.", "السعة والقوة الكهربائية والشواية والأمان ولوحة التحكم.", now, List.of(
                                 num("capacity_liters", "Chamber capacity", "السعة الداخلية", "Capacity", "السعة", "L", "لتر", true, true, true, "15", "80", 1),
-                                num("power_watts", "Output power", "القدرة الكهربائية", "Performance", "الأداء", "W", "وات", true, true, true, "600", "3500", 2),
-                                bool("has_grill", "Built-in grill", "شواية مدمجة", "Features", "المزايا", false, true, true, 3),
-                                enm("control_type", "Control panel", "لوحة التحكم", "Design", "التصميم", true, true, false, 4,
+                                txt("turntable_size", "Turntable Size", "مقاس القرص الدوار", "Capacity", "السعة", false, false, true, 2),
+                                num("power_watts", "Output power", "القدرة الكهربائية", "Performance", "الأداء", "W", "وات", true, true, true, "600", "3500", 3),
+                                bool("has_grill", "Built-in grill", "شواية مدمجة", "Features", "المزايا", false, true, true, 4),
+                                txt("cooking_programs", "Cooking Programs", "برامج الطهي", "Features", "المزايا", false, false, true, 5),
+                                bool("child_lock", "Child Safety Lock", "قفل أمان للأطفال", "Features", "المزايا", false, false, true, 6),
+                                enm("control_type", "Control panel", "لوحة التحكم", "Design", "التصميم", true, true, false, 7,
                                         opt("DIGITAL_TOUCH", "Digital touch", "شاشة لمس رقمية"),
                                         opt("DIAL_DIGITAL", "Dial + Digital", "أقراص وشاشة رقمية"),
-                                        opt("MECHANICAL", "Mechanical dials", "ميكانيكي"))
+                                        opt("MECHANICAL", "Mechanical dials", "ميكانيكي")),
+                                txt("cavity_material", "Cavity Material", "خامة التجويف الداخلي", "Design", "التصميم", false, false, true, 8),
+                                txt("color_finish", "Color & Finish", "اللون والتشطيب", "Design", "التصميم", false, false, true, 9),
+                                txt("dimensions", "Dimensions", "الأبعاد", "Design", "التصميم", false, false, true, 10)
                         )),
                 template("audio-specs", "Audio & earbud specifications", "مواصفات الصوتيات والسماعات",
-                        "Form factor, ANC support, wireless standard, and playtime.", "نوع التصميم وعزل الضوضاء والبلوتوث وعمر البطارية.", now, List.of(
+                        "Form factor, ANC support, drivers, codecs, wireless standard, and playtime.", "نوع التصميم وعزل الضوضاء والترميزات والبلوتوث وعمر البطارية.", now, List.of(
                                 enm("form_factor", "Form factor", "نوع التصميم", "Design", "التصميم", true, true, true, 1,
                                         opt("IN_EAR_TWS", "True wireless earbuds", "سماعة أذن لاسلكية"),
                                         opt("OVER_EAR", "Over-ear headphones", "سماعة رأس"),
                                         opt("SMART_SPEAKER", "Wi-Fi / Smart speaker", "مكبر صوت ذكي"),
                                         opt("SOUNDBAR", "TV Soundbar", "ساوند بار")),
-                                bool("active_noise_cancelling", "Active noise cancelling (ANC)", "عزل ضوضاء نشط", "Audio", "الصوت", true, true, true, 2),
-                                num("battery_hours", "Total playtime", "ساعات التشغيل", "Power", "الطاقة", "hrs", "ساعات", false, true, true, "3", "120", 3),
-                                txt("bluetooth_version", "Wireless / Bluetooth version", "إصدار الاتصال", "Connectivity", "الاتصال", false, false, true, 4),
-                                enm("water_resistance", "Water / sweat rating", "مقاومة الماء والعرق", "Durability", "المتانة", false, true, false, 5,
+                                num("weight_g", "Weight", "الوزن", "Design", "التصميم", "g", "g", false, false, true, "2", "15000", 2),
+                                bool("active_noise_cancelling", "Active noise cancelling (ANC)", "عزل ضوضاء نشط", "Audio", "الصوت", true, true, true, 3),
+                                txt("driver_size", "Driver Size", "حجم وحدة الصوت", "Audio", "الصوت", false, false, true, 4),
+                                txt("codec_support", "Codec Support", "الترميزات الصوتية", "Audio", "الصوت", false, false, true, 5),
+                                txt("microphones", "Microphones", "الميكروفونات", "Audio", "الصوت", false, false, true, 6),
+                                num("battery_hours", "Total playtime", "ساعات التشغيل", "Power", "الطاقة", "hrs", "ساعات", false, true, true, "3", "120", 7),
+                                txt("charging_type", "Charging Type", "نوع الشحن", "Power", "الطاقة", false, false, true, 8),
+                                txt("bluetooth_version", "Wireless / Bluetooth version", "إصدار الاتصال", "Connectivity", "الاتصال", false, false, true, 9),
+                                txt("port_type", "Port Type", "نوع المنفذ", "Connectivity", "الاتصال", false, false, true, 10),
+                                enm("water_resistance", "Water / sweat rating", "مقاومة الماء والعرق", "Durability", "المتانة", false, true, false, 11,
                                         opt("NONE", "None", "لا يوجد"),
                                         opt("IPX4", "IPX4 Splash resistant", "IPX4 مقاوم للرذاذ"),
                                         opt("IPX7", "IPX7 Waterproof", "IPX7 مقاوم للماء"))
                         )),
                 template("gaming-specs", "Gaming hardware specifications", "مواصفات أجهزة الألعاب",
-                        "Platform ecosystem, internal SSD storage, video output, and wireless.", "المنصة ومساحة التخزين ودقة العرض والتوصيل.", now, List.of(
+                        "Platform ecosystem, processor, SSD storage, video output, and wireless.", "المنصة والمعالج ومساحة التخزين ودقة العرض والتوصيل.", now, List.of(
                                 enm("platform", "Gaming platform", "منصة الألعاب", "Platform", "المنصة", true, true, true, 1,
                                         opt("PS5", "PlayStation 5", "بلايستيشن 5"),
                                         opt("XBOX_SERIES", "Xbox Series X/S", "إكس بوكس"),
                                         opt("NINTENDO", "Nintendo Switch", "نينتندو سويتش"),
                                         opt("PC_MULTI", "PC / Multi-platform", "كمبيوتر ومنصات متعددة")),
-                                num("storage_gb", "Built-in storage", "مساحة التخزين", "Storage", "التخزين", "GB", "جيجابايت", false, true, true, "0", "4096", 2),
-                                enm("max_output_resolution", "Max video output", "أقصى دقة عرض", "Display", "العرض", false, true, true, 3,
+                                txt("processor", "Processor & GPU", "المعالج والرسوميات", "Performance", "الأداء", false, false, true, 2),
+                                num("storage_gb", "Built-in storage", "مساحة التخزين", "Storage", "التخزين", "GB", "جيجابايت", false, true, true, "0", "4096", 3),
+                                enm("max_output_resolution", "Max video output", "أقصى دقة عرض", "Display", "العرض", false, true, true, 4,
                                         opt("1080P", "1080p Full HD", "1080p"),
                                         opt("4K_120HZ", "4K 120Hz HDR", "4K 120Hz"),
                                         opt("8K_SUPPORT", "8K Output Capable", "8K")),
-                                bool("wireless_connectivity", "Wireless / Wi-Fi / Bluetooth", "اتصال لاسلكي", "Connectivity", "الاتصال", false, true, false, 4)
+                                txt("audio_tech", "Audio Technology", "تقنية الصوت", "Audio", "الصوت", false, false, true, 5),
+                                bool("wireless_connectivity", "Wireless / Wi-Fi / Bluetooth", "اتصال لاسلكي", "Connectivity", "الاتصال", false, true, false, 6),
+                                txt("port_type", "Port Type", "المنافذ والتوصيل", "Connectivity", "الاتصال", false, false, true, 7),
+                                txt("connectivity", "Connectivity", "الاتصال اللاسلكي", "Connectivity", "الاتصال", false, false, true, 8),
+                                txt("dimensions", "Dimensions", "الأبعاد", "Design", "التصميم", false, false, true, 9),
+                                txt("included_accessories", "Included Accessories", "محتويات العلبة", "Box Contents", "المحتويات", false, false, true, 10)
                         ))
         );
     }

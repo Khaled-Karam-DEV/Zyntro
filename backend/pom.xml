@@ -20,6 +20,7 @@
     <properties>
         <java.version>17</java.version>
         <jjwt.version>0.13.0</jjwt.version>
+        <aws-sdk.version>2.31.14</aws-sdk.version>
     </properties>
 
     <dependencies>
@@ -83,6 +84,13 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-mongodb</artifactId>
+        </dependency>
+
+        <!-- S3-Compatible Object Storage (MinIO locally / Cloudflare R2 or AWS S3 in production) -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <version>${aws-sdk.version}</version>
         </dependency>
 
         <!-- Redis (Cache, Cart, OTP Rate-Limit, Distributed Locks) -->

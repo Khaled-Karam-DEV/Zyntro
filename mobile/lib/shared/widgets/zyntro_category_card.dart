@@ -18,9 +18,7 @@ class ZyntroCategoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final borderColor = isDark ? ZyntroColors.darkBorder : ZyntroColors.lightBorder;
     final surface = Theme.of(context).cardColor;
-    final raised = isDark ? ZyntroColors.darkRaised : ZyntroColors.lightRaised;
     final muted = isDark ? ZyntroColors.darkMuted : ZyntroColors.lightMuted;
 
     return InkWell(
@@ -32,25 +30,17 @@ class ZyntroCategoryCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: surface,
           borderRadius: BorderRadius.circular(ZyntroRadii.card),
-          border: Border.all(color: borderColor),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Container(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: raised,
-                borderRadius: BorderRadius.circular(ZyntroRadii.badge),
-              ),
-              child: Text(
-                '${category.count} ${isArabic ? 'منتج' : 'items'}',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w500,
-                  color: muted,
-                ),
+            Text(
+              '${category.count} ${isArabic ? 'منتج' : 'items'}',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: muted,
               ),
             ),
             Center(
@@ -70,19 +60,10 @@ class ZyntroCategoryCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: raised,
-                    borderRadius: BorderRadius.circular(ZyntroRadii.badge),
-                    border: Border.all(color: borderColor),
-                  ),
-                  child: Icon(
-                    isArabic ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
-                    size: 13,
-                    color: muted,
-                  ),
+                Icon(
+                  isArabic ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
+                  size: 14,
+                  color: muted,
                 ),
               ],
             ),
