@@ -1,27 +1,35 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { categories, toIllustrationKind } from "@/data/catalog";
 import { useApp } from "@/context/AppContext";
 import { TechIllustration } from "@/components/ui/TechIllustration";
 
+const CATEGORY_IMAGES: Record<string, string> = {
+  phones: "/images/categories/phones.jpg",
+  laptops: "/images/categories/laptops.jpg",
+  tvs: "/images/categories/tvs.jpg",
+  appliances: "/images/categories/appliances.jpg",
+  audio: "/images/categories/audio.jpg",
+  gaming: "/images/categories/gaming.jpg",
+};
+
 export function CategoryGrid() {
   const { locale, t, megaMenuNodes } = useApp();
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   const displayCategories =
     megaMenuNodes.length > 0
       ? megaMenuNodes.map((node) => ({
           id: node.slug,
           name: node.name,
-          count: node.itemCount,
           kind: toIllustrationKind(node.iconKey),
         }))
       : categories.map((cat) => ({
           id: cat.id,
           name: locale === "ar" ? cat.nameAr : cat.nameEn,
-          count: cat.count,
           kind: cat.kind,
         }));
 
@@ -45,35 +53,43 @@ export function CategoryGrid() {
       </div>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-        {displayCategories.map((cat) => (
-          <Link
-            key={cat.id}
-            href={`/categories?dept=${encodeURIComponent(cat.id)}`}
-            className="unslop-card group flex flex-col justify-between p-4 text-start"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-normal text-[var(--text-muted)]">
-                <span className="font-mono-tabular">{cat.count}</span> {t.itemsLabel}
-              </span>
-            </div>
+        {displayCategories.map((cat) => {
+          const imageUrl = CATEGORY_IMAGES[cat.id];
+          const showPhoto = Boolean(imageUrl) && !failedImages[cat.id];
+          return (
+            <Link
+              key={cat.id}
+              href={`/categories?dept=${encodeURIComponent(cat.id)}`}
+              className="unslop-card group flex flex-col justify-between p-4 text-start"
+            >
+              <div className="mb-3.5 flex aspect-square w-full items-center justify-center overflow-hidden rounded-[10px] bg-[#f1f4f8]">
+                {showPhoto ? (
+                  <img
+                    src={imageUrl}
+                    alt={cat.name}
+                    loading="lazy"
+                    onError={() => setFailedImages((prev) => ({ ...prev, [cat.id]: true }))}
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                  />
+                ) : (
+                  <TechIllustration kind={cat.kind} className="h-24 w-24" />
+                )}
+              </div>
 
-            <div className="my-4 flex h-24 items-center justify-center">
-              <TechIllustration kind={cat.kind} className="h-24 w-24" />
-            </div>
-
-            <div className="flex items-end justify-between gap-2">
-              <span className="text-sm font-medium leading-tight text-[var(--text-primary)]">
-                {cat.name}
-              </span>
-              <ArrowUpRight
-                className={`h-4 w-4 shrink-0 text-[var(--text-muted)] group-hover:text-[var(--text-primary)] transition-colors ${
-                  locale === "ar" ? "-scale-x-100" : ""
-                }`}
-                strokeWidth={1.5}
-              />
-            </div>
-          </Link>
-        ))}
+              <div className="flex items-end justify-between gap-2">
+                <span className="text-sm font-medium leading-tight text-[var(--text-primary)]">
+                  {cat.name}
+                </span>
+                <ArrowUpRight
+                  className={`h-4 w-4 shrink-0 text-[var(--text-muted)] group-hover:text-[var(--text-primary)] transition-colors ${
+                    locale === "ar" ? "-scale-x-100" : ""
+                  }`}
+                  strokeWidth={1.5}
+                />
+              </div>
+            </Link>
+          );
+        })}
       </div>
     </section>
   );

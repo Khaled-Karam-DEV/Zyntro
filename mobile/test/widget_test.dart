@@ -353,13 +353,14 @@ void main() {
     // Switch back to English and verify Browse categories card opens Categories tab filtered to Smartphones
     await tester.tap(find.byKey(const Key('locale_toggle_btn')));
     await tester.pumpAndSettle();
+    expect(find.text('40 items'), findsNothing);
     await tester.scrollUntilVisible(
-      find.text('40 items'),
+      find.text('Smartphones'),
       200.0,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('40 items'));
+    await tester.tap(find.text('Smartphones'));
     await tester.pumpAndSettle();
 
     expect(find.text('Departments'), findsOneWidget);

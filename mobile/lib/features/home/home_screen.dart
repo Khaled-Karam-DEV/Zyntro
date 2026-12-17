@@ -8,6 +8,7 @@ import '../../shared/widgets/zyntro_category_card.dart';
 import '../../shared/widgets/zyntro_product_card.dart';
 import '../../shared/widgets/zyntro_skeleton.dart';
 import '../products/product_detail_screen.dart';
+import '../search/search_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -28,6 +29,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   late final ZyntroApiClient _api;
   late final bool _ownsClient;
+  late final TextEditingController _searchController;
+  late final FocusNode _searchFocusNode;
   List<ProductModel>? _liveFeatured;
   List<CategoryModel>? _liveCategories;
   bool _loadingFeatured = true;
@@ -39,6 +42,8 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _ownsClient = widget.apiClient == null;
     _api = widget.apiClient ?? ZyntroApiClient();
+    _searchController = TextEditingController(text: widget.appState.searchQuery);
+    _searchFocusNode = FocusNode();
     _lastLocale = widget.appState.locale.languageCode;
     _loadHomeData();
   }
@@ -55,10 +60,25 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _searchController.dispose();
+    _searchFocusNode.dispose();
     if (_ownsClient) {
       _api.close();
     }
     super.dispose();
+  }
+
+  void _openSearchScreen({String? initialQuery}) {
+    _searchFocusNode.unfocus();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SearchScreen(
+          appState: widget.appState,
+          apiClient: _api,
+          initialQuery: initialQuery ?? _searchController.text,
+        ),
+      ),
+    );
   }
 
   Future<void> _loadHomeData() async {
@@ -242,7 +262,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 SizedBox(
                   height: 42,
                   child: TextField(
+                    key: const Key('home_search_field'),
+                    controller: _searchController,
+                    focusNode: _searchFocusNode,
+                    textInputAction: TextInputAction.search,
+                    onTap: () => _openSearchScreen(),
                     onChanged: appState.setSearchQuery,
+                    onSubmitted: (value) => _openSearchScreen(initialQuery: value),
                     decoration: InputDecoration(
                       hintText: isAr
                           ? 'ابحث عن شاشات، موبايلات، لابتوب...'
@@ -327,15 +353,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               child: Row(
                 children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: accent,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

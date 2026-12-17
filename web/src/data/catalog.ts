@@ -94,9 +94,49 @@ export function mapProductCardToItem(card: ProductCard): ProductItem {
   };
 }
 
-export function mapDealToProduct(deal: FlashDealItem): ProductItem {
+export function kindToCategoryImage(kind: IllustrationKind): string {
+  switch (kind) {
+    case "laptop":
+      return "/images/categories/laptops.jpg";
+    case "tv":
+      return "/images/categories/tvs.jpg";
+    case "appliance":
+      return "/images/categories/appliances.jpg";
+    case "audio":
+    case "speaker":
+      return "/images/categories/audio.jpg";
+    case "gaming":
+      return "/images/categories/gaming.jpg";
+    case "smartphone":
+    case "smartwatch":
+    default:
+      return "/images/categories/phones.jpg";
+  }
+}
+
+export const FLASH_DEAL_PRODUCT_SLUGS: Record<string, string> = {
+  "55555555-5555-5555-5555-555555555101": "lg-oled-evo-c4-65",
+  "55555555-5555-5555-5555-555555555102": "sony-ps5-slim-disc-1tb",
+  "55555555-5555-5555-5555-555555555103": "samsung-bespoke-french-640l",
+  "55555555-5555-5555-5555-555555555104": "macbook-air-15-m3",
+  "55555555-5555-5555-5555-555555555105": "samsung-galaxy-s26-ultra",
+  "55555555-5555-5555-5555-555555555106": "apple-airpods-pro-2-usbc",
+  "55555555-5555-5555-5555-555555555107": "samsung-galaxy-watch-ultra-47mm",
+  "55555555-5555-5555-5555-555555555108": "asus-rog-zephyrus-g16-oled",
+  "55555555-5555-5555-5555-555555555109": "tornado-36l-digital-grill",
+  "55555555-5555-5555-5555-555555555110": "sonos-era-300-atmos",
+  "55555555-5555-5555-5555-555555555111": "iphone-16-pro-max",
+  "55555555-5555-5555-5555-555555555112": "samsung-qn90d-neo-qled-65",
+  "55555555-5555-5555-5555-555555555113": "sony-ps5-dualsense-edge-pro",
+  "55555555-5555-5555-5555-555555555114": "xiaomi-14-ultra-5g",
+};
+
+export function mapDealToProduct(deal: FlashDealItem, matchedCard?: ProductCard): ProductItem {
+  const kind = toIllustrationKind(deal.iconKey);
+  const mappedSlug = matchedCard?.slug ?? FLASH_DEAL_PRODUCT_SLUGS[deal.id];
   return {
     id: deal.id,
+    slug: mappedSlug,
     title: deal.title,
     titleEn: deal.title,
     titleAr: deal.title,
@@ -107,7 +147,11 @@ export function mapDealToProduct(deal: FlashDealItem): ProductItem {
     monthlyInstallmentEgp: deal.monthlyInstallment,
     rating: deal.rating,
     discountBadge: deal.discountPercent > 0 ? `-${deal.discountPercent}%` : undefined,
-    kind: toIllustrationKind(deal.iconKey),
+    imageUrl: matchedCard?.primaryImageUrl ?? kindToCategoryImage(kind),
+    inStock: matchedCard ? matchedCard.inStock : true,
+    hasVariants: matchedCard?.hasVariants,
+    hasWarranty: matchedCard ? matchedCard.hasWarranty : true,
+    kind,
   };
 }
 
@@ -222,6 +266,7 @@ export const categories: CategoryItem[] = [
 export const flashDeals: ProductItem[] = [
   {
     id: "deal-tv-65",
+    slug: "lg-oled-evo-c4-65",
     titleEn: 'LG 65" C4 4K OLED Evo Smart TV',
     titleAr: "تلفزيون إل جي 65 بوصة 4K OLED ذكي",
     brand: "LG",
@@ -231,10 +276,12 @@ export const flashDeals: ProductItem[] = [
     monthlyInstallmentEgp: 1805,
     rating: 4.9,
     discountBadge: "-19%",
+    imageUrl: "/images/categories/tvs.jpg",
     kind: "tv",
   },
   {
     id: "deal-ps5",
+    slug: "sony-ps5-slim-disc-1tb",
     titleEn: "PlayStation 5 Slim 1TB Console",
     titleAr: "بلايستيشن 5 سليم 1 تيرابايت",
     brand: "Sony",
@@ -244,10 +291,12 @@ export const flashDeals: ProductItem[] = [
     monthlyInstallmentEgp: 820,
     rating: 4.9,
     discountBadge: "-15%",
+    imageUrl: "/images/categories/gaming.jpg",
     kind: "gaming",
   },
   {
     id: "deal-fridge",
+    slug: "samsung-bespoke-french-640l",
     titleEn: "Samsung Bespoke 580L Inverter Fridge",
     titleAr: "ثلاجة سامسونج إنفرتر 580 لتر",
     brand: "Samsung",
@@ -257,10 +306,12 @@ export const flashDeals: ProductItem[] = [
     monthlyInstallmentEgp: 1192,
     rating: 4.8,
     discountBadge: "-13%",
+    imageUrl: "/images/categories/appliances.jpg",
     kind: "appliance",
   },
   {
     id: "deal-macbook",
+    slug: "macbook-air-15-m3",
     titleEn: 'MacBook Air 15" M3 16GB / 512GB',
     titleAr: "ماك بوك إير 15 بوصة شريحة M3",
     brand: "Apple",
@@ -270,6 +321,7 @@ export const flashDeals: ProductItem[] = [
     monthlyInstallmentEgp: 1903,
     rating: 5.0,
     discountBadge: "-9%",
+    imageUrl: "/images/categories/laptops.jpg",
     kind: "laptop",
   },
 ];
@@ -277,6 +329,7 @@ export const flashDeals: ProductItem[] = [
 export const trendingProducts: ProductItem[] = [
   {
     id: "prod-earbuds",
+    slug: "apple-airpods-pro-2-usbc",
     titleEn: "AirPods Pro 2 USB-C ANC",
     titleAr: "سماعة إيربودز برو 2 عزل ضوضاء",
     brand: "Apple",
@@ -286,10 +339,12 @@ export const trendingProducts: ProductItem[] = [
     monthlyInstallmentEgp: 320,
     rating: 4.9,
     discountBadge: "-13%",
+    imageUrl: "/images/categories/audio.jpg",
     kind: "audio",
   },
   {
     id: "prod-watch",
+    slug: "samsung-galaxy-watch-ultra-47mm",
     titleEn: "Galaxy Watch Ultra Titanium 47mm",
     titleAr: "ساعة جالاكسي ألترا تيتانيوم",
     brand: "Samsung",
@@ -299,10 +354,12 @@ export const trendingProducts: ProductItem[] = [
     monthlyInstallmentEgp: 695,
     rating: 4.8,
     discountBadge: "-12%",
+    imageUrl: "/images/categories/phones.jpg",
     kind: "smartwatch",
   },
   {
     id: "prod-phone",
+    slug: "samsung-galaxy-s26-ultra",
     titleEn: "Galaxy S26 Ultra 512GB Titanium",
     titleAr: "هاتف جالاكسي S26 ألترا 512 جيجا",
     brand: "Samsung",
@@ -312,10 +369,12 @@ export const trendingProducts: ProductItem[] = [
     monthlyInstallmentEgp: 1667,
     rating: 4.9,
     discountBadge: "-8%",
+    imageUrl: "/images/categories/phones.jpg",
     kind: "smartphone",
   },
   {
     id: "prod-speaker",
+    slug: "sonos-era-300-atmos",
     titleEn: "Sonos Era 300 Spatial Wi-Fi Speaker",
     titleAr: "مكبر صوت سونوس Era 300 ذكي",
     brand: "Sonos",
@@ -323,10 +382,12 @@ export const trendingProducts: ProductItem[] = [
     priceEgp: 21500,
     monthlyInstallmentEgp: 598,
     rating: 4.7,
+    imageUrl: "/images/categories/audio.jpg",
     kind: "speaker",
   },
   {
     id: "prod-laptop-asus",
+    slug: "asus-rog-zephyrus-g16-oled",
     titleEn: "ASUS ROG Zephyrus G16 RTX 4070",
     titleAr: "لابتوب أسوس ROG G16 للألعاب",
     brand: "ASUS",
@@ -336,10 +397,12 @@ export const trendingProducts: ProductItem[] = [
     monthlyInstallmentEgp: 2498,
     rating: 4.9,
     discountBadge: "-7%",
+    imageUrl: "/images/categories/laptops.jpg",
     kind: "laptop",
   },
   {
     id: "prod-microwave",
+    slug: "tornado-36l-digital-grill",
     titleEn: "Tornado 36L Digital Grill Microwave",
     titleAr: "ميكروويف تورنيدو ديجيتال 36 لتر",
     brand: "Tornado",
@@ -349,6 +412,7 @@ export const trendingProducts: ProductItem[] = [
     monthlyInstallmentEgp: 245,
     rating: 4.6,
     discountBadge: "-12%",
+    imageUrl: "/images/categories/appliances.jpg",
     kind: "appliance",
   },
 ];

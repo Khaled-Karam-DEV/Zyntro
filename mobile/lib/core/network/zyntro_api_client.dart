@@ -478,6 +478,503 @@ class ProductReviewsPageModel {
   final ProductReviewModel? myReview;
 }
 
+String _formatQueryNumber(double value) {
+  if (value == value.roundToDouble()) {
+    return value.round().toString();
+  }
+  return value.toString();
+}
+
+String _capSearchQuery(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.length <= 100) return trimmed;
+  return trimmed.substring(0, 100);
+}
+
+class SearchFilterParams {
+  const SearchFilterParams({
+    this.query,
+    this.category,
+    this.brands = const [],
+    this.minPrice,
+    this.maxPrice,
+    this.inStock = false,
+    this.discounted = false,
+    this.minRating,
+    this.specValues = const {},
+    this.specMin = const {},
+    this.specMax = const {},
+    this.sort,
+    this.locale = 'en',
+    this.page = 0,
+    this.size = 12,
+  });
+
+  final String? query;
+  final String? category;
+  final List<String> brands;
+  final double? minPrice;
+  final double? maxPrice;
+  final bool inStock;
+  final bool discounted;
+  final double? minRating;
+  final Map<String, List<String>> specValues;
+  final Map<String, double> specMin;
+  final Map<String, double> specMax;
+  final String? sort;
+  final String locale;
+  final int page;
+  final int size;
+
+  String get effectiveSort {
+    final explicit = sort?.trim();
+    if (explicit != null && explicit.isNotEmpty) {
+      return explicit;
+    }
+    return (query != null && query!.trim().isNotEmpty) ? 'relevance' : 'featured';
+  }
+
+  int get activeFilterCount => countActiveFilters();
+
+  int countActiveFilters({bool includeCategory = false}) {
+    var count = 0;
+    if (includeCategory && category != null && category!.trim().isNotEmpty && category!.trim() != 'all') {
+      count++;
+    }
+    final uniqueBrands = brands.map((b) => b.trim()).where((b) => b.isNotEmpty).toSet();
+    count += uniqueBrands.length;
+    if (minPrice != null || maxPrice != null) {
+      count++;
+    }
+    if (inStock) count++;
+    if (discounted) count++;
+    if (minRating != null && minRating! > 0) count++;
+    for (final entry in specValues.entries) {
+      if (entry.key.trim().isEmpty) continue;
+      final uniqueVals = entry.value.map((v) => v.trim()).where((v) => v.isNotEmpty).toSet();
+      count += uniqueVals.length;
+    }
+    final rangeKeys = <String>{...specMin.keys, ...specMax.keys};
+    count += rangeKeys.length;
+    return count;
+  }
+
+  Map<String, List<String>> toQueryParameters() {
+    final params = <String, List<String>>{};
+
+    final q = query == null ? '' : _capSearchQuery(query!);
+    if (q.isNotEmpty) {
+      params['q'] = [q];
+    }
+
+    final cat = category?.trim();
+    if (cat != null && cat.isNotEmpty && cat != 'all') {
+      params['category'] = [cat];
+    }
+
+    final cleanBrands = <String>[];
+    for (final b in brands) {
+      final trimmed = b.trim();
+      if (trimmed.isNotEmpty && !cleanBrands.contains(trimmed)) {
+        cleanBrands.add(trimmed);
+      }
+      if (cleanBrands.length >= 20) break;
+    }
+    if (cleanBrands.isNotEmpty) {
+      params['brand'] = cleanBrands;
+    }
+
+    if (minPrice != null && minPrice! >= 0) {
+      params['minPrice'] = [_formatQueryNumber(minPrice!)];
+    }
+    if (maxPrice != null && maxPrice! >= 0) {
+      params['maxPrice'] = [_formatQueryNumber(maxPrice!)];
+    }
+    if (inStock) {
+      params['inStock'] = ['true'];
+    }
+    if (discounted) {
+      params['discounted'] = ['true'];
+    }
+    if (minRating != null && minRating! > 0) {
+      params['minRating'] = [_formatQueryNumber(minRating!)];
+    }
+
+    for (final entry in specValues.entries) {
+      final key = entry.key.trim();
+      if (key.isEmpty) continue;
+      final cleanValues = <String>[];
+      for (final val in entry.value) {
+        final trimmed = val.trim();
+        if (trimmed.isNotEmpty && !cleanValues.contains(trimmed)) {
+          cleanValues.add(trimmed);
+        }
+      }
+      if (cleanValues.isNotEmpty) {
+        params['spec.$key'] = cleanValues;
+      }
+    }
+
+    for (final entry in specMin.entries) {
+      final key = entry.key.trim();
+      if (key.isNotEmpty) {
+        params['specMin.$key'] = [_formatQueryNumber(entry.value)];
+      }
+    }
+
+    for (final entry in specMax.entries) {
+      final key = entry.key.trim();
+      if (key.isNotEmpty) {
+        params['specMax.$key'] = [_formatQueryNumber(entry.value)];
+      }
+    }
+
+    params['sort'] = [effectiveSort];
+    params['locale'] = [locale];
+    params['page'] = ['$page'];
+    params['size'] = ['$size'];
+    return params;
+  }
+
+  SearchFilterParams copyWith({
+    String? query,
+    bool clearQuery = false,
+    String? category,
+    bool clearCategory = false,
+    List<String>? brands,
+    double? minPrice,
+    bool clearMinPrice = false,
+    double? maxPrice,
+    bool clearMaxPrice = false,
+    bool? inStock,
+    bool? discounted,
+    double? minRating,
+    bool clearMinRating = false,
+    Map<String, List<String>>? specValues,
+    Map<String, double>? specMin,
+    Map<String, double>? specMax,
+    String? sort,
+    bool clearSort = false,
+    String? locale,
+    int? page,
+    int? size,
+  }) {
+    return SearchFilterParams(
+      query: clearQuery ? null : (query ?? this.query),
+      category: clearCategory ? null : (category ?? this.category),
+      brands: brands ?? this.brands,
+      minPrice: clearMinPrice ? null : (minPrice ?? this.minPrice),
+      maxPrice: clearMaxPrice ? null : (maxPrice ?? this.maxPrice),
+      inStock: inStock ?? this.inStock,
+      discounted: discounted ?? this.discounted,
+      minRating: clearMinRating ? null : (minRating ?? this.minRating),
+      specValues: specValues ?? this.specValues,
+      specMin: specMin ?? this.specMin,
+      specMax: specMax ?? this.specMax,
+      sort: clearSort ? null : (sort ?? this.sort),
+      locale: locale ?? this.locale,
+      page: page ?? this.page,
+      size: size ?? this.size,
+    );
+  }
+
+  SearchFilterParams clearFilters({
+    bool keepQuery = true,
+    bool keepCategory = true,
+    bool keepSort = false,
+  }) {
+    return SearchFilterParams(
+      query: keepQuery ? query : null,
+      category: keepCategory ? category : null,
+      sort: keepSort ? sort : null,
+      locale: locale,
+      page: 0,
+      size: size,
+    );
+  }
+}
+
+class FacetOptionModel {
+  const FacetOptionModel({
+    required this.value,
+    required this.label,
+    required this.count,
+    this.selected = false,
+    this.level,
+  });
+
+  final String value;
+  final String label;
+  final int count;
+  final bool selected;
+  final int? level;
+
+  factory FacetOptionModel.fromJson(Map<String, dynamic> json) {
+    return FacetOptionModel(
+      value: (json['value'] as String?) ?? '',
+      label: (json['label'] as String?) ?? (json['value'] as String?) ?? '',
+      count: (json['count'] as num?)?.toInt() ?? 0,
+      selected: json['selected'] as bool? ?? false,
+      level: (json['level'] as num?)?.toInt(),
+    );
+  }
+}
+
+class PriceRangeFacetModel {
+  const PriceRangeFacetModel({
+    this.min,
+    this.max,
+    this.selectedMin,
+    this.selectedMax,
+  });
+
+  final double? min;
+  final double? max;
+  final double? selectedMin;
+  final double? selectedMax;
+
+  factory PriceRangeFacetModel.fromJson(Map<String, dynamic> json) {
+    return PriceRangeFacetModel(
+      min: (json['min'] as num?)?.toDouble(),
+      max: (json['max'] as num?)?.toDouble(),
+      selectedMin: (json['selectedMin'] as num?)?.toDouble(),
+      selectedMax: (json['selectedMax'] as num?)?.toDouble(),
+    );
+  }
+}
+
+class SpecFacetModel {
+  const SpecFacetModel({
+    required this.key,
+    required this.label,
+    this.group = '',
+    required this.dataType,
+    this.unit,
+    this.options = const [],
+    this.minValue,
+    this.maxValue,
+    this.selectedValues = const [],
+    this.selectedMin,
+    this.selectedMax,
+  });
+
+  final String key;
+  final String label;
+  final String group;
+  final String dataType;
+  final String? unit;
+  final List<FacetOptionModel> options;
+  final double? minValue;
+  final double? maxValue;
+  final List<String> selectedValues;
+  final double? selectedMin;
+  final double? selectedMax;
+
+  factory SpecFacetModel.fromJson(Map<String, dynamic> json) {
+    final rawOptions = json['options'] as List<dynamic>? ?? const [];
+    final rawSelected = json['selectedValues'] as List<dynamic>? ?? const [];
+    return SpecFacetModel(
+      key: (json['key'] as String?) ?? '',
+      label: (json['label'] as String?) ?? (json['key'] as String?) ?? '',
+      group: (json['group'] as String?) ?? '',
+      dataType: (json['dataType'] as String?) ?? 'TEXT',
+      unit: json['unit'] as String?,
+      options: rawOptions
+          .whereType<Map<String, dynamic>>()
+          .map(FacetOptionModel.fromJson)
+          .toList(),
+      minValue: (json['minValue'] as num?)?.toDouble(),
+      maxValue: (json['maxValue'] as num?)?.toDouble(),
+      selectedValues: rawSelected.map((e) => e.toString()).toList(),
+      selectedMin: (json['selectedMin'] as num?)?.toDouble(),
+      selectedMax: (json['selectedMax'] as num?)?.toDouble(),
+    );
+  }
+}
+
+class SearchCategoryContextModel {
+  const SearchCategoryContextModel({
+    required this.slug,
+    required this.name,
+    this.parentSlug,
+    this.specTemplateName,
+    this.inheritedFromCategorySlug,
+    this.hasMixedChildTemplates = false,
+  });
+
+  final String slug;
+  final String name;
+  final String? parentSlug;
+  final String? specTemplateName;
+  final String? inheritedFromCategorySlug;
+  final bool hasMixedChildTemplates;
+
+  factory SearchCategoryContextModel.fromJson(Map<String, dynamic> json) {
+    return SearchCategoryContextModel(
+      slug: (json['slug'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      parentSlug: json['parentSlug'] as String?,
+      specTemplateName: json['specTemplateName'] as String?,
+      inheritedFromCategorySlug: json['inheritedFromCategorySlug'] as String?,
+      hasMixedChildTemplates: json['hasMixedChildTemplates'] as bool? ?? false,
+    );
+  }
+}
+
+class SearchFacetsModel {
+  const SearchFacetsModel({
+    this.categories = const [],
+    this.brands = const [],
+    this.priceRange = const PriceRangeFacetModel(),
+    this.inStockCount = 0,
+    this.discountedCount = 0,
+    this.specs = const [],
+  });
+
+  final List<FacetOptionModel> categories;
+  final List<FacetOptionModel> brands;
+  final PriceRangeFacetModel priceRange;
+  final int inStockCount;
+  final int discountedCount;
+  final List<SpecFacetModel> specs;
+
+  factory SearchFacetsModel.fromJson(Map<String, dynamic> json) {
+    final rawCategories = json['categories'] as List<dynamic>? ?? const [];
+    final rawBrands = json['brands'] as List<dynamic>? ?? const [];
+    final rawPriceRange = json['priceRange'] as Map<String, dynamic>?;
+    final rawSpecs = json['specs'] as List<dynamic>? ?? const [];
+    return SearchFacetsModel(
+      categories: rawCategories
+          .whereType<Map<String, dynamic>>()
+          .map(FacetOptionModel.fromJson)
+          .toList(),
+      brands: rawBrands
+          .whereType<Map<String, dynamic>>()
+          .map(FacetOptionModel.fromJson)
+          .toList(),
+      priceRange: rawPriceRange == null
+          ? const PriceRangeFacetModel()
+          : PriceRangeFacetModel.fromJson(rawPriceRange),
+      inStockCount: (json['inStockCount'] as num?)?.toInt() ?? 0,
+      discountedCount: (json['discountedCount'] as num?)?.toInt() ?? 0,
+      specs: rawSpecs
+          .whereType<Map<String, dynamic>>()
+          .map(SpecFacetModel.fromJson)
+          .toList(),
+    );
+  }
+}
+
+class SearchResultModel {
+  const SearchResultModel({
+    required this.items,
+    required this.page,
+    required this.size,
+    required this.totalItems,
+    required this.totalPages,
+    required this.hasNext,
+    required this.hasPrevious,
+    this.query = '',
+    this.sort = 'featured',
+    this.searchTimeMs = 0,
+    this.fallbackUsed = false,
+    this.resolvedCategory,
+    this.facets = const SearchFacetsModel(),
+  });
+
+  final List<ProductModel> items;
+  final int page;
+  final int size;
+  final int totalItems;
+  final int totalPages;
+  final bool hasNext;
+  final bool hasPrevious;
+  final String query;
+  final String sort;
+  final int searchTimeMs;
+  final bool fallbackUsed;
+  final SearchCategoryContextModel? resolvedCategory;
+  final SearchFacetsModel facets;
+}
+
+class ProductSuggestModel {
+  const ProductSuggestModel({
+    required this.id,
+    required this.slug,
+    required this.name,
+    required this.brandName,
+    required this.categoryName,
+    this.primaryImageUrl,
+    required this.minPrice,
+    this.discountPercent,
+    required this.inStock,
+  });
+
+  final String id;
+  final String slug;
+  final String name;
+  final String brandName;
+  final String categoryName;
+  final String? primaryImageUrl;
+  final double minPrice;
+  final int? discountPercent;
+  final bool inStock;
+
+  factory ProductSuggestModel.fromJson(
+    Map<String, dynamic> json, {
+    String? Function(String?)? resolveUrl,
+  }) {
+    final rawImg = json['primaryImageUrl'] as String?;
+    return ProductSuggestModel(
+      id: (json['id'] as String?) ?? '',
+      slug: (json['slug'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      brandName: (json['brandName'] as String?) ?? '',
+      categoryName: (json['categoryName'] as String?) ?? '',
+      primaryImageUrl: resolveUrl != null ? resolveUrl(rawImg) : rawImg,
+      minPrice: (json['minPrice'] as num?)?.toDouble() ?? 0.0,
+      discountPercent: (json['discountPercent'] as num?)?.toInt(),
+      inStock: json['inStock'] as bool? ?? true,
+    );
+  }
+}
+
+class SimpleSuggestRef {
+  const SimpleSuggestRef({
+    required this.slug,
+    required this.name,
+    required this.productCount,
+  });
+
+  final String slug;
+  final String name;
+  final int productCount;
+
+  factory SimpleSuggestRef.fromJson(Map<String, dynamic> json) {
+    return SimpleSuggestRef(
+      slug: (json['slug'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      productCount: (json['productCount'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class SearchSuggestResultModel {
+  const SearchSuggestResultModel({
+    required this.query,
+    this.products = const [],
+    this.categories = const [],
+    this.brands = const [],
+    this.fallbackUsed = false,
+  });
+
+  final String query;
+  final List<ProductSuggestModel> products;
+  final List<SimpleSuggestRef> categories;
+  final List<SimpleSuggestRef> brands;
+  final bool fallbackUsed;
+}
+
 class ApiException implements Exception {
   ApiException(this.errorCode, this.message, {this.statusCode});
   final String errorCode;
@@ -720,8 +1217,10 @@ class ZyntroApiClient {
     return _sessionFromAuth(res['data'] as Map<String, dynamic>);
   }
 
-  Future<Map<String, dynamic>> _get(String path, {String? token}) async {
-    final uri = Uri.parse('$baseUrl$path');
+  Future<Map<String, dynamic>> _get(String path, {String? token}) =>
+      _getUri(Uri.parse('$baseUrl$path'), token: token);
+
+  Future<Map<String, dynamic>> _getUri(Uri uri, {String? token}) async {
     final http.Response response;
     try {
       response = await _client
@@ -741,6 +1240,114 @@ class ZyntroApiClient {
     }
 
     return _decodeEnvelope(response);
+  }
+
+  ProductModel _parseProductCard(Map<String, dynamic> item) {
+    final minPrice = (item['minPrice'] as num?)?.round() ?? 0;
+    final compareAt = (item['compareAtPrice'] as num?)?.round();
+    final discountPercent = (item['discountPercent'] as num?)?.toInt() ?? 0;
+    final title = (item['name'] as String?) ?? '';
+    final catSlug = (item['categorySlug'] as String?) ?? '';
+    final avgRating = (item['averageRating'] as num?)?.toDouble() ?? 0.0;
+    return ProductModel(
+      id: (item['id'] as String?) ?? '',
+      slug: item['slug'] as String?,
+      titleEn: title,
+      titleAr: title,
+      brand: (item['brandName'] as String?) ?? '',
+      specChip: (item['shortDescription'] as String?) ??
+          (item['modelNumber'] as String?) ??
+          (item['categoryName'] as String?) ??
+          '',
+      priceEgp: minPrice,
+      oldPriceEgp: (compareAt != null && compareAt > minPrice) ? compareAt : null,
+      monthlyInstallmentEgp: minPrice <= 0 ? 0 : (minPrice / 12).round().clamp(1, 999999),
+      rating: avgRating,
+      reviewCount: (item['reviewCount'] as num?)?.toInt() ?? 0,
+      badgeEn: discountPercent > 0 ? '-$discountPercent%' : null,
+      badgeAr: discountPercent > 0 ? '-$discountPercent%' : null,
+      imageUrl: resolveMediaUrl(item['primaryImageUrl'] as String?),
+      inStock: item['inStock'] as bool? ?? true,
+      hasVariants: item['hasVariants'] as bool? ?? false,
+      hasWarranty: item['hasWarranty'] as bool? ?? false,
+      kind: hardwareKindFromCategorySlug(catSlug),
+    );
+  }
+
+  Future<SearchResultModel> searchProducts(SearchFilterParams params) async {
+    final uri = Uri.parse('$baseUrl/api/v1/search').replace(
+      queryParameters: params.toQueryParameters(),
+    );
+    final res = await _getUri(uri);
+    final data = res['data'] as Map<String, dynamic>;
+    final rawItems = data['items'] as List<dynamic>? ?? const [];
+    final items = rawItems
+        .whereType<Map<String, dynamic>>()
+        .map(_parseProductCard)
+        .toList();
+    final rawResolvedCat = data['resolvedCategory'] as Map<String, dynamic>?;
+    final rawFacets = data['facets'] as Map<String, dynamic>?;
+
+    return SearchResultModel(
+      items: items,
+      page: (data['page'] as num?)?.toInt() ?? params.page,
+      size: (data['size'] as num?)?.toInt() ?? params.size,
+      totalItems: (data['totalItems'] as num?)?.toInt() ?? items.length,
+      totalPages: (data['totalPages'] as num?)?.toInt() ?? 1,
+      hasNext: data['hasNext'] as bool? ?? false,
+      hasPrevious: data['hasPrevious'] as bool? ?? false,
+      query: (data['query'] as String?) ?? '',
+      sort: (data['sort'] as String?) ?? params.effectiveSort,
+      searchTimeMs: (data['searchTimeMs'] as num?)?.toInt() ?? 0,
+      fallbackUsed: data['fallbackUsed'] as bool? ?? false,
+      resolvedCategory: rawResolvedCat == null
+          ? null
+          : SearchCategoryContextModel.fromJson(rawResolvedCat),
+      facets: rawFacets == null
+          ? const SearchFacetsModel()
+          : SearchFacetsModel.fromJson(rawFacets),
+    );
+  }
+
+  Future<SearchSuggestResultModel> fetchSearchSuggestions({
+    required String query,
+    required String locale,
+    int limit = 6,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/v1/search/suggest').replace(
+      queryParameters: {
+        'q': _capSearchQuery(query),
+        'locale': locale,
+        'limit': '$limit',
+      },
+    );
+    final res = await _getUri(uri);
+    final data = res['data'] as Map<String, dynamic>;
+    final rawProducts = data['products'] as List<dynamic>? ?? const [];
+    final rawCategories = data['categories'] as List<dynamic>? ?? const [];
+    final rawBrands = data['brands'] as List<dynamic>? ?? const [];
+
+    return SearchSuggestResultModel(
+      query: (data['query'] as String?) ?? query,
+      products: rawProducts
+          .whereType<Map<String, dynamic>>()
+          .map(
+            (item) => ProductSuggestModel.fromJson(
+              item,
+              resolveUrl: resolveMediaUrl,
+            ),
+          )
+          .toList(),
+      categories: rawCategories
+          .whereType<Map<String, dynamic>>()
+          .map(SimpleSuggestRef.fromJson)
+          .toList(),
+      brands: rawBrands
+          .whereType<Map<String, dynamic>>()
+          .map(SimpleSuggestRef.fromJson)
+          .toList(),
+      fallbackUsed: data['fallbackUsed'] as bool? ?? false,
+    );
   }
 
   Future<List<MegaMenuNodeItem>> fetchMegaMenu(String locale) async {
@@ -806,37 +1413,10 @@ class ZyntroApiClient {
     final res = await _get('/api/v1/products?$query');
     final data = res['data'] as Map<String, dynamic>;
     final rawItems = data['items'] as List<dynamic>? ?? const [];
-    final items = rawItems.whereType<Map<String, dynamic>>().map((item) {
-      final minPrice = (item['minPrice'] as num?)?.round() ?? 0;
-      final compareAt = (item['compareAtPrice'] as num?)?.round();
-      final discountPercent = (item['discountPercent'] as num?)?.toInt() ?? 0;
-      final title = (item['name'] as String?) ?? '';
-      final catSlug = (item['categorySlug'] as String?) ?? '';
-      final avgRating = (item['averageRating'] as num?)?.toDouble() ?? 0.0;
-      return ProductModel(
-        id: (item['id'] as String?) ?? '',
-        slug: item['slug'] as String?,
-        titleEn: title,
-        titleAr: title,
-        brand: (item['brandName'] as String?) ?? '',
-        specChip: (item['shortDescription'] as String?) ??
-            (item['modelNumber'] as String?) ??
-            (item['categoryName'] as String?) ??
-            '',
-        priceEgp: minPrice,
-        oldPriceEgp: (compareAt != null && compareAt > minPrice) ? compareAt : null,
-        monthlyInstallmentEgp: minPrice <= 0 ? 0 : (minPrice / 12).round().clamp(1, 999999),
-        rating: avgRating,
-        reviewCount: (item['reviewCount'] as num?)?.toInt() ?? 0,
-        badgeEn: discountPercent > 0 ? '-$discountPercent%' : null,
-        badgeAr: discountPercent > 0 ? '-$discountPercent%' : null,
-        imageUrl: resolveMediaUrl(item['primaryImageUrl'] as String?),
-        inStock: item['inStock'] as bool? ?? true,
-        hasVariants: item['hasVariants'] as bool? ?? false,
-        hasWarranty: item['hasWarranty'] as bool? ?? false,
-        kind: hardwareKindFromCategorySlug(catSlug),
-      );
-    }).toList();
+    final items = rawItems
+        .whereType<Map<String, dynamic>>()
+        .map(_parseProductCard)
+        .toList();
 
     return PagedProductsResult(
       items: items,

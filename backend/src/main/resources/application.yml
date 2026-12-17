@@ -125,3 +125,14 @@ zyntro:
     bootstrap-enabled: ${ZYNTRO_MEDIA_BOOTSTRAP_ENABLED:true}
     orphan-cleanup-enabled: ${ZYNTRO_MEDIA_ORPHAN_CLEANUP_ENABLED:true}
     orphan-cleanup-interval-ms: 3600000
+  search:
+    enabled: ${ZYNTRO_SEARCH_ENABLED:true}
+    base-url: ${TYPESENSE_BASE_URL:http://${TYPESENSE_HOST:localhost}:${TYPESENSE_PORT:8108}}
+    api-key: ${TYPESENSE_API_KEY:}
+    collection-alias: ${TYPESENSE_COLLECTION_ALIAS:zyntro_products}
+    connect-timeout-ms: ${ZYNTRO_SEARCH_CONNECT_TIMEOUT_MS:2000}
+    read-timeout-ms: ${ZYNTRO_SEARCH_READ_TIMEOUT_MS:5000}
+    bootstrap-enabled: ${ZYNTRO_SEARCH_BOOTSTRAP_ENABLED:true}
+    rate-limit:
+      search-per-minute: ${ZYNTRO_SEARCH_RATE_LIMIT_PER_MINUTE:120}
+      suggest-per-minute: ${ZYNTRO_SEARCH_SUGGEST_RATE_LIMIT_PER_MINUTE:180}

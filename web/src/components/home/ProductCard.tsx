@@ -6,9 +6,36 @@ import { Heart, ShieldCheck, Star } from "lucide-react";
 import { ProductItem } from "@/data/catalog";
 import { useApp } from "@/context/AppContext";
 import { TechIllustration } from "@/components/ui/TechIllustration";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { formatPrice, formatRating } from "@/lib/format";
+
+function computeSavingsBadgeLabel(
+  product: ProductItem,
+  locale: "en" | "ar",
+  currency: string
+): string | null {
+  const pctMatch = product.discountBadge?.match(/\d+/);
+  const pct = pctMatch ? Number(pctMatch[0]) : 0;
+
+  let savedAmount = 0;
+  if (product.oldPriceEgp && product.oldPriceEgp > product.priceEgp) {
+    const rawDiff = Math.round(product.oldPriceEgp - product.priceEgp);
+    const rawPct = Math.round((rawDiff / product.oldPriceEgp) * 100);
+    if (pct > 0 && product.hasVariants && rawPct > pct + 2) {
+      savedAmount = Math.round((product.oldPriceEgp * pct) / 100);
+    } else {
+      savedAmount = rawDiff;
+    }
+  } else if (pct > 0 && pct < 100 && product.priceEgp > 0) {
+    savedAmount = Math.round((product.priceEgp * pct) / (100 - pct));
+  }
+
+  if (savedAmount > 0) {
+    const formatted = formatPrice(savedAmount);
+    return locale === "ar" ? `وفّر ${formatted} ${currency}` : `Save ${formatted} ${currency}`;
+  }
+  return product.discountBadge ? product.discountBadge.replace(/^-/, "") : null;
+}
 
 export function ProductCard({ product }: { product: ProductItem }) {
   const { t, locale, addToCart } = useApp();
@@ -30,58 +57,88 @@ export function ProductCard({ product }: { product: ProductItem }) {
   const title = product.title ?? product.titleEn;
   const inStock = product.inStock !== false;
   const href = product.slug ? `/products/${encodeURIComponent(product.slug)}` : null;
+  const savingsLabel = computeSavingsBadgeLabel(product, locale, t.currency);
 
   const mediaContent = (
-    <div className="unslop-media relative flex h-44 items-center justify-center rounded-[12px] p-2.5 overflow-hidden">
-      {product.discountBadge && (
-        <div className="absolute start-2.5 top-2.5 z-10">
-          <Badge variant="accent" className="font-semibold">
-            {product.discountBadge}
-          </Badge>
-        </div>
-      )}
+    <div className="relative h-44 select-none">
+      <div className="unslop-media relative flex h-full w-full items-center justify-center overflow-hidden rounded-[12px] p-2.5">
+        {!inStock && (
+          <div className="absolute start-2.5 bottom-2.5 z-10 text-[11px] font-medium text-[var(--negative)]">
+            {t.outOfStock}
+          </div>
+        )}
 
-      {!inStock && (
-        <div className="absolute start-2.5 bottom-2.5 z-10 text-[11px] font-medium text-[var(--negative)]">
-          {t.outOfStock}
-        </div>
-      )}
-
-      <button
-        type="button"
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          setLiked((prev) => !prev);
-        }}
-        aria-label={t.ariaWishlist}
-        className="absolute end-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
-      >
-        <Heart
-          className={`h-4 w-4 ${liked ? "fill-[var(--accent)] text-[var(--accent)]" : ""}`}
-          strokeWidth={1.5}
-        />
-      </button>
-
-      {product.imageUrl && !imgFailed ? (
-        <>
-          {loadedSrc !== product.imageUrl && (
-            <div className="absolute inset-0 bg-[var(--bg-raised)] animate-pulse" />
-          )}
-          <img
-            ref={imgRef}
-            src={product.imageUrl}
-            alt={title}
-            loading="lazy"
-            onLoad={() => setLoadedSrc(product.imageUrl ?? null)}
-            onError={() => setImgFailed(true)}
-            className={`relative z-[1] h-full w-full object-contain transition-all duration-300 group-hover:scale-[1.03] ${
-              loadedSrc === product.imageUrl ? "opacity-100" : "opacity-0"
-            }`}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setLiked((prev) => !prev);
+          }}
+          aria-label={t.ariaWishlist}
+          className="absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+        >
+          <Heart
+            className={`h-4 w-4 ${liked ? "fill-[var(--accent)] text-[var(--accent)]" : ""}`}
+            strokeWidth={1.5}
           />
-        </>
-      ) : (
-        <TechIllustration kind={product.kind} className="h-32 w-32" />
+        </button>
+
+        {product.imageUrl && !imgFailed ? (
+          <>
+            {loadedSrc !== product.imageUrl && (
+              <div className="absolute inset-0 bg-[var(--bg-raised)] animate-pulse" />
+            )}
+            <img
+              ref={imgRef}
+              src={product.imageUrl}
+              alt={title}
+              loading="lazy"
+              onLoad={() => setLoadedSrc(product.imageUrl ?? null)}
+              onError={() => setImgFailed(true)}
+              className={`relative z-[1] h-full w-full object-contain transition-all duration-300 group-hover:scale-[1.03] ${
+                loadedSrc === product.imageUrl ? "opacity-100" : "opacity-0"
+              }`}
+            />
+          </>
+        ) : (
+          <TechIllustration kind={product.kind} className="h-32 w-32" />
+        )}
+      </div>
+
+      {savingsLabel && (
+        <div
+          aria-label={savingsLabel}
+          className="pointer-events-none absolute -top-1.5 -left-1.5 z-20 h-[92px] w-[92px] overflow-hidden"
+        >
+          {/* 3D folded shadow tabs tucked behind top and left edges */}
+          <span
+            aria-hidden="true"
+            className="absolute top-0 right-0 h-[6px] w-[6px] bg-[#7f1d1d]"
+            style={{ clipPath: "polygon(100% 0, 100% 100%, 0 100%)" }}
+          />
+          <span
+            aria-hidden="true"
+            className="absolute bottom-0 left-0 h-[6px] w-[6px] bg-[#7f1d1d]"
+            style={{ clipPath: "polygon(0 100%, 100% 0, 100% 100%)" }}
+          />
+          {/* 3D textured diagonal ribbon with top-left corner gap */}
+          <div
+            dir={locale === "ar" ? "rtl" : "ltr"}
+            className="absolute top-[27px] -left-[36px] flex h-[22px] w-[148px] -rotate-45 items-center justify-center px-8 text-center text-[10px] font-bold tracking-[0.01em] text-white whitespace-nowrap"
+            style={{
+              background:
+                "linear-gradient(180deg, #f87171 0%, #ef4444 16%, #dc2626 52%, #b91c1c 88%, #991b1b 100%)",
+              boxShadow:
+                "inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -1px 0 rgba(0,0,0,0.35), 0 4px 10px rgba(127,29,29,0.42)",
+              textShadow: "0 1px 1px rgba(0,0,0,0.45)",
+              borderTop: "1px dashed rgba(255,255,255,0.35)",
+              borderBottom: "1px dashed rgba(255,255,255,0.35)",
+            }}
+          >
+            <span className="truncate">{savingsLabel}</span>
+          </div>
+        </div>
       )}
     </div>
   );

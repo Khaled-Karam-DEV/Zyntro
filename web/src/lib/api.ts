@@ -519,6 +519,150 @@ export interface AdminReview {
   updatedAt: string;
 }
 
+export type SearchSortOption =
+  | "relevance"
+  | "featured"
+  | "price_asc"
+  | "price_desc"
+  | "rating_desc"
+  | "newest";
+
+export interface FacetOption {
+  value: string;
+  label: string;
+  count: number;
+  selected: boolean;
+  level: number | null;
+}
+
+export interface PriceRangeFacet {
+  min: number | null;
+  max: number | null;
+  selectedMin: number | null;
+  selectedMax: number | null;
+}
+
+export interface SpecFacet {
+  key: string;
+  label: string;
+  group: string;
+  dataType: SpecFieldType;
+  unit: string | null;
+  options: FacetOption[];
+  minValue: number | null;
+  maxValue: number | null;
+  selectedValues: string[];
+  selectedMin: number | null;
+  selectedMax: number | null;
+}
+
+export interface SearchResolvedCategory {
+  slug: string;
+  name: string;
+  parentSlug: string | null;
+  specTemplateName: string | null;
+  inheritedFromCategorySlug: string | null;
+  hasMixedChildTemplates: boolean;
+}
+
+export interface SearchFacets {
+  categories: FacetOption[];
+  brands: FacetOption[];
+  priceRange: PriceRangeFacet;
+  inStockCount: number;
+  discountedCount: number;
+  specs: SpecFacet[];
+}
+
+export interface SearchResponse {
+  items: ProductCard[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrevious: boolean;
+  query: string;
+  sort: string;
+  searchTimeMs: number;
+  fallbackUsed: boolean;
+  resolvedCategory: SearchResolvedCategory | null;
+  facets: SearchFacets;
+}
+
+export interface SearchProductSuggestion {
+  id: string;
+  slug: string;
+  name: string;
+  brandName: string;
+  categoryName: string;
+  primaryImageUrl: string | null;
+  minPrice: number;
+  discountPercent: number | null;
+  inStock: boolean;
+}
+
+export interface SearchCategorySuggestion {
+  slug: string;
+  name: string;
+  productCount: number;
+}
+
+export interface SearchBrandSuggestion {
+  slug: string;
+  name: string;
+  productCount: number;
+}
+
+export interface SearchSuggestResponse {
+  query: string;
+  products: SearchProductSuggestion[];
+  categories: SearchCategorySuggestion[];
+  brands: SearchBrandSuggestion[];
+  fallbackUsed: boolean;
+}
+
+export interface SearchProductsParams {
+  q?: string;
+  category?: string;
+  brands?: string[];
+  minPrice?: number | null;
+  maxPrice?: number | null;
+  inStock?: boolean;
+  discounted?: boolean;
+  minRating?: number | null;
+  specValues?: Record<string, string[]>;
+  specMin?: Record<string, number>;
+  specMax?: Record<string, number>;
+  sort?: SearchSortOption | string;
+  locale: string;
+  page?: number;
+  size?: number;
+}
+
+export interface AdminSearchStatus {
+  enabled: boolean;
+  healthy: boolean;
+  aliasName: string;
+  activeCollection: string | null;
+  indexedDocuments: number;
+  mongoPublishedVisibleCount: number;
+  inSync: boolean;
+  reindexInProgress: boolean;
+  lastReindexedAt: string | null;
+  lastReindexDurationMs: number | null;
+  synonymCount: number;
+}
+
+export interface AdminSearchReindexResult {
+  collectionName: string;
+  indexedDocuments: number;
+  failedDocuments: number;
+  synonymsSeeded: number;
+  durationMs: number;
+  completedAt: string;
+}
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 if (
   typeof window !== "undefined" &&
@@ -1030,5 +1174,80 @@ export const zyntroApi = {
     request<AdminReview>(`/api/v1/admin/reviews/${encodeURIComponent(id)}/moderation`, {
       method: "PATCH",
       body: JSON.stringify({ status }),
+    }),
+
+  searchProducts: (params: SearchProductsParams, options?: { signal?: AbortSignal }) => {
+    const qs = new URLSearchParams();
+    const trimmedQ = params.q?.trim();
+    if (trimmedQ) qs.set("q", trimmedQ.slice(0, 100));
+    if (params.category && params.category !== "all") {
+      qs.set("category", params.category);
+    }
+    if (params.brands && params.brands.length > 0) {
+      for (const brand of params.brands.slice(0, 20)) {
+        const clean = brand.trim();
+        if (clean) qs.append("brand", clean);
+      }
+    }
+    if (params.minPrice !== null && params.minPrice !== undefined && Number.isFinite(params.minPrice) && params.minPrice >= 0) {
+      qs.set("minPrice", String(params.minPrice));
+    }
+    if (params.maxPrice !== null && params.maxPrice !== undefined && Number.isFinite(params.maxPrice) && params.maxPrice >= 0) {
+      qs.set("maxPrice", String(params.maxPrice));
+    }
+    if (params.inStock) qs.set("inStock", "true");
+    if (params.discounted) qs.set("discounted", "true");
+    if (params.minRating !== null && params.minRating !== undefined && Number.isFinite(params.minRating) && params.minRating > 0) {
+      qs.set("minRating", String(params.minRating));
+    }
+    if (params.specValues) {
+      for (const [key, values] of Object.entries(params.specValues)) {
+        for (const val of values) {
+          const clean = val.trim();
+          if (clean) qs.append(`spec.${key}`, clean);
+        }
+      }
+    }
+    if (params.specMin) {
+      for (const [key, num] of Object.entries(params.specMin)) {
+        if (Number.isFinite(num)) qs.set(`specMin.${key}`, String(num));
+      }
+    }
+    if (params.specMax) {
+      for (const [key, num] of Object.entries(params.specMax)) {
+        if (Number.isFinite(num)) qs.set(`specMax.${key}`, String(num));
+      }
+    }
+    if (params.sort) qs.set("sort", params.sort);
+    qs.set("locale", params.locale);
+    qs.set("page", String(params.page ?? 0));
+    qs.set("size", String(params.size ?? 12));
+    return request<SearchResponse>(`/api/v1/search?${qs.toString()}`, {
+      signal: options?.signal,
+    });
+  },
+
+  searchSuggest: (
+    params: { q: string; locale: string; limit?: number },
+    options?: { signal?: AbortSignal }
+  ) => {
+    const qs = new URLSearchParams();
+    qs.set("q", params.q.trim().slice(0, 100));
+    qs.set("locale", params.locale);
+    qs.set("limit", String(params.limit ?? 6));
+    return request<SearchSuggestResponse>(`/api/v1/search/suggest?${qs.toString()}`, {
+      signal: options?.signal,
+    });
+  },
+
+  adminGetSearchStatus: () => request<AdminSearchStatus>("/api/v1/admin/search/status"),
+
+  adminReindexSearch: () =>
+    request<AdminSearchReindexResult>("/api/v1/admin/search/reindex", {
+      method: "POST",
+      signal:
+        typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+          ? AbortSignal.timeout(60000)
+          : undefined,
     }),
 };

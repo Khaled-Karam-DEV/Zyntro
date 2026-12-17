@@ -11,7 +11,9 @@ import com.zyntro.api.catalog.dto.CatalogValidationSupport;
 import com.zyntro.api.catalog.repository.BrandRepository;
 import com.zyntro.api.catalog.repository.CategoryRepository;
 import com.zyntro.api.common.exception.AppException;
-import lombok.RequiredArgsConstructor;
+import com.zyntro.api.search.sync.SearchSyncEvents.BrandSearchSyncEvent;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -24,13 +26,37 @@ import java.util.Set;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 public class CatalogBrandService {
 
     private final BrandRepository brandRepository;
     private final CategoryRepository categoryRepository;
     private final CatalogCacheService cacheService;
     private final CatalogProductUsageChecker productUsageChecker;
+    private final ApplicationEventPublisher eventPublisher;
+
+    public CatalogBrandService(
+            BrandRepository brandRepository,
+            CategoryRepository categoryRepository,
+            CatalogCacheService cacheService,
+            CatalogProductUsageChecker productUsageChecker
+    ) {
+        this(brandRepository, categoryRepository, cacheService, productUsageChecker, null);
+    }
+
+    @Autowired
+    public CatalogBrandService(
+            BrandRepository brandRepository,
+            CategoryRepository categoryRepository,
+            CatalogCacheService cacheService,
+            CatalogProductUsageChecker productUsageChecker,
+            @Autowired(required = false) ApplicationEventPublisher eventPublisher
+    ) {
+        this.brandRepository = brandRepository;
+        this.categoryRepository = categoryRepository;
+        this.cacheService = cacheService;
+        this.productUsageChecker = productUsageChecker;
+        this.eventPublisher = eventPublisher;
+    }
 
     public List<BrandDto> getActiveBrands(String rawCategorySlug, String rawLocale) {
         String locale = CatalogValidationSupport.normalizeLocale(rawLocale);
@@ -133,6 +159,9 @@ public class CatalogBrandService {
 
         BrandDocument saved = brandRepository.save(existing);
         cacheService.evictAll();
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new BrandSearchSyncEvent(saved.getId()));
+        }
         return AdminBrandDto.from(saved);
     }
 

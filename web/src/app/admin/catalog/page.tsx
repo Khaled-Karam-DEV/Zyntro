@@ -12,9 +12,10 @@ import { BrandsManager } from "@/components/admin/BrandsManager";
 import { SpecTemplatesManager } from "@/components/admin/SpecTemplatesManager";
 import { ProductsManager } from "@/components/admin/ProductsManager";
 import { ReviewsManager } from "@/components/admin/ReviewsManager";
+import { SearchIndexManager } from "@/components/admin/SearchIndexManager";
 import { extractErrorMessage } from "@/components/admin/adminStyles";
 
-type AdminTab = "categories" | "brands" | "templates" | "products" | "reviews";
+type AdminTab = "categories" | "brands" | "templates" | "products" | "reviews" | "search";
 
 export default function AdminCatalogPage() {
   const { user, authReady } = useApp();
@@ -93,7 +94,7 @@ export default function AdminCatalogPage() {
                   Manage 3-level category trees, official hardware brands, dynamic spec templates, products, and reviews.
                 </p>
               </div>
-              <div className="flex rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-raised)] p-1 gap-1">
+              <div className="flex flex-wrap rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-raised)] p-1 gap-1">
                 {(
                   [
                     ["categories", "Categories"],
@@ -101,6 +102,7 @@ export default function AdminCatalogPage() {
                     ["templates", "Spec Templates"],
                     ["products", "Products"],
                     ["reviews", "Reviews"],
+                    ["search", "Search Index"],
                   ] as const
                 ).map(([key, label]) => (
                   <button
@@ -155,8 +157,10 @@ export default function AdminCatalogPage() {
                 templates={templates}
                 onFeedback={handleFeedback}
               />
-            ) : (
+            ) : tab === "reviews" ? (
               <ReviewsManager onFeedback={handleFeedback} />
+            ) : (
+              <SearchIndexManager onFeedback={handleFeedback} />
             )}
           </>
         )}

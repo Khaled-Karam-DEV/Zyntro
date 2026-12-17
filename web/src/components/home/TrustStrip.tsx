@@ -16,20 +16,23 @@ export function TrustStrip() {
 
   return (
     <section className="mx-auto max-w-7xl px-4 pt-8 sm:px-6">
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {items.map((item) => {
           const Icon = item.icon;
           return (
-            <div key={item.title} className="unslop-card flex items-start gap-3.5 p-4 sm:p-5">
+            <div
+              key={item.title}
+              className="flex flex-col justify-center gap-3 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-7 min-h-[180px] sm:min-h-[200px] shadow-none"
+            >
               <Icon
-                className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent)]"
-                strokeWidth={1.75}
+                className="h-7 w-7 shrink-0 text-[var(--accent)]"
+                strokeWidth={1.6}
               />
-              <div className="min-w-0 space-y-0.5">
-                <h3 className="text-[14px] font-semibold leading-snug tracking-[-0.01em] text-[var(--text-primary)]">
+              <div className="min-w-0 space-y-1">
+                <h3 className="text-[15px] font-semibold leading-snug tracking-[-0.01em] text-[var(--text-primary)]">
                   {item.title}
                 </h3>
-                <p className="text-[13px] font-normal leading-[18px] text-[var(--text-secondary)]">
+                <p className="text-[13px] font-normal leading-relaxed text-[var(--text-secondary)]">
                   {item.desc}
                 </p>
               </div>

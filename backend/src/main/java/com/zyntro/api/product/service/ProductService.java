@@ -48,6 +48,7 @@ import com.zyntro.api.product.dto.ProductVariantRequest;
 import com.zyntro.api.product.dto.ProductWarrantyRequest;
 import com.zyntro.api.product.dto.VariantOptionRequest;
 import com.zyntro.api.product.repository.ProductRepository;
+import com.zyntro.api.search.sync.SearchSyncEvents.ProductSearchSyncEvent;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -369,6 +370,9 @@ public class ProductService {
         ProductDocument saved = productRepository.save(doc);
         refreshAffectedProductCounts(Set.of(category.getId()), Set.of(brand.getId()));
         cacheService.evictAll();
+        if (saved.getStatus() == ProductStatus.PUBLISHED) {
+            publishProductSearchSyncEvent(saved.getId());
+        }
         return AdminProductDto.from(saved);
     }
 
@@ -444,6 +448,7 @@ public class ProductService {
         refreshAffectedProductCounts(affectedCats, affectedBrands);
 
         cacheService.evictAll();
+        publishProductSearchSyncEvent(saved.getId());
         return AdminProductDto.from(saved);
     }
 
@@ -479,6 +484,7 @@ public class ProductService {
 
         refreshAffectedProductCounts(Set.of(existing.getCategoryId()), Set.of(existing.getBrandId()));
         cacheService.evictAll();
+        publishProductSearchSyncEvent(saved.getId());
         return AdminProductDto.from(saved);
     }
 
@@ -505,6 +511,13 @@ public class ProductService {
         }
     }
 
+    private void publishProductSearchSyncEvent(String productId) {
+        if (eventPublisher == null || productId == null) {
+            return;
+        }
+        eventPublisher.publishEvent(new ProductSearchSyncEvent(productId));
+    }
+
     public void updateRatingSummaryAtomically(String productId, RatingSummary summary) {
         mongoTemplate.updateFirst(
                 Query.query(Criteria.where("_id").is(productId)),
@@ -512,6 +525,7 @@ public class ProductService {
                 ProductDocument.class
         );
         cacheService.evictAll();
+        publishProductSearchSyncEvent(productId);
     }
 
     private PagedResponse<ProductCardDto> loadPublishedProducts(

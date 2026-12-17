@@ -11,6 +11,15 @@ class ZyntroCategoryCard extends StatelessWidget {
     required this.onTap,
   });
 
+  static const Set<String> _studioImageSlugs = {
+    'phones',
+    'laptops',
+    'tvs',
+    'appliances',
+    'audio',
+    'gaming',
+  };
+
   final CategoryModel category;
   final bool isArabic;
   final VoidCallback onTap;
@@ -20,13 +29,16 @@ class ZyntroCategoryCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final surface = Theme.of(context).cardColor;
     final muted = isDark ? ZyntroColors.darkMuted : ZyntroColors.lightMuted;
+    final assetPath = _studioImageSlugs.contains(category.id)
+        ? 'assets/images/categories/${category.id}.jpg'
+        : null;
 
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(ZyntroRadii.card),
       child: Container(
         width: 144,
-        padding: const EdgeInsetsDirectional.all(12),
+        padding: const EdgeInsetsDirectional.all(10),
         decoration: BoxDecoration(
           color: surface,
           borderRadius: BorderRadius.circular(ZyntroRadii.card),
@@ -35,20 +47,33 @@ class ZyntroCategoryCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              '${category.count} ${isArabic ? 'منتج' : 'items'}',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: muted,
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  width: double.infinity,
+                  color: const Color(0xFFF1F4F8),
+                  child: assetPath != null
+                      ? Image.asset(
+                          assetPath,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Center(
+                            child: ZyntroHardwareIcon(
+                              kind: category.kind,
+                              size: 36,
+                            ),
+                          ),
+                        )
+                      : Center(
+                          child: ZyntroHardwareIcon(
+                            kind: category.kind,
+                            size: 36,
+                          ),
+                        ),
+                ),
               ),
             ),
-            Center(
-              child: ZyntroHardwareIcon(
-                kind: category.kind,
-                size: 32,
-              ),
-            ),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(

@@ -11,7 +11,9 @@ import com.zyntro.api.catalog.dto.SpecTemplateRequest;
 import com.zyntro.api.catalog.repository.CategoryRepository;
 import com.zyntro.api.catalog.repository.SpecTemplateRepository;
 import com.zyntro.api.common.exception.AppException;
-import lombok.RequiredArgsConstructor;
+import com.zyntro.api.search.sync.SearchSyncEvents.SpecTemplateSearchSyncEvent;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -20,13 +22,37 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 public class SpecTemplateService {
 
     private final SpecTemplateRepository specTemplateRepository;
     private final CategoryRepository categoryRepository;
     private final SpecValidationService specValidationService;
     private final CatalogCacheService cacheService;
+    private final ApplicationEventPublisher eventPublisher;
+
+    public SpecTemplateService(
+            SpecTemplateRepository specTemplateRepository,
+            CategoryRepository categoryRepository,
+            SpecValidationService specValidationService,
+            CatalogCacheService cacheService
+    ) {
+        this(specTemplateRepository, categoryRepository, specValidationService, cacheService, null);
+    }
+
+    @Autowired
+    public SpecTemplateService(
+            SpecTemplateRepository specTemplateRepository,
+            CategoryRepository categoryRepository,
+            SpecValidationService specValidationService,
+            CatalogCacheService cacheService,
+            @Autowired(required = false) ApplicationEventPublisher eventPublisher
+    ) {
+        this.specTemplateRepository = specTemplateRepository;
+        this.categoryRepository = categoryRepository;
+        this.specValidationService = specValidationService;
+        this.cacheService = cacheService;
+        this.eventPublisher = eventPublisher;
+    }
 
     public List<SpecTemplateDto> getActiveTemplates(String rawLocale) {
         String locale = CatalogValidationSupport.normalizeLocale(rawLocale);
@@ -134,6 +160,9 @@ public class SpecTemplateService {
 
         SpecTemplateDocument saved = specTemplateRepository.save(existing);
         cacheService.evictAll();
+        if (fieldsModified && eventPublisher != null) {
+            eventPublisher.publishEvent(new SpecTemplateSearchSyncEvent(saved.getId()));
+        }
         return AdminSpecTemplateDto.from(saved);
     }
 

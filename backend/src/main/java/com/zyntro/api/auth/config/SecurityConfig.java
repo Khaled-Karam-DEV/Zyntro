@@ -55,7 +55,9 @@ public class SecurityConfig {
                                 "/api/v1/categories/**",
                                 "/api/v1/catalog/**",
                                 "/api/v1/products",
-                                "/api/v1/products/**"
+                                "/api/v1/products/**",
+                                "/api/v1/search",
+                                "/api/v1/search/**"
                         ).permitAll()
                         .requestMatchers(
                                 "/api/v1/health",

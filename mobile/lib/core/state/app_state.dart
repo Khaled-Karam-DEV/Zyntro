@@ -27,6 +27,7 @@ class AppState extends ChangeNotifier {
   int _navIndex = 0;
   String _selectedCategorySlug = 'all';
   String _searchQuery = '';
+  final List<String> _recentSearches = <String>[];
   UserSession? _session;
 
   ThemeMode get themeMode => _themeMode;
@@ -37,6 +38,7 @@ class AppState extends ChangeNotifier {
   int get navIndex => _navIndex;
   String get selectedCategorySlug => _selectedCategorySlug;
   String get searchQuery => _searchQuery;
+  List<String> get recentSearches => List.unmodifiable(_recentSearches);
   UserSession? get session => _session;
 
   void toggleTheme() {
@@ -68,6 +70,29 @@ class AppState extends ChangeNotifier {
 
   void setSearchQuery(String query) {
     _searchQuery = query;
+    notifyListeners();
+  }
+
+  void addRecentSearch(String query) {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return;
+    _recentSearches.removeWhere((item) => item.toLowerCase() == trimmed.toLowerCase());
+    _recentSearches.insert(0, trimmed);
+    if (_recentSearches.length > 6) {
+      _recentSearches.removeRange(6, _recentSearches.length);
+    }
+    notifyListeners();
+  }
+
+  void removeRecentSearch(String query) {
+    if (_recentSearches.remove(query)) {
+      notifyListeners();
+    }
+  }
+
+  void clearRecentSearches() {
+    if (_recentSearches.isEmpty) return;
+    _recentSearches.clear();
     notifyListeners();
   }
 

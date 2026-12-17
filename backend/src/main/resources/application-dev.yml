@@ -13,3 +13,5 @@ zyntro:
       provider: ${ZYNTRO_SMS_PROVIDER:mock}
   media:
     secret-key: ${MINIO_PASSWORD:zyntro_dev_password}
+  search:
+    api-key: ${TYPESENSE_API_KEY:zyntro_dev_search_key}

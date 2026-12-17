@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Search,
   ShoppingCart,
   User,
   Sun,
@@ -17,6 +16,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { BrandMark } from "@/components/ui/BrandMark";
+import { SearchBar } from "@/components/search/SearchBar";
 
 export function Navbar() {
   const pathname = usePathname();
@@ -27,8 +27,6 @@ export function Navbar() {
     toggleLocale,
     t,
     cartCount,
-    searchQuery,
-    setSearchQuery,
     megaMenuNodes,
     user,
   } = useApp();
@@ -107,12 +105,9 @@ export function Navbar() {
                           <Link
                             href={`/categories?dept=${encodeURIComponent(dept.slug)}`}
                             onClick={() => setMegaMenuOpen(false)}
-                            className="flex items-center justify-between text-xs font-medium text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors"
+                            className="flex items-center text-xs font-medium text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors"
                           >
                             <span className="truncate">{dept.name}</span>
-                            <span className="font-mono-tabular text-[11px] font-normal text-[var(--text-muted)]">
-                              {dept.itemCount}
-                            </span>
                           </Link>
                           {dept.children.length > 0 && (
                             <ul className="space-y-1">
@@ -151,18 +146,8 @@ export function Navbar() {
           </nav>
 
           {/* Compact Search Bar (Desktop & Tablet) */}
-          <div className="hidden md:flex flex-1 max-w-sm relative">
-            <Search
-              className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]"
-              strokeWidth={1.5}
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t.searchPlaceholder}
-              className="h-9 w-full rounded-full bg-[var(--bg-raised)] ps-9 pe-3 text-sm font-normal text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition-colors"
-            />
+          <div className="hidden md:block flex-1 max-w-md">
+            <SearchBar />
           </div>
 
           {/* Action Controls */}
@@ -234,19 +219,7 @@ export function Navbar() {
 
         {/* Mobile Search */}
         <div className="md:hidden px-4 pb-3">
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]"
-              strokeWidth={1.5}
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t.searchPlaceholder}
-              className="h-9 w-full rounded-full bg-[var(--bg-raised)] ps-9 pe-3 text-sm font-normal text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition-colors"
-            />
-          </div>
+          <SearchBar onNavigate={() => setMobileOpen(false)} />
         </div>
 
         {/* Mobile Navigation Drawer */}

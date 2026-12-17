@@ -17,7 +17,9 @@ import com.zyntro.api.catalog.dto.SpecValidationResultDto;
 import com.zyntro.api.catalog.repository.CategoryRepository;
 import com.zyntro.api.catalog.repository.SpecTemplateRepository;
 import com.zyntro.api.common.exception.AppException;
-import lombok.RequiredArgsConstructor;
+import com.zyntro.api.search.sync.SearchSyncEvents.CategorySearchSyncEvent;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -33,7 +35,6 @@ import java.util.Set;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 public class CatalogCategoryService {
 
     private static final int MAX_DEPTH = 3;
@@ -44,6 +45,45 @@ public class CatalogCategoryService {
     private final SpecValidationService specValidationService;
     private final CatalogCacheService cacheService;
     private final CatalogProductUsageChecker productUsageChecker;
+    private final ApplicationEventPublisher eventPublisher;
+
+    public CatalogCategoryService(
+            CategoryRepository categoryRepository,
+            SpecTemplateRepository specTemplateRepository,
+            CatalogBrandService brandService,
+            SpecValidationService specValidationService,
+            CatalogCacheService cacheService,
+            CatalogProductUsageChecker productUsageChecker
+    ) {
+        this(
+                categoryRepository,
+                specTemplateRepository,
+                brandService,
+                specValidationService,
+                cacheService,
+                productUsageChecker,
+                null
+        );
+    }
+
+    @Autowired
+    public CatalogCategoryService(
+            CategoryRepository categoryRepository,
+            SpecTemplateRepository specTemplateRepository,
+            CatalogBrandService brandService,
+            SpecValidationService specValidationService,
+            CatalogCacheService cacheService,
+            CatalogProductUsageChecker productUsageChecker,
+            @Autowired(required = false) ApplicationEventPublisher eventPublisher
+    ) {
+        this.categoryRepository = categoryRepository;
+        this.specTemplateRepository = specTemplateRepository;
+        this.brandService = brandService;
+        this.specValidationService = specValidationService;
+        this.cacheService = cacheService;
+        this.productUsageChecker = productUsageChecker;
+        this.eventPublisher = eventPublisher;
+    }
 
     public List<CategoryTreeNodeDto> getCategoryTree(String rawLocale) {
         String locale = CatalogValidationSupport.normalizeLocale(rawLocale);
@@ -224,6 +264,7 @@ public class CatalogCategoryService {
             productUsageChecker.onCategoryReparented(saved.getId(), affectedAncestorIds);
         }
         cacheService.evictAll();
+        publishCategorySearchSyncEvent(saved.getId());
         return AdminCategoryDto.from(saved);
     }
 
@@ -250,7 +291,14 @@ public class CatalogCategoryService {
         }
 
         cacheService.evictAll();
+        publishCategorySearchSyncEvent(saved.getId());
         return AdminCategoryDto.from(saved);
+    }
+
+    private void publishCategorySearchSyncEvent(String categoryId) {
+        if (eventPublisher != null && categoryId != null) {
+            eventPublisher.publishEvent(new CategorySearchSyncEvent(categoryId));
+        }
     }
 
     public void deleteCategory(String id) {

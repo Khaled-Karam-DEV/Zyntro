@@ -4,9 +4,10 @@ import React from "react";
 import Link from "next/link";
 import { useApp } from "@/context/AppContext";
 import { BrandMark } from "@/components/ui/BrandMark";
+import { PaymentLogos } from "@/components/ui/PaymentLogos";
 
 export function Footer() {
-  const { t } = useApp();
+  const { locale, t } = useApp();
 
   return (
     <footer className="mt-16 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
@@ -72,16 +73,7 @@ export function Footer() {
 
         <div>
           <h3 className="text-sm font-medium text-[var(--text-primary)]">{t.footerPayments}</h3>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {["Visa", "Mastercard", "Meeza", "ValU 0%", "COD"].map((method) => (
-              <span
-                key={method}
-                className="rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-raised)] px-2.5 py-1 text-xs font-normal text-[var(--text-secondary)]"
-              >
-                {method}
-              </span>
-            ))}
-          </div>
+          <PaymentLogos locale={locale} />
         </div>
       </div>
 

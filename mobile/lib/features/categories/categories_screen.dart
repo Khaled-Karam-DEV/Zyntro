@@ -8,6 +8,10 @@ import '../../shared/widgets/staggered_fade_in.dart';
 import '../../shared/widgets/zyntro_product_card.dart';
 import '../../shared/widgets/zyntro_skeleton.dart';
 import '../products/product_detail_screen.dart';
+import '../search/active_filter_chips.dart';
+import '../search/dynamic_filter_sheet.dart';
+import '../search/search_fallback.dart';
+import '../search/search_screen.dart';
 
 class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({
@@ -33,14 +37,18 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   List<ProductModel> _items = const [];
   List<CatalogBrandItem> _brands = const [];
   CatalogCategoryDetail? _categoryDetail;
-  String? _selectedBrandSlug;
+  SearchResultModel? _searchResult;
+  SearchFilterParams _filters = const SearchFilterParams(
+    sort: 'featured',
+    size: _pageSize,
+  );
   String _selectedSlug = 'all';
-  String _sort = 'featured';
   int _page = 0;
   int _totalPages = 1;
   int _totalItems = 0;
   int _requestSeq = 0;
   bool _loading = true;
+  bool _usedSearchEndpoint = false;
   bool _usingFallback = false;
   String? _lastLocale;
 
@@ -51,6 +59,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     _api = widget.apiClient ?? ZyntroApiClient();
     _lastLocale = widget.appState.locale.languageCode;
     _selectedSlug = widget.appState.selectedCategorySlug;
+    _filters = _filters.copyWith(locale: _lastLocale);
     _loadMenuAndItems();
   }
 
@@ -62,12 +71,20 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     if (currentLocale != _lastLocale) {
       _lastLocale = currentLocale;
       _selectedSlug = incomingSlug;
-      _selectedBrandSlug = null;
+      _filters = SearchFilterParams(
+        sort: _filters.sort,
+        locale: currentLocale,
+        size: _pageSize,
+      );
       _page = 0;
       _loadMenuAndItems();
     } else if (incomingSlug != _selectedSlug) {
       _selectedSlug = incomingSlug;
-      _selectedBrandSlug = null;
+      _filters = SearchFilterParams(
+        sort: _filters.sort,
+        locale: currentLocale,
+        size: _pageSize,
+      );
       _page = 0;
       _loadItems();
     }
@@ -96,34 +113,18 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         .toList();
   }
 
-  PagedProductsResult _buildFallbackItems(String slug, int page) {
-    final kindBySlug = <String, List<HardwareKind>>{
-      'phones': [HardwareKind.smartphone, HardwareKind.smartwatch],
-      'laptops': [HardwareKind.laptop],
-      'tvs': [HardwareKind.tv],
-      'appliances': [HardwareKind.appliance],
-      'audio': [HardwareKind.audio, HardwareKind.speaker],
-      'gaming': [HardwareKind.gaming],
-    };
-    final activeDept = _findParentDepartment(slug);
-    final allowed =
-        slug == 'all' ? null : (kindBySlug[activeDept?.slug ?? slug]);
-    final filtered = allowed == null
-        ? mockProducts
-        : mockProducts.where((p) => allowed.contains(p.kind)).toList();
-    final totalPages =
-        filtered.isEmpty ? 1 : ((filtered.length - 1) ~/ _pageSize) + 1;
-    final safePage = page.clamp(0, totalPages - 1);
-    final start = safePage * _pageSize;
-    final end = (start + _pageSize).clamp(0, filtered.length);
-    return PagedProductsResult(
-      items: filtered.sublist(start, end),
-      page: safePage,
+  SearchResultModel _buildFallbackResult(String slug, int page) {
+    final params = _filters.copyWith(
+      category: slug == 'all' ? null : slug,
+      clearCategory: slug == 'all',
+      locale: widget.appState.locale.languageCode,
+      page: page,
       size: _pageSize,
-      totalItems: filtered.length,
-      totalPages: totalPages,
-      hasNext: safePage + 1 < totalPages,
-      hasPrevious: safePage > 0,
+    );
+    return filterMockCatalog(
+      params,
+      menuNodes: _menuNodes,
+      isArabic: widget.appState.isArabic,
     );
   }
 
@@ -171,9 +172,61 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final slug = _selectedSlug;
     final seq = ++_requestSeq;
 
+    final searchParams = _filters.copyWith(
+      category: slug == 'all' ? null : slug,
+      clearCategory: slug == 'all',
+      locale: locale,
+      page: _page,
+      size: _pageSize,
+    );
+
     setState(() => _loading = true);
 
-    // Fetch live MongoDB brands & resolved spec template alongside items without blocking offline fallback.
+    try {
+      final result = await _api.searchProducts(searchParams);
+      if (!mounted || seq != _requestSeq) return;
+      setState(() {
+        _searchResult = result;
+        _items = result.items;
+        _categoryDetail = null;
+        _usedSearchEndpoint = true;
+        _usingFallback = false;
+        _totalPages = result.totalPages < 1 ? 1 : result.totalPages;
+        _totalItems = result.totalItems;
+        _loading = false;
+      });
+      return;
+    } on ApiException catch (ex) {
+      if (ex.errorCode == 'NETWORK_ERROR' || ex.errorCode == 'NETWORK_TIMEOUT') {
+        if (!mounted || seq != _requestSeq) return;
+        final fallback = _buildFallbackResult(slug, _page);
+        setState(() {
+          _searchResult = fallback;
+          _items = fallback.items;
+          _usedSearchEndpoint = false;
+          _usingFallback = true;
+          _totalPages = fallback.totalPages;
+          _totalItems = fallback.totalItems;
+          _loading = false;
+        });
+        return;
+      }
+    } catch (_) {
+      if (!mounted || seq != _requestSeq) return;
+      final fallback = _buildFallbackResult(slug, _page);
+      setState(() {
+        _searchResult = fallback;
+        _items = fallback.items;
+        _usedSearchEndpoint = false;
+        _usingFallback = true;
+        _totalPages = fallback.totalPages;
+        _totalItems = fallback.totalItems;
+        _loading = false;
+      });
+      return;
+    }
+
+    // Backward-compatible fallback for servers/mocks without /api/v1/search.
     unawaited(_loadCatalogMetadata(slug, locale, seq));
 
     try {
@@ -181,8 +234,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       try {
         result = await _api.fetchProducts(
           categorySlug: slug == 'all' ? null : slug,
-          brandSlug: _selectedBrandSlug,
-          sort: _sort,
+          brandSlug: _filters.brands.isNotEmpty ? _filters.brands.first : null,
+          discounted: _filters.discounted ? true : null,
+          sort: _filters.effectiveSort,
           locale: locale,
           page: _page,
           size: _pageSize,
@@ -197,7 +251,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       }
       if (!mounted || seq != _requestSeq) return;
       setState(() {
+        _searchResult = null;
         _items = result.items;
+        _usedSearchEndpoint = false;
         _usingFallback = false;
         _totalPages = result.totalPages < 1 ? 1 : result.totalPages;
         _totalItems = result.totalItems;
@@ -205,9 +261,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       });
     } catch (_) {
       if (!mounted || seq != _requestSeq) return;
-      final fallback = _buildFallbackItems(slug, _page);
+      final fallback = _buildFallbackResult(slug, _page);
       setState(() {
+        _searchResult = fallback;
         _items = fallback.items;
+        _usedSearchEndpoint = false;
         _usingFallback = true;
         _totalPages = fallback.totalPages;
         _totalItems = fallback.totalItems;
@@ -236,20 +294,125 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     });
   }
 
+  SearchFacetsModel _effectiveFacets() {
+    if (_usedSearchEndpoint && _searchResult != null) {
+      return _searchResult!.facets;
+    }
+    if (_usingFallback && _searchResult != null) {
+      return _searchResult!.facets;
+    }
+    final brandOptions = _brands
+        .map(
+          (b) => FacetOptionModel(
+            value: b.slug,
+            label: b.name,
+            count: 0,
+            selected: _filters.brands.contains(b.slug),
+          ),
+        )
+        .toList();
+    final templateFields =
+        _categoryDetail?.resolvedSpecTemplate?.fields ?? const <CatalogSpecField>[];
+    final specs = templateFields
+        .where((f) => f.filterable)
+        .map(
+          (f) => SpecFacetModel(
+            key: f.key,
+            label: f.label,
+            dataType: f.dataType,
+            unit: f.unit,
+          ),
+        )
+        .toList();
+    return SearchFacetsModel(brands: brandOptions, specs: specs);
+  }
+
+  List<FacetOptionModel> _effectiveBrandOptions() {
+    final List<FacetOptionModel> base;
+    if (_usedSearchEndpoint && _searchResult != null) {
+      base = _searchResult!.facets.brands;
+    } else if (_brands.isNotEmpty) {
+      base = _brands
+          .map(
+            (b) => FacetOptionModel(
+              value: b.slug,
+              label: b.name,
+              count: 0,
+              selected: _filters.brands.contains(b.slug),
+            ),
+          )
+          .toList();
+    } else if (_usingFallback && _searchResult != null) {
+      base = _searchResult!.facets.brands;
+    } else {
+      base = const [];
+    }
+    if (_filters.brands.isEmpty) return base;
+    final existingValues = base.map((b) => b.value).toSet();
+    return [
+      ...base,
+      for (final slug in _filters.brands)
+        if (!existingValues.contains(slug))
+          FacetOptionModel(value: slug, label: slug, count: 0, selected: true),
+    ];
+  }
+
   void _selectSlug(String slug) {
-    if (_selectedSlug == slug && _page == 0 && _selectedBrandSlug == null) return;
+    if (_selectedSlug == slug && _page == 0 && _filters.activeFilterCount == 0) return;
     widget.appState.setSelectedCategorySlug(slug);
     setState(() {
       _selectedSlug = slug;
-      _selectedBrandSlug = null;
+      _filters = SearchFilterParams(
+        sort: _filters.sort,
+        locale: widget.appState.locale.languageCode,
+        size: _pageSize,
+      );
       _page = 0;
     });
     _loadItems();
   }
 
+  void _updateFilters(SearchFilterParams next) {
+    setState(() {
+      _filters = next;
+      _page = next.page;
+    });
+    _loadItems();
+  }
+
+  Future<void> _openFilterSheet() async {
+    final updated = await showDynamicFilterSheet(
+      context: context,
+      initialParams: _filters.copyWith(
+        category: _selectedSlug == 'all' ? null : _selectedSlug,
+        clearCategory: _selectedSlug == 'all',
+      ),
+      facets: _effectiveFacets(),
+      isArabic: widget.appState.isArabic,
+      showCategories: false,
+    );
+    if (!mounted || updated == null) return;
+    _updateFilters(updated.copyWith(page: 0));
+  }
+
+  void _openSearchScreen() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SearchScreen(
+          appState: widget.appState,
+          apiClient: _api,
+          initialCategorySlug: _selectedSlug == 'all' ? null : _selectedSlug,
+        ),
+      ),
+    );
+  }
+
   void _goToPage(int nextPage) {
     if (nextPage < 0 || nextPage >= _totalPages) return;
-    setState(() => _page = nextPage);
+    setState(() {
+      _page = nextPage;
+      _filters = _filters.copyWith(page: nextPage);
+    });
     _loadItems();
   }
 
@@ -261,18 +424,56 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final accent = isDark ? ZyntroColors.primaryDark : ZyntroColors.primary;
     final raised = isDark ? ZyntroColors.darkRaised : ZyntroColors.lightRaised;
     final activeDept = _findParentDepartment(_selectedSlug);
-    final selectedBrand = _brands
-        .where((b) => b.slug == _selectedBrandSlug)
-        .cast<CatalogBrandItem?>()
-        .firstWhere((_) => true, orElse: () => null);
-    final displayedItems = (_usingFallback && selectedBrand != null)
+    final brandOptions = _effectiveBrandOptions();
+    final facets = _effectiveFacets();
+    final activeFilterCount = _filters.activeFilterCount;
+
+    final displayedItems = (!_usedSearchEndpoint && !_usingFallback)
         ? _items.where((p) {
-            final brandLower = p.brand.toLowerCase();
-            return brandLower == selectedBrand.slug.toLowerCase() ||
-                brandLower == selectedBrand.name.toLowerCase();
+            if (_filters.brands.isNotEmpty) {
+              final brandLower = p.brand.toLowerCase();
+              final matchesBrand = _filters.brands.any((slug) {
+                if (brandLower == slug.toLowerCase()) return true;
+                for (final b in brandOptions) {
+                  if (b.value == slug && brandLower == b.label.toLowerCase()) {
+                    return true;
+                  }
+                }
+                return false;
+              });
+              if (!matchesBrand) return false;
+            }
+            if (_filters.minPrice != null && p.priceEgp < _filters.minPrice!) {
+              return false;
+            }
+            if (_filters.maxPrice != null && p.priceEgp > _filters.maxPrice!) {
+              return false;
+            }
+            if (_filters.inStock && !p.inStock) {
+              return false;
+            }
+            if (_filters.discounted &&
+                (p.oldPriceEgp == null || p.oldPriceEgp! <= p.priceEgp)) {
+              return false;
+            }
+            if (_filters.minRating != null && p.rating < _filters.minRating!) {
+              return false;
+            }
+            return true;
           }).toList()
         : _items;
-    final specTemplate = _categoryDetail?.resolvedSpecTemplate;
+
+    final specTemplateName = _usedSearchEndpoint
+        ? _searchResult?.resolvedCategory?.specTemplateName
+        : _categoryDetail?.resolvedSpecTemplate?.name;
+    final specPreviewItems = <String>[
+      if (_usedSearchEndpoint && _searchResult != null && _searchResult!.facets.specs.isNotEmpty)
+        for (final s in _searchResult!.facets.specs.take(6))
+          s.unit == null ? s.label : '${s.label} (${s.unit})'
+      else if (_categoryDetail?.resolvedSpecTemplate != null)
+        for (final f in _categoryDetail!.resolvedSpecTemplate!.fields.take(6))
+          f.unit == null ? f.label : '${f.label} (${f.unit})',
+    ];
 
     return CustomScrollView(
       slivers: [
@@ -284,22 +485,89 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      isAr ? 'الأقسام' : 'Departments',
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: -0.3,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isAr ? 'الأقسام' : 'Departments',
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w500,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          Text(
+                            isAr ? '$_totalItems منتج' : '$_totalItems items',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: muted,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    Text(
-                      isAr ? '$_totalItems منتج' : '$_totalItems items',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: muted,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                    InkWell(
+                      key: const Key('categories_search_btn'),
+                      onTap: _openSearchScreen,
+                      borderRadius: BorderRadius.circular(ZyntroRadii.button),
+                      child: Container(
+                        height: 36,
+                        width: 36,
+                        decoration: BoxDecoration(
+                          color: raised,
+                          borderRadius: BorderRadius.circular(ZyntroRadii.button),
+                        ),
+                        child: Icon(
+                          Icons.search_rounded,
+                          size: 18,
+                          color: isDark ? ZyntroColors.darkText : ZyntroColors.lightText,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      key: const Key('categories_filter_btn'),
+                      onTap: _openFilterSheet,
+                      borderRadius: BorderRadius.circular(ZyntroRadii.button),
+                      child: Container(
+                        height: 36,
+                        padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: activeFilterCount > 0 ? accent : raised,
+                          borderRadius: BorderRadius.circular(ZyntroRadii.button),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.tune_rounded,
+                              size: 16,
+                              color: activeFilterCount > 0
+                                  ? Colors.white
+                                  : (isDark
+                                      ? ZyntroColors.darkText
+                                      : ZyntroColors.lightText),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              activeFilterCount > 0
+                                  ? '${isAr ? 'تصفية' : 'Filters'} ($activeFilterCount)'
+                                  : (isAr ? 'تصفية' : 'Filters'),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: activeFilterCount > 0
+                                    ? Colors.white
+                                    : (isDark
+                                        ? ZyntroColors.darkText
+                                        : ZyntroColors.lightText),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -362,7 +630,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                     ),
                   ),
                 ],
-                if (_brands.isNotEmpty) ...[
+                if (brandOptions.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   SizedBox(
                     height: 30,
@@ -371,31 +639,30 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                       children: [
                         _SubChipButton(
                           label: isAr ? 'كل الماركات' : 'All brands',
-                          selected: _selectedBrandSlug == null,
+                          selected: _filters.brands.isEmpty,
                           accent: accent,
                           raised: raised,
                           onTap: () {
-                            setState(() {
-                              _selectedBrandSlug = null;
-                              _page = 0;
-                            });
-                            _loadItems();
+                            _updateFilters(_filters.copyWith(brands: const [], page: 0));
                           },
                         ),
                         const SizedBox(width: 8),
-                        for (final brand in _brands) ...[
+                        for (final brand in brandOptions) ...[
                           _SubChipButton(
-                            label: brand.name,
-                            selected: _selectedBrandSlug == brand.slug,
+                            label: brand.label,
+                            selected: _filters.brands.contains(brand.value),
                             accent: accent,
                             raised: raised,
                             onTap: () {
-                              setState(() {
-                                _selectedBrandSlug =
-                                    _selectedBrandSlug == brand.slug ? null : brand.slug;
-                                _page = 0;
-                              });
-                              _loadItems();
+                              final nextBrands = List<String>.from(_filters.brands);
+                              if (nextBrands.contains(brand.value)) {
+                                nextBrands.remove(brand.value);
+                              } else {
+                                nextBrands.add(brand.value);
+                              }
+                              _updateFilters(
+                                _filters.copyWith(brands: nextBrands, page: 0),
+                              );
                             },
                           ),
                           const SizedBox(width: 8),
@@ -415,18 +682,15 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                         ('price_asc', isAr ? 'الأقل سعراً' : 'Price ↑'),
                         ('price_desc', isAr ? 'الأعلى سعراً' : 'Price ↓'),
                         ('rating_desc', isAr ? 'الأعلى تقييماً' : 'Top Rated'),
+                        ('newest', isAr ? 'الأحدث' : 'Newest'),
                       ]) ...[
                         _SubChipButton(
                           label: opt.$2,
-                          selected: _sort == opt.$1,
+                          selected: _filters.effectiveSort == opt.$1,
                           accent: accent,
                           raised: raised,
                           onTap: () {
-                            setState(() {
-                              _sort = opt.$1;
-                              _page = 0;
-                            });
-                            _loadItems();
+                            _updateFilters(_filters.copyWith(sort: opt.$1, page: 0));
                           },
                         ),
                         const SizedBox(width: 8),
@@ -434,37 +698,54 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                     ],
                   ),
                 ),
-                if (specTemplate != null && specTemplate.fields.isNotEmpty) ...[
+                if (activeFilterCount > 0) ...[
                   const SizedBox(height: 10),
-                  Text(
-                    isAr
-                        ? 'قالب المواصفات: ${specTemplate.name}'
-                        : 'Spec template: ${specTemplate.name}',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w500,
-                      color: muted,
-                    ),
+                  ActiveFilterChips(
+                    params: _filters,
+                    facets: facets,
+                    isArabic: isAr,
+                    showCategoryChip: false,
+                    onChanged: _updateFilters,
                   ),
-                  const SizedBox(height: 6),
-                  SizedBox(
-                    height: 22,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: specTemplate.fields.take(6).length,
-                      separatorBuilder: (_, _) => Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: Text('·', style: TextStyle(fontSize: 11.5, color: muted)),
-                      ),
-                      itemBuilder: (context, index) {
-                        final field = specTemplate.fields[index];
-                        return Text(
-                          field.unit == null
-                              ? field.label
-                              : '${field.label} (${field.unit})',
-                          style: TextStyle(fontSize: 11.5, color: muted),
-                        );
-                      },
+                ],
+                if (specTemplateName != null &&
+                    specTemplateName.isNotEmpty &&
+                    specPreviewItems.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  InkWell(
+                    onTap: _openFilterSheet,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isAr
+                              ? 'قالب المواصفات: $specTemplateName'
+                              : 'Spec template: $specTemplateName',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: muted,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        SizedBox(
+                          height: 22,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: specPreviewItems.length,
+                            separatorBuilder: (_, _) => Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                              child: Text('·', style: TextStyle(fontSize: 11.5, color: muted)),
+                            ),
+                            itemBuilder: (context, index) {
+                              return Text(
+                                specPreviewItems[index],
+                                style: TextStyle(fontSize: 11.5, color: muted),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
