@@ -7,7 +7,7 @@ import { ProductItem } from "@/data/catalog";
 import { useApp } from "@/context/AppContext";
 import { TechIllustration } from "@/components/ui/TechIllustration";
 import { Button } from "@/components/ui/Button";
-import { formatPrice, formatRating } from "@/lib/format";
+import { formatPrice, formatRating, sanitizeImageSrc } from "@/lib/format";
 
 function computeSavingsBadgeLabel(
   product: ProductItem,
@@ -43,16 +43,17 @@ export function ProductCard({ product }: { product: ProductItem }) {
   const [imgFailed, setImgFailed] = useState(false);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
+  const safeImageUrl = sanitizeImageSrc(product.imageUrl, "");
 
   useEffect(() => {
     setImgFailed(false);
     const img = imgRef.current;
-    if (product.imageUrl && img && img.complete && img.naturalWidth > 0) {
-      setLoadedSrc(product.imageUrl);
-    } else if (!product.imageUrl) {
+    if (safeImageUrl && img && img.complete && img.naturalWidth > 0) {
+      setLoadedSrc(safeImageUrl);
+    } else if (!safeImageUrl) {
       setLoadedSrc(null);
     }
-  }, [product.imageUrl]);
+  }, [safeImageUrl]);
 
   const title = product.title ?? product.titleEn;
   const inStock = product.inStock !== false;
@@ -84,20 +85,20 @@ export function ProductCard({ product }: { product: ProductItem }) {
           />
         </button>
 
-        {product.imageUrl && !imgFailed ? (
+        {safeImageUrl && !imgFailed ? (
           <>
-            {loadedSrc !== product.imageUrl && (
+            {loadedSrc !== safeImageUrl && (
               <div className="absolute inset-0 bg-[var(--bg-raised)] animate-pulse" />
             )}
             <img
               ref={imgRef}
-              src={product.imageUrl}
+              src={safeImageUrl}
               alt={title}
               loading="lazy"
-              onLoad={() => setLoadedSrc(product.imageUrl ?? null)}
+              onLoad={() => setLoadedSrc(safeImageUrl || null)}
               onError={() => setImgFailed(true)}
               className={`relative z-[1] h-full w-full object-contain transition-all duration-300 group-hover:scale-[1.03] ${
-                loadedSrc === product.imageUrl ? "opacity-100" : "opacity-0"
+                loadedSrc === safeImageUrl ? "opacity-100" : "opacity-0"
               }`}
             />
           </>

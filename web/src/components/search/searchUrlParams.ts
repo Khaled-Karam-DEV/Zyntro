@@ -21,6 +21,19 @@ export interface SearchUrlOptions {
   defaultSort?: SearchSortOption;
 }
 
+const VALID_SPEC_KEY = /^[a-zA-Z0-9_-]{1,64}$/;
+const FORBIDDEN_SPEC_KEYS = new Set(["__proto__", "constructor", "prototype", "toString", "valueOf"]);
+const MAX_SPEC_FILTERS = 15;
+const MAX_FILTER_NUMBER = 1_000_000_000;
+const MAX_RAW_PARAM_LENGTH = 512;
+
+export function isSafeSpecKey(key: string): boolean {
+  if (!VALID_SPEC_KEY.test(key) || FORBIDDEN_SPEC_KEYS.has(key)) {
+    return false;
+  }
+  return !(key in Object.prototype);
+}
+
 const VALID_SORTS = new Set<SearchSortOption>([
   "relevance",
   "featured",
@@ -36,7 +49,8 @@ function splitAndDedupe(rawValues: string[], maxItems?: number): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const raw of rawValues) {
-    for (const part of raw.split(",")) {
+    const bounded = raw.length > MAX_RAW_PARAM_LENGTH ? raw.slice(0, MAX_RAW_PARAM_LENGTH) : raw;
+    for (const part of bounded.split(",")) {
       const clean = part.trim();
       if (!clean || seen.has(clean)) continue;
       seen.add(clean);
@@ -76,8 +90,8 @@ export function parseSearchUrlParams(
   const category = rawCat && rawCat.toLowerCase() !== "all" ? rawCat : null;
 
   const brands = splitAndDedupe(searchParams.getAll("brand"), 20);
-  const minPrice = parseFiniteNumber(searchParams.get("minPrice"), 0);
-  const maxPrice = parseFiniteNumber(searchParams.get("maxPrice"), 0);
+  const minPrice = parseFiniteNumber(searchParams.get("minPrice"), 0, MAX_FILTER_NUMBER);
+  const maxPrice = parseFiniteNumber(searchParams.get("maxPrice"), 0, MAX_FILTER_NUMBER);
   const inStock = searchParams.get("inStock") === "true";
   const discounted = searchParams.get("discounted") === "true";
   const minRating = parseFiniteNumber(searchParams.get("minRating"), 1, 5);
@@ -87,26 +101,33 @@ export function parseSearchUrlParams(
   const specMax: Record<string, number> = {};
 
   const seenKeys = Array.from(new Set(searchParams.keys()));
+  const distinctSpecKeys = new Set<string>();
   for (const key of seenKeys) {
     if (key.startsWith("spec.")) {
       const specKey = key.slice(5).trim();
-      if (!specKey) continue;
+      if (!isSafeSpecKey(specKey)) continue;
+      if (!distinctSpecKeys.has(specKey) && distinctSpecKeys.size >= MAX_SPEC_FILTERS) continue;
       const values = splitAndDedupe(searchParams.getAll(key), 20);
       if (values.length > 0) {
+        distinctSpecKeys.add(specKey);
         specValues[specKey] = values;
       }
     } else if (key.startsWith("specMin.")) {
       const specKey = key.slice(8).trim();
-      if (!specKey) continue;
-      const num = parseFiniteNumber(searchParams.get(key));
+      if (!isSafeSpecKey(specKey)) continue;
+      if (!distinctSpecKeys.has(specKey) && distinctSpecKeys.size >= MAX_SPEC_FILTERS) continue;
+      const num = parseFiniteNumber(searchParams.get(key), -MAX_FILTER_NUMBER, MAX_FILTER_NUMBER);
       if (num !== null) {
+        distinctSpecKeys.add(specKey);
         specMin[specKey] = num;
       }
     } else if (key.startsWith("specMax.")) {
       const specKey = key.slice(8).trim();
-      if (!specKey) continue;
-      const num = parseFiniteNumber(searchParams.get(key));
+      if (!isSafeSpecKey(specKey)) continue;
+      if (!distinctSpecKeys.has(specKey) && distinctSpecKeys.size >= MAX_SPEC_FILTERS) continue;
+      const num = parseFiniteNumber(searchParams.get(key), -MAX_FILTER_NUMBER, MAX_FILTER_NUMBER);
       if (num !== null) {
+        distinctSpecKeys.add(specKey);
         specMax[specKey] = num;
       }
     }
@@ -157,10 +178,20 @@ export function serializeSearchUrlParams(
     const clean = brand.trim();
     if (clean) qs.append("brand", clean);
   }
-  if (state.minPrice !== null && Number.isFinite(state.minPrice) && state.minPrice >= 0) {
+  if (
+    state.minPrice !== null &&
+    Number.isFinite(state.minPrice) &&
+    state.minPrice >= 0 &&
+    state.minPrice <= MAX_FILTER_NUMBER
+  ) {
     qs.set("minPrice", String(state.minPrice));
   }
-  if (state.maxPrice !== null && Number.isFinite(state.maxPrice) && state.maxPrice >= 0) {
+  if (
+    state.maxPrice !== null &&
+    Number.isFinite(state.maxPrice) &&
+    state.maxPrice >= 0 &&
+    state.maxPrice <= MAX_FILTER_NUMBER
+  ) {
     qs.set("maxPrice", String(state.maxPrice));
   }
   if (state.inStock) {
@@ -169,27 +200,43 @@ export function serializeSearchUrlParams(
   if (state.discounted) {
     qs.set("discounted", "true");
   }
-  if (state.minRating !== null && Number.isFinite(state.minRating) && state.minRating >= 1) {
+  if (state.minRating !== null && Number.isFinite(state.minRating) && state.minRating >= 1 && state.minRating <= 5) {
     qs.set("minRating", String(state.minRating));
   }
 
+  const serializedSpecKeys = new Set<string>();
   for (const key of Object.keys(state.specValues).sort()) {
+    if (!isSafeSpecKey(key)) continue;
+    if (!serializedSpecKeys.has(key) && serializedSpecKeys.size >= MAX_SPEC_FILTERS) continue;
     const values = state.specValues[key];
     if (!values || values.length === 0) continue;
+    let appended = false;
     for (const val of values.slice(0, 20)) {
       const clean = val.trim();
-      if (clean) qs.append(`spec.${key}`, clean);
+      if (clean) {
+        qs.append(`spec.${key}`, clean);
+        appended = true;
+      }
+    }
+    if (appended) {
+      serializedSpecKeys.add(key);
     }
   }
   for (const key of Object.keys(state.specMin).sort()) {
+    if (!isSafeSpecKey(key)) continue;
+    if (!serializedSpecKeys.has(key) && serializedSpecKeys.size >= MAX_SPEC_FILTERS) continue;
     const num = state.specMin[key];
-    if (Number.isFinite(num)) {
+    if (Number.isFinite(num) && Math.abs(num) <= MAX_FILTER_NUMBER) {
+      serializedSpecKeys.add(key);
       qs.set(`specMin.${key}`, String(num));
     }
   }
   for (const key of Object.keys(state.specMax).sort()) {
+    if (!isSafeSpecKey(key)) continue;
+    if (!serializedSpecKeys.has(key) && serializedSpecKeys.size >= MAX_SPEC_FILTERS) continue;
     const num = state.specMax[key];
-    if (Number.isFinite(num)) {
+    if (Number.isFinite(num) && Math.abs(num) <= MAX_FILTER_NUMBER) {
+      serializedSpecKeys.add(key);
       qs.set(`specMax.${key}`, String(num));
     }
   }

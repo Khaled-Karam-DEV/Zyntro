@@ -169,4 +169,38 @@ class SearchCriteriaSupportTest {
                 null, null, null, null, null, null, new BigDecimal("5.5"), null, "en", 0, 12, null
         ));
     }
+
+    @Test
+    void rejectsScientificNotationHeapExhaustionAndOversizedFilterPayloads() {
+        assertThrows(AppException.class, () -> criteriaSupport.parseSearchRequest(
+                null, null, new BigDecimal("1E+10000000"), null, null, null, null, null, "en", 0, 12, null
+        ));
+        assertThrows(AppException.class, () -> criteriaSupport.parseSearchRequest(
+                null, null, null, new BigDecimal("1E-10000000"), null, null, null, null, "en", 0, 12, null
+        ));
+
+        ParsedSearchRequest zeroNormalized = criteriaSupport.parseSearchRequest(
+                null, null, new BigDecimal("0E-10000000"), null, null, null, null, null, "en", 0, 12, null
+        );
+        assertEquals(BigDecimal.ZERO, zeroNormalized.minPrice());
+        assertEquals("0", zeroNormalized.minPrice().toPlainString());
+
+        MultiValueMap<String, String> extremeSpecMin = new LinkedMultiValueMap<>();
+        extremeSpecMin.add("specMin.ram_gb", "1E+10000000");
+        assertThrows(AppException.class, () -> criteriaSupport.parseSearchRequest(
+                null, "phones", null, null, null, null, null, null, "en", 0, 12, extremeSpecMin
+        ));
+
+        MultiValueMap<String, String> tinySpecMax = new LinkedMultiValueMap<>();
+        tinySpecMax.add("specMax.ram_gb", "1E-10000000");
+        assertThrows(AppException.class, () -> criteriaSupport.parseSearchRequest(
+                null, "phones", null, null, null, null, null, null, "en", 0, 12, tinySpecMax
+        ));
+
+        MultiValueMap<String, String> oversizedBrandParam = new LinkedMultiValueMap<>();
+        oversizedBrandParam.add("brand", "a,".repeat(300));
+        assertThrows(AppException.class, () -> criteriaSupport.parseSearchRequest(
+                null, null, null, null, null, null, null, null, "en", 0, 12, oversizedBrandParam
+        ));
+    }
 }

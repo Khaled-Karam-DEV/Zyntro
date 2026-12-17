@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /** Shared search request parsing, category/template resolution, spec filter validation, and facet assembly. */
@@ -46,6 +47,16 @@ public class SearchCriteriaSupport {
     public static final int MAX_BRAND_FILTERS = 20;
     public static final int MAX_SPEC_FILTERS = 15;
     public static final int MAX_SPEC_VALUES_PER_FILTER = 20;
+
+    private static final int MAX_RAW_PARAM_VALUE_LENGTH = 512;
+    private static final int MAX_SPEC_KEY_LENGTH = 64;
+    private static final int MAX_BRAND_TOKEN_LENGTH = 140;
+    private static final int MAX_SPEC_TOKEN_LENGTH = 100;
+    private static final int MAX_RAW_NUMERIC_LENGTH = 20;
+    private static final int MAX_DECIMAL_PRECISION = 20;
+    private static final int MAX_DECIMAL_SCALE = 6;
+    private static final BigDecimal MAX_FILTER_NUMBER = new BigDecimal("1000000000");
+    private static final BigDecimal MIN_SPEC_NUMBER = MAX_FILTER_NUMBER.negate();
 
     private static final String SPEC_PREFIX = "spec.";
     private static final String SPEC_MIN_PREFIX = "specMin.";
@@ -78,7 +89,27 @@ public class SearchCriteriaSupport {
         int page = Math.max(0, Math.min(rawPage, MAX_PAGE));
         int size = rawSize <= 0 ? DEFAULT_PAGE_SIZE : Math.min(rawSize, MAX_PAGE_SIZE);
 
-        validatePriceAndRatingBounds(minPrice, maxPrice, minRating);
+        BigDecimal safeMinPrice = normalizeAndValidateDecimal(
+                minPrice,
+                BigDecimal.ZERO,
+                MAX_FILTER_NUMBER,
+                "INVALID_PRICE_FILTER",
+                "minPrice must be between 0 and 1000000000 with at most 6 decimal places."
+        );
+        BigDecimal safeMaxPrice = normalizeAndValidateDecimal(
+                maxPrice,
+                BigDecimal.ZERO,
+                MAX_FILTER_NUMBER,
+                "INVALID_PRICE_FILTER",
+                "maxPrice must be between 0 and 1000000000 with at most 6 decimal places."
+        );
+        BigDecimal safeMinRating = normalizeAndValidateDecimal(
+                minRating,
+                BigDecimal.ONE,
+                BigDecimal.valueOf(5),
+                "INVALID_RATING_FILTER",
+                "minRating must be between 1 and 5 with at most 6 decimal places."
+        );
 
         Set<String> brandSlugs = parseBrandSlugs(allParams);
         RawSpecParams rawSpecParams = parseRawSpecParams(allParams);
@@ -150,7 +181,9 @@ public class SearchCriteriaSupport {
         List<SpecFieldDefinition> filterableSpecFields = extractFilterableFields(effectiveTemplate);
         List<ValidatedSpecFilter> validatedSpecs = validateSpecFilters(filterableSpecFields, rawSpecParams);
 
-        boolean impossiblePriceRange = minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0;
+        boolean impossiblePriceRange = safeMinPrice != null
+                && safeMaxPrice != null
+                && safeMinPrice.compareTo(safeMaxPrice) > 0;
         boolean impossibleSpecRange = validatedSpecs.stream().anyMatch(ValidatedSpecFilter::impossibleRange);
 
         return new ParsedSearchRequest(
@@ -165,11 +198,11 @@ public class SearchCriteriaSupport {
                 categoryContext,
                 unknownOrInactiveCategory,
                 brandSlugs,
-                minPrice,
-                maxPrice,
+                safeMinPrice,
+                safeMaxPrice,
                 Boolean.TRUE.equals(inStock),
                 Boolean.TRUE.equals(discounted),
-                minRating,
+                safeMinRating,
                 filterableSpecFields,
                 validatedSpecs,
                 impossiblePriceRange || impossibleSpecRange,
@@ -181,17 +214,36 @@ public class SearchCriteriaSupport {
         );
     }
 
-    private void validatePriceAndRatingBounds(BigDecimal minPrice, BigDecimal maxPrice, BigDecimal minRating) {
-        if (minPrice != null && minPrice.compareTo(BigDecimal.ZERO) < 0) {
-            throw new AppException("INVALID_PRICE_FILTER", "minPrice must be zero or positive.", HttpStatus.BAD_REQUEST);
+    private BigDecimal normalizeAndValidateDecimal(
+            BigDecimal raw,
+            BigDecimal min,
+            BigDecimal max,
+            String errorCode,
+            String message
+    ) {
+        if (raw == null) {
+            return null;
         }
-        if (maxPrice != null && maxPrice.compareTo(BigDecimal.ZERO) < 0) {
-            throw new AppException("INVALID_PRICE_FILTER", "maxPrice must be zero or positive.", HttpStatus.BAD_REQUEST);
+        if (raw.compareTo(BigDecimal.ZERO) == 0) {
+            if (BigDecimal.ZERO.compareTo(min) < 0 || BigDecimal.ZERO.compareTo(max) > 0) {
+                throw new AppException(errorCode, message, HttpStatus.BAD_REQUEST);
+            }
+            return BigDecimal.ZERO;
         }
-        if (minRating != null
-                && (minRating.compareTo(BigDecimal.ONE) < 0 || minRating.compareTo(BigDecimal.valueOf(5)) > 0)) {
-            throw new AppException("INVALID_RATING_FILTER", "minRating must be between 1 and 5.", HttpStatus.BAD_REQUEST);
+        if (raw.compareTo(min) < 0 || raw.compareTo(max) > 0) {
+            throw new AppException(errorCode, message, HttpStatus.BAD_REQUEST);
         }
+        if (raw.precision() > MAX_DECIMAL_PRECISION || Math.abs((long) raw.scale()) > MAX_DECIMAL_PRECISION) {
+            throw new AppException(errorCode, message, HttpStatus.BAD_REQUEST);
+        }
+        BigDecimal stripped = raw.stripTrailingZeros();
+        if (stripped.scale() > MAX_DECIMAL_SCALE) {
+            throw new AppException(errorCode, message, HttpStatus.BAD_REQUEST);
+        }
+        if (stripped.scale() < 0) {
+            stripped = stripped.setScale(0, RoundingMode.UNNECESSARY);
+        }
+        return stripped;
     }
 
     private Set<String> parseBrandSlugs(MultiValueMap<String, String> allParams) {
@@ -202,26 +254,13 @@ public class SearchCriteriaSupport {
         if (rawValues == null || rawValues.isEmpty()) {
             return Set.of();
         }
-        Set<String> slugs = new LinkedHashSet<>();
-        for (String entry : rawValues) {
-            if (entry == null) {
-                continue;
-            }
-            for (String token : entry.split(",")) {
-                String clean = CatalogValidationSupport.cleanOptionalText(token);
-                if (clean != null) {
-                    slugs.add(CatalogValidationSupport.normalizeSlug(clean));
-                    if (slugs.size() > MAX_BRAND_FILTERS) {
-                        throw new AppException(
-                                "INVALID_SEARCH_FILTER",
-                                "At most " + MAX_BRAND_FILTERS + " brand filters may be applied.",
-                                HttpStatus.BAD_REQUEST
-                        );
-                    }
-                }
-            }
-        }
-        return Set.copyOf(slugs);
+        return Set.copyOf(splitBoundedTokens(
+                rawValues,
+                MAX_BRAND_FILTERS,
+                MAX_BRAND_TOKEN_LENGTH,
+                "At most " + MAX_BRAND_FILTERS + " brand filters may be applied.",
+                CatalogValidationSupport::normalizeSlug
+        ));
     }
 
     private RawSpecParams parseRawSpecParams(MultiValueMap<String, String> allParams) {
@@ -238,36 +277,53 @@ public class SearchCriteriaSupport {
                 }
                 if (paramName.startsWith(SPEC_PREFIX) && paramName.length() > SPEC_PREFIX.length()) {
                     String key = paramName.substring(SPEC_PREFIX.length()).trim();
-                    List<String> tokens = splitAndCleanTokens(entry.getValue());
+                    validateSpecKeyLength(key);
+                    List<String> tokens = splitBoundedTokens(
+                            entry.getValue(),
+                            MAX_SPEC_VALUES_PER_FILTER,
+                            MAX_SPEC_TOKEN_LENGTH,
+                            "Spec filter '" + key + "' cannot exceed " + MAX_SPEC_VALUES_PER_FILTER + " values.",
+                            Function.identity()
+                    );
                     if (!tokens.isEmpty()) {
-                        if (tokens.size() > MAX_SPEC_VALUES_PER_FILTER) {
-                            throw new AppException(
-                                    "INVALID_SEARCH_FILTER",
-                                    "Spec filter '" + key + "' cannot exceed " + MAX_SPEC_VALUES_PER_FILTER + " values.",
-                                    HttpStatus.BAD_REQUEST
-                            );
-                        }
+                        registerDistinctSpecKey(distinctKeys, key);
                         discreteValues.put(key, tokens);
-                        distinctKeys.add(key);
                     }
                 } else if (paramName.startsWith(SPEC_MIN_PREFIX) && paramName.length() > SPEC_MIN_PREFIX.length()) {
                     String key = paramName.substring(SPEC_MIN_PREFIX.length()).trim();
+                    validateSpecKeyLength(key);
                     String val = firstNonBlank(entry.getValue());
                     if (val != null) {
+                        registerDistinctSpecKey(distinctKeys, key);
                         minBounds.put(key, val);
-                        distinctKeys.add(key);
                     }
                 } else if (paramName.startsWith(SPEC_MAX_PREFIX) && paramName.length() > SPEC_MAX_PREFIX.length()) {
                     String key = paramName.substring(SPEC_MAX_PREFIX.length()).trim();
+                    validateSpecKeyLength(key);
                     String val = firstNonBlank(entry.getValue());
                     if (val != null) {
+                        registerDistinctSpecKey(distinctKeys, key);
                         maxBounds.put(key, val);
-                        distinctKeys.add(key);
                     }
                 }
             }
         }
 
+        return new RawSpecParams(discreteValues, minBounds, maxBounds);
+    }
+
+    private void validateSpecKeyLength(String key) {
+        if (key.length() > MAX_SPEC_KEY_LENGTH) {
+            throw new AppException(
+                    "INVALID_SEARCH_FILTER",
+                    "Specification filter key exceeds maximum allowed length.",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+    }
+
+    private void registerDistinctSpecKey(Set<String> distinctKeys, String key) {
+        distinctKeys.add(key);
         if (distinctKeys.size() > MAX_SPEC_FILTERS) {
             throw new AppException(
                     "INVALID_SEARCH_FILTER",
@@ -275,7 +331,6 @@ public class SearchCriteriaSupport {
                     HttpStatus.BAD_REQUEST
             );
         }
-        return new RawSpecParams(discreteValues, minBounds, maxBounds);
     }
 
     private List<ValidatedSpecFilter> validateSpecFilters(
@@ -368,8 +423,23 @@ public class SearchCriteriaSupport {
     }
 
     private BigDecimal parseSpecNumber(String key, String raw) {
+        String trimmed = raw == null ? "" : raw.trim();
+        if (trimmed.isEmpty() || trimmed.length() > MAX_RAW_NUMERIC_LENGTH) {
+            throw new AppException(
+                    "INVALID_SEARCH_FILTER",
+                    "Invalid numeric value for specification '" + key + "'.",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
         try {
-            return new BigDecimal(raw.trim());
+            BigDecimal bd = new BigDecimal(trimmed);
+            return normalizeAndValidateDecimal(
+                    bd,
+                    MIN_SPEC_NUMBER,
+                    MAX_FILTER_NUMBER,
+                    "INVALID_SEARCH_FILTER",
+                    "Numeric value for specification '" + key + "' must be between -1000000000 and 1000000000 with at most 6 decimal places."
+            );
         } catch (NumberFormatException ex) {
             throw new AppException(
                     "INVALID_SEARCH_FILTER",
@@ -623,7 +693,13 @@ public class SearchCriteriaSupport {
         };
     }
 
-    private List<String> splitAndCleanTokens(List<String> values) {
+    private List<String> splitBoundedTokens(
+            List<String> values,
+            int maxItems,
+            int maxTokenLength,
+            String maxItemsMessage,
+            Function<String, String> transform
+    ) {
         if (values == null || values.isEmpty()) {
             return List.of();
         }
@@ -632,11 +708,38 @@ public class SearchCriteriaSupport {
             if (entry == null) {
                 continue;
             }
-            for (String token : entry.split(",")) {
-                String clean = CatalogValidationSupport.cleanOptionalText(token);
-                if (clean != null) {
-                    tokens.add(clean);
+            if (entry.length() > MAX_RAW_PARAM_VALUE_LENGTH) {
+                throw new AppException(
+                        "INVALID_SEARCH_FILTER",
+                        "Filter parameter value exceeds maximum allowed length.",
+                        HttpStatus.BAD_REQUEST
+                );
+            }
+            int start = 0;
+            int len = entry.length();
+            while (start <= len) {
+                int comma = entry.indexOf(',', start);
+                int end = comma >= 0 ? comma : len;
+                if (end > start) {
+                    String clean = CatalogValidationSupport.cleanOptionalText(entry.substring(start, end));
+                    if (clean != null) {
+                        if (clean.length() > maxTokenLength) {
+                            throw new AppException(
+                                    "INVALID_SEARCH_FILTER",
+                                    "Filter token exceeds maximum allowed length.",
+                                    HttpStatus.BAD_REQUEST
+                            );
+                        }
+                        tokens.add(transform.apply(clean));
+                        if (tokens.size() > maxItems) {
+                            throw new AppException("INVALID_SEARCH_FILTER", maxItemsMessage, HttpStatus.BAD_REQUEST);
+                        }
+                    }
                 }
+                if (comma < 0) {
+                    break;
+                }
+                start = comma + 1;
             }
         }
         return List.copyOf(tokens);
@@ -647,6 +750,13 @@ public class SearchCriteriaSupport {
             return null;
         }
         for (String val : values) {
+            if (val != null && val.length() > MAX_RAW_PARAM_VALUE_LENGTH) {
+                throw new AppException(
+                        "INVALID_SEARCH_FILTER",
+                        "Filter parameter value exceeds maximum allowed length.",
+                        HttpStatus.BAD_REQUEST
+                );
+            }
             String clean = CatalogValidationSupport.cleanOptionalText(val);
             if (clean != null) {
                 return clean;
