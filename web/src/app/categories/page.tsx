@@ -1,9 +1,9 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Info, SearchX, SlidersHorizontal } from "lucide-react";
+import { SearchX } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { ProductCard } from "@/components/home/ProductCard";
@@ -13,24 +13,20 @@ import { DynamicFilterSidebar } from "@/components/search/DynamicFilterSidebar";
 import { ActiveFilterChips } from "@/components/search/ActiveFilterChips";
 import { SearchPagination } from "@/components/search/SearchPagination";
 import {
+  MobileFilterTriggerButton,
+  SearchFallbackBanner,
+  SearchSortSelect,
+} from "@/components/search/SearchControls";
+import {
   clearAllFilters,
-  countActiveFilters,
   parseSearchUrlParams,
   SearchFilterState,
   serializeSearchUrlParams,
 } from "@/components/search/searchUrlParams";
-import { runOfflineSearch } from "@/components/search/offlineSearch";
+import { useCatalogSearch } from "@/components/search/useCatalogSearch";
 import { useApp } from "@/context/AppContext";
-import { mapProductCardToItem, ProductItem } from "@/data/catalog";
 import { formatNumber } from "@/lib/format";
-import {
-  CatalogBrand,
-  CatalogCategoryDetail,
-  MegaMenuNode,
-  SearchFacets,
-  SearchResolvedCategory,
-  zyntroApi,
-} from "@/lib/api";
+import { CatalogBrand, CatalogCategoryDetail, MegaMenuNode, zyntroApi } from "@/lib/api";
 
 const PAGE_SIZE = 12;
 
@@ -57,33 +53,78 @@ function findNodeAndParent(
 }
 
 function CategoriesContent() {
-  const { locale, t, megaMenuNodes, setSearchQuery } = useApp();
+  const { locale, t, megaMenuNodes } = useApp();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const searchSeqRef = useRef(0);
-  const categoryBrandsRef = useRef<CatalogBrand[]>([]);
 
-  const filterState = useMemo(
-    () =>
-      parseSearchUrlParams(searchParams, {
-        categoryParamName: "dept",
-        defaultSort: "featured",
-      }),
-    [searchParams]
-  );
+  const initialCategory = useMemo(() => {
+    const parsed = parseSearchUrlParams(searchParams, {
+      categoryParamName: "dept",
+      defaultSort: "featured",
+    });
+    return parsed.category ?? "all";
+  }, [searchParams]);
+
+  const [categoryDetail, setCategoryDetail] = useState<CatalogCategoryDetail | null>(null);
+  const [fallbackBrands, setFallbackBrands] = useState<CatalogBrand[]>([]);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (initialCategory === "all") {
+      setCategoryDetail(null);
+      setFallbackBrands([]);
+      return () => {
+        active = false;
+      };
+    }
+
+    zyntroApi
+      .getCatalogCategoryDetail(initialCategory, locale)
+      .then((res) => {
+        if (active && res.data) {
+          setCategoryDetail(res.data);
+          setFallbackBrands(res.data.brands ?? []);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setCategoryDetail(null);
+          setFallbackBrands([]);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [locale, initialCategory]);
+
+  const {
+    filterState,
+    items,
+    facets,
+    resolvedCategory,
+    totalItems,
+    totalPages,
+    fallbackUsed,
+    offlineUsed,
+    loading,
+    activeFilterCount,
+    commitState,
+    handleUpdateFilters,
+    handleResetFilters,
+  } = useCatalogSearch({
+    basePath: "/categories",
+    categoryParamName: "dept",
+    defaultSort: "featured",
+    pageSize: PAGE_SIZE,
+    includeCategoryInCount: false,
+    resetPreservesCategory: true,
+    categoryOverride: initialCategory,
+    fallbackBrands,
+  });
 
   const requestedDept = filterState.category ?? "all";
-
-  const [items, setItems] = useState<ProductItem[]>([]);
-  const [facets, setFacets] = useState<SearchFacets | null>(null);
-  const [resolvedCategory, setResolvedCategory] = useState<SearchResolvedCategory | null>(null);
-  const [categoryDetail, setCategoryDetail] = useState<CatalogCategoryDetail | null>(null);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalItems, setTotalItems] = useState(0);
-  const [fallbackUsed, setFallbackUsed] = useState(false);
-  const [offlineUsed, setOfflineUsed] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const { dept: activeDept, selected: selectedMenuNode } = useMemo(() => {
     if (requestedDept === "all") {
@@ -91,134 +132,6 @@ function CategoriesContent() {
     }
     return findNodeAndParent(megaMenuNodes, requestedDept);
   }, [megaMenuNodes, requestedDept]);
-
-  useEffect(() => {
-    setSearchQuery(filterState.q);
-    return () => {
-      setSearchQuery("");
-    };
-  }, [filterState.q, setSearchQuery]);
-
-  useEffect(() => {
-    let active = true;
-    if (requestedDept === "all") {
-      setCategoryDetail(null);
-      categoryBrandsRef.current = [];
-      return () => {
-        active = false;
-      };
-    }
-
-    zyntroApi
-      .getCatalogCategoryDetail(requestedDept, locale)
-      .then((res) => {
-        if (active && res.data) {
-          setCategoryDetail(res.data);
-          categoryBrandsRef.current = res.data.brands ?? [];
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setCategoryDetail(null);
-          categoryBrandsRef.current = [];
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [locale, requestedDept]);
-
-  useEffect(() => {
-    const reqSeq = ++searchSeqRef.current;
-    const controller = new AbortController();
-    setLoading(true);
-    setOfflineUsed(false);
-
-    zyntroApi
-      .searchProducts(
-        {
-          q: filterState.q || undefined,
-          category: requestedDept === "all" ? undefined : requestedDept,
-          brands: filterState.brands,
-          minPrice: filterState.minPrice,
-          maxPrice: filterState.maxPrice,
-          inStock: filterState.inStock || undefined,
-          discounted: filterState.discounted || undefined,
-          minRating: filterState.minRating,
-          specValues: filterState.specValues,
-          specMin: filterState.specMin,
-          specMax: filterState.specMax,
-          sort: filterState.sort,
-          locale,
-          page: filterState.page,
-          size: PAGE_SIZE,
-        },
-        { signal: controller.signal }
-      )
-      .then((res) => {
-        if (controller.signal.aborted || reqSeq !== searchSeqRef.current || !res.data) return;
-        const data = res.data;
-        setItems(data.items.map(mapProductCardToItem));
-        setFacets(data.facets);
-        setResolvedCategory(data.resolvedCategory);
-        setTotalItems(data.totalItems);
-        setTotalPages(Math.max(1, data.totalPages));
-        setFallbackUsed(data.fallbackUsed);
-        setOfflineUsed(false);
-      })
-      .catch((err: unknown) => {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-        if (reqSeq !== searchSeqRef.current) return;
-        const offline = runOfflineSearch(
-          filterState,
-          locale,
-          PAGE_SIZE,
-          categoryBrandsRef.current
-        );
-        setItems(offline.items);
-        setFacets(offline.facets);
-        setResolvedCategory(null);
-        setTotalItems(offline.totalItems);
-        setTotalPages(offline.totalPages);
-        setFallbackUsed(false);
-        setOfflineUsed(true);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted && reqSeq === searchSeqRef.current) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      controller.abort();
-    };
-  }, [filterState, requestedDept, locale]);
-
-  const commitState = useCallback(
-    (next: SearchFilterState, scroll = false) => {
-      const qs = serializeSearchUrlParams(next, {
-        categoryParamName: "dept",
-        defaultSort: "featured",
-      });
-      const str = qs.toString();
-      const target = str ? `/categories?${str}` : "/categories";
-      if (scroll) {
-        router.push(target);
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      } else {
-        router.replace(target, { scroll: false });
-      }
-    },
-    [router]
-  );
-
-  const handleUpdateFilters = useCallback(
-    (updater: (prev: SearchFilterState) => SearchFilterState) => {
-      commitState(updater(filterState), false);
-    },
-    [commitState, filterState]
-  );
 
   const selectCategory = useCallback(
     (slug: string) => {
@@ -242,18 +155,6 @@ function CategoriesContent() {
     [filterState, router]
   );
 
-  const handleResetFilters = useCallback(() => {
-    commitState(
-      clearAllFilters(filterState, {
-        preserveCategory: true,
-        preserveQuery: true,
-        defaultSort: "featured",
-      }),
-      false
-    );
-  }, [commitState, filterState]);
-
-  const activeFilterCount = countActiveFilters(filterState, false);
   const showSidebarCategories =
     filterState.category === null || Boolean(resolvedCategory?.hasMixedChildTemplates);
 
@@ -328,44 +229,20 @@ function CategoriesContent() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-          <button
-            type="button"
+          <MobileFilterTriggerButton
+            activeFilterCount={activeFilterCount}
             onClick={() => setMobileFiltersOpen(true)}
-            className="inline-flex lg:hidden h-8 items-center gap-1.5 rounded-[8px] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--text-primary)] cursor-pointer hover:bg-[var(--bg-raised)] transition-colors"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={1.5} />
-            <span>{t.filtersTitle}</span>
-            {activeFilterCount > 0 && (
-              <span className="font-mono-tabular rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
-                {activeFilterCount}
-              </span>
-            )}
-          </button>
+          />
 
-          <div className="flex items-center gap-2">
-            <label htmlFor="cat-sort" className="text-xs font-medium text-[var(--text-muted)]">
-              {t.sortLabel}:
-            </label>
-            <select
-              id="cat-sort"
-              value={filterState.sort}
-              onChange={(e) =>
-                handleUpdateFilters((prev) => ({
-                  ...prev,
-                  sort: e.target.value as SearchFilterState["sort"],
-                  page: 0,
-                }))
-              }
-              className="h-8 rounded-[8px] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
-            >
-              {filterState.q && <option value="relevance">{t.sortRelevance}</option>}
-              <option value="featured">{t.sortFeatured}</option>
-              <option value="newest">{t.sortNewest}</option>
-              <option value="price_asc">{t.sortPriceAsc}</option>
-              <option value="price_desc">{t.sortPriceDesc}</option>
-              <option value="rating_desc">{t.sortTopRated}</option>
-            </select>
-          </div>
+          <SearchSortSelect
+            id="cat-sort"
+            sort={filterState.sort}
+            hasQuery={Boolean(filterState.q)}
+            onChange={(nextSort) =>
+              handleUpdateFilters((prev) => ({ ...prev, sort: nextSort, page: 0 }))
+            }
+          />
+
           <div className="font-mono-tabular text-xs font-normal text-[var(--text-muted)]" dir="ltr">
             {formatNumber(totalItems)} {t.itemsLabel}
           </div>
@@ -469,12 +346,11 @@ function CategoriesContent() {
             showCategoryChip={false}
           />
 
-          {(fallbackUsed || offlineUsed) && !loading && (
-            <div className="flex items-center gap-2 rounded-[10px] bg-[var(--bg-raised)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
-              <Info className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={1.5} />
-              <span>{offlineUsed ? t.offlineFallbackNotice : t.searchFallbackNotice}</span>
-            </div>
-          )}
+          <SearchFallbackBanner
+            fallbackUsed={fallbackUsed}
+            offlineUsed={offlineUsed}
+            loading={loading}
+          />
 
           {loading ? (
             <ProductGridSkeleton count={12} />

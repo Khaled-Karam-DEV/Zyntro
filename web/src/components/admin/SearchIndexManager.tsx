@@ -45,30 +45,45 @@ export function SearchIndexManager({
   const [reindexing, setReindexing] = useState(false);
   const [lastResult, setLastResult] = useState<AdminSearchReindexResult | null>(null);
   const loadSeqRef = useRef(0);
+  const mountedRef = useRef(true);
+  const statusAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      statusAbortRef.current?.abort();
+    };
+  }, []);
 
   const loadStatus = useCallback(
     async (silent = false) => {
       const reqSeq = ++loadSeqRef.current;
-      if (!silent) {
+      statusAbortRef.current?.abort();
+      const controller = new AbortController();
+      statusAbortRef.current = controller;
+
+      if (!silent && mountedRef.current) {
         setLoading(true);
         onFeedback(null, null);
       }
       try {
-        const res = await zyntroApi.adminGetSearchStatus();
-        if (reqSeq !== loadSeqRef.current) return;
+        const res = await zyntroApi.adminGetSearchStatus({ signal: controller.signal });
+        if (!mountedRef.current || controller.signal.aborted || reqSeq !== loadSeqRef.current) return;
         if (res.data) {
           setStatus(res.data);
         }
       } catch (err) {
-        if (reqSeq !== loadSeqRef.current) return;
-        onFeedback(null, extractErrorMessage(err, "Failed to load Typesense search status."));
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (!mountedRef.current || reqSeq !== loadSeqRef.current) return;
+        onFeedback(null, extractErrorMessage(err, t.searchStatusLoadError));
       } finally {
-        if (reqSeq === loadSeqRef.current) {
+        if (mountedRef.current && !controller.signal.aborted && reqSeq === loadSeqRef.current) {
           setLoading(false);
         }
       }
     },
-    [onFeedback]
+    [onFeedback, t.searchStatusLoadError]
   );
 
   useEffect(() => {
@@ -84,23 +99,31 @@ export function SearchIndexManager({
   }, [status?.reindexInProgress, loadStatus]);
 
   const handleReindex = async () => {
+    if (!mountedRef.current) return;
     setReindexing(true);
     onFeedback(null, null);
     try {
       const res = await zyntroApi.adminReindexSearch();
+      if (!mountedRef.current) return;
       if (res.data) {
         setLastResult(res.data);
-        onFeedback(
-          `Reindexed ${formatNumber(res.data.indexedDocuments)} documents into ${res.data.collectionName} (${formatNumber(res.data.durationMs)} ms).`,
-          null
-        );
+        const docs = formatNumber(res.data.indexedDocuments);
+        const ms = formatNumber(res.data.durationMs);
+        const msg =
+          locale === "ar"
+            ? `تمت إعادة فهرسة ${docs} منتجاً في ${res.data.collectionName} (${ms} ${t.searchTimeLabel}).`
+            : `Reindexed ${docs} documents into ${res.data.collectionName} (${ms} ${t.searchTimeLabel}).`;
+        onFeedback(msg, null);
       }
       await loadStatus(true);
     } catch (err) {
-      onFeedback(null, extractErrorMessage(err, "Catalog reindex failed."));
+      if (!mountedRef.current) return;
+      onFeedback(null, extractErrorMessage(err, t.searchReindexFailedError));
       await loadStatus(true);
     } finally {
-      setReindexing(false);
+      if (mountedRef.current) {
+        setReindexing(false);
+      }
     }
   };
 
@@ -268,18 +291,29 @@ export function SearchIndexManager({
                 {lastResult.collectionName}
               </div>
               <div className="flex flex-wrap gap-x-5 gap-y-1 text-[var(--text-secondary)] font-mono-tabular" dir="ltr">
-                <span>Indexed: {formatNumber(lastResult.indexedDocuments)}</span>
-                <span>Failed: {formatNumber(lastResult.failedDocuments)}</span>
-                <span>Synonyms: {formatNumber(lastResult.synonymsSeeded)}</span>
-                <span>Duration: {formatNumber(lastResult.durationMs)} ms</span>
-                <span>Completed: {formatTimestamp(lastResult.completedAt, locale, "—")}</span>
+                <span>
+                  {t.searchReindexIndexedLabel}: {formatNumber(lastResult.indexedDocuments)}
+                </span>
+                <span>
+                  {t.searchReindexFailedLabel}: {formatNumber(lastResult.failedDocuments)}
+                </span>
+                <span>
+                  {t.searchReindexSynonymsLabel}: {formatNumber(lastResult.synonymsSeeded)}
+                </span>
+                <span>
+                  {t.searchReindexDurationLabel}: {formatNumber(lastResult.durationMs)} {t.searchTimeLabel}
+                </span>
+                <span>
+                  {t.searchReindexCompletedLabel}:{" "}
+                  {formatTimestamp(lastResult.completedAt, locale, "—")}
+                </span>
               </div>
             </div>
           )}
         </>
       ) : (
         <div className="py-10 text-center text-xs text-[var(--text-muted)]">
-          Unable to retrieve search index status.
+          {t.searchStatusUnavailable}
         </div>
       )}
     </div>

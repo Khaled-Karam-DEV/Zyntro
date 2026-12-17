@@ -692,6 +692,37 @@ class SearchFilterParams {
       size: size,
     );
   }
+
+  SearchFilterParams withCategory(String? nextCategory, {bool resetPage = true}) {
+    final trimmedNext = nextCategory?.trim();
+    final normalizedNext =
+        (trimmedNext == null || trimmedNext.isEmpty || trimmedNext == 'all')
+            ? null
+            : trimmedNext;
+    final trimmedCurrent = category?.trim();
+    final normalizedCurrent =
+        (trimmedCurrent == null || trimmedCurrent.isEmpty || trimmedCurrent == 'all')
+            ? null
+            : trimmedCurrent;
+    final categoryChanged = normalizedNext != normalizedCurrent;
+    return SearchFilterParams(
+      query: query,
+      category: normalizedNext,
+      brands: brands,
+      minPrice: minPrice,
+      maxPrice: maxPrice,
+      inStock: inStock,
+      discounted: discounted,
+      minRating: minRating,
+      specValues: categoryChanged ? const {} : specValues,
+      specMin: categoryChanged ? const {} : specMin,
+      specMax: categoryChanged ? const {} : specMax,
+      sort: sort,
+      locale: locale,
+      page: resetPage ? 0 : page,
+      size: size,
+    );
+  }
 }
 
 class FacetOptionModel {

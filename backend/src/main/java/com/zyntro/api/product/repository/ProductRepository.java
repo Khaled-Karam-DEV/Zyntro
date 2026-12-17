@@ -12,6 +12,8 @@ public interface ProductRepository extends MongoRepository<ProductDocument, Stri
 
     Optional<ProductDocument> findBySlug(String slug);
 
+    List<ProductDocument> findBySlugIn(Collection<String> slugs);
+
     Optional<ProductDocument> findByPreviousSlugsContaining(String slug);
 
     boolean existsByCategoryId(String categoryId);

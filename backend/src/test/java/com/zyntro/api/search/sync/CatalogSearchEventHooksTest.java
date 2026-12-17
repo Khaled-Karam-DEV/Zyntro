@@ -247,6 +247,6 @@ class CatalogSearchEventHooksTest {
         sync.syncSpecTemplate("t1");
 
         verify(typesenseClient, times(3)).importDocumentsJsonl(eq("zyntro_products"), anyList());
-        verify(typesenseClient, times(3)).deleteDocument("zyntro_products", "p-draft");
+        verify(typesenseClient, times(3)).deleteDocumentsByIds("zyntro_products", List.of("p-draft"));
     }
 }

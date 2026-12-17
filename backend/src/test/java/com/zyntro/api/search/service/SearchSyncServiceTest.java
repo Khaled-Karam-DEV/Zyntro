@@ -21,6 +21,7 @@ import com.zyntro.api.search.dto.AdminReindexResultDto;
 import com.zyntro.api.search.dto.AdminSearchStatusDto;
 import com.zyntro.api.search.seed.SearchBootstrapInitializer;
 import com.zyntro.api.search.sync.CatalogSearchSyncListener;
+import com.zyntro.api.search.sync.SearchSyncEvents.BrandSearchSyncEvent;
 import com.zyntro.api.search.sync.SearchSyncEvents.ProductSearchSyncEvent;
 import com.zyntro.api.search.typesense.TypesenseClient;
 import com.zyntro.api.search.typesense.TypesenseException;
@@ -198,5 +199,41 @@ class SearchSyncServiceTest {
 
         doThrow(new TypesenseException("Delete blip")).when(typesenseClient).deleteDocument(anyString(), anyString());
         assertDoesNotThrow(() -> listener.onProductDeleted(new ProductDeletedEvent(UUID.fromString(iphone.getId()))));
+    }
+
+    @Test
+    void fullReindexAbortsAliasSwapAndDeletesNewCollectionOnPartialFailure() {
+        when(valueOps.setIfAbsent(eq(SearchSyncService.REINDEX_LOCK_KEY), anyString(), any(Duration.class)))
+                .thenReturn(true);
+        when(typesenseClient.isHealthy()).thenReturn(true);
+        when(mongoTemplate.find(any(Query.class), eq(ProductDocument.class))).thenReturn(List.of(iphone));
+        when(typesenseClient.importDocumentsJsonl(anyString(), anyList())).thenReturn(new ImportSummary(0L, 1L));
+
+        AppException ex = assertThrows(AppException.class, () -> syncService.fullReindex());
+        assertEquals(HttpStatus.BAD_GATEWAY, ex.getStatus());
+        assertEquals("SEARCH_REINDEX_FAILED", ex.getErrorCode());
+
+        verify(typesenseClient, never()).upsertAlias(eq("zyntro_products"), anyString());
+        verify(typesenseClient).deleteCollectionQuietly(anyString());
+    }
+
+    @Test
+    void syncProductBatchRetriesPartialImportFailureAndBatchDeletesHiddenProducts() {
+        ProductDocument hiddenDraft = ProductDocument.builder()
+                .id("p-hidden").slug("hidden-item").categoryId("c-phones").brandId("b-apple")
+                .nameEn("Hidden").nameAr("مخفي").status(ProductStatus.DRAFT)
+                .variants(List.of()).minPrice(BigDecimal.TEN).maxPrice(BigDecimal.TEN).build();
+
+        when(typesenseClient.getAliasCollection("zyntro_products")).thenReturn(Optional.of("zyntro_products_v999"));
+        when(mongoTemplate.find(any(Query.class), eq(ProductDocument.class))).thenReturn(List.of(iphone, hiddenDraft));
+        when(typesenseClient.importDocumentsJsonl(eq("zyntro_products"), anyList()))
+                .thenReturn(new ImportSummary(0L, 1L))
+                .thenReturn(new ImportSummary(1L, 0L));
+
+        CatalogSearchSyncListener listener = new CatalogSearchSyncListener(syncService);
+        assertDoesNotThrow(() -> listener.onBrandChanged(new BrandSearchSyncEvent("b-apple")));
+
+        verify(typesenseClient, times(2)).importDocumentsJsonl(eq("zyntro_products"), anyList());
+        verify(typesenseClient).deleteDocumentsByIds("zyntro_products", List.of("p-hidden"));
     }
 }

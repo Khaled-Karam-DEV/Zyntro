@@ -75,7 +75,7 @@ class ActiveFilterChips extends StatelessWidget {
           label: '${isArabic ? 'القسم' : 'Category'}: ${_categoryLabel(catSlug)}',
           background: chipBg,
           foreground: accent,
-          onRemove: () => onChanged(params.copyWith(clearCategory: true, page: 0)),
+          onRemove: () => onChanged(params.withCategory(null)),
         ),
       );
     }

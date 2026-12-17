@@ -173,6 +173,26 @@ class _DynamicFilterSheetState extends State<DynamicFilterSheet> {
     );
   }
 
+  void _clearSpecTextControllers() {
+    for (final ctrl in _specMinCtrls.values) {
+      ctrl.clear();
+    }
+    for (final ctrl in _specMaxCtrls.values) {
+      ctrl.clear();
+    }
+  }
+
+  void _selectCategory(String? nextCategory) {
+    setState(() {
+      final updated = _draft.withCategory(nextCategory, resetPage: false);
+      final clearedSpecs = updated.category != _draft.category;
+      _draft = updated;
+      if (clearedSpecs) {
+        _clearSpecTextControllers();
+      }
+    });
+  }
+
   void _resetAll() {
     setState(() {
       _draft = _draft.clearFilters(
@@ -182,12 +202,7 @@ class _DynamicFilterSheetState extends State<DynamicFilterSheet> {
       );
       _minPriceCtrl.clear();
       _maxPriceCtrl.clear();
-      for (final ctrl in _specMinCtrls.values) {
-        ctrl.clear();
-      }
-      for (final ctrl in _specMaxCtrls.values) {
-        ctrl.clear();
-      }
+      _clearSpecTextControllers();
     });
   }
 
@@ -342,9 +357,7 @@ class _DynamicFilterSheetState extends State<DynamicFilterSheet> {
                               _draft.category == 'all',
                           accent: accent,
                           raised: raised,
-                          onTap: () => setState(
-                            () => _draft = _draft.copyWith(clearCategory: true),
-                          ),
+                          onTap: () => _selectCategory(null),
                         ),
                         for (final cat in widget.facets.categories)
                           _SheetChoiceChip(
@@ -352,12 +365,9 @@ class _DynamicFilterSheetState extends State<DynamicFilterSheet> {
                             selected: _draft.category == cat.value,
                             accent: accent,
                             raised: raised,
-                            onTap: () => setState(() {
-                              final already = _draft.category == cat.value;
-                              _draft = already
-                                  ? _draft.copyWith(clearCategory: true)
-                                  : _draft.copyWith(category: cat.value);
-                            }),
+                            onTap: () => _selectCategory(
+                              _draft.category == cat.value ? null : cat.value,
+                            ),
                           ),
                       ],
                     ),

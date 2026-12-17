@@ -2,6 +2,10 @@ package com.zyntro.api.storefront.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.zyntro.api.common.exception.AppException;
+import com.zyntro.api.media.service.MediaStorageService;
+import com.zyntro.api.product.domain.ProductDocument;
+import com.zyntro.api.product.repository.ProductRepository;
+import com.zyntro.api.product.service.ProductProjectionSupport;
 import com.zyntro.api.storefront.cache.RedisStorefrontCacheService;
 import com.zyntro.api.storefront.cache.StorefrontCacheService;
 import com.zyntro.api.storefront.config.StorefrontCacheProperties;
@@ -15,7 +19,7 @@ import com.zyntro.api.storefront.dto.HomepageResponse;
 import com.zyntro.api.storefront.dto.MegaMenuNodeDto;
 import com.zyntro.api.storefront.repository.FlashDealRepository;
 import com.zyntro.api.storefront.repository.HeroBannerRepository;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,22 +27,81 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
 @Service
-@RequiredArgsConstructor
 public class HomepageService {
 
     private static final int MAX_HOMEPAGE_DEALS = 50;
+
+    private static final Map<UUID, String> SEEDED_FLASH_DEAL_SLUGS = Map.ofEntries(
+            Map.entry(UUID.fromString("55555555-5555-5555-5555-555555555101"), "lg-oled-evo-c4-65"),
+            Map.entry(UUID.fromString("55555555-5555-5555-5555-555555555102"), "sony-ps5-slim-disc-1tb"),
+            Map.entry(UUID.fromString("55555555-5555-5555-5555-555555555103"), "samsung-bespoke-french-640l"),
+            Map.entry(UUID.fromString("55555555-5555-5555-5555-555555555104"), "macbook-air-15-m3"),
+            Map.entry(UUID.fromString("55555555-5555-5555-5555-555555555105"), "samsung-galaxy-s26-ultra"),
+            Map.entry(UUID.fromString("55555555-5555-5555-5555-555555555106"), "apple-airpods-pro-2-usbc"),
+            Map.entry(UUID.fromString("55555555-5555-5555-5555-555555555107"), "samsung-galaxy-watch-ultra-47mm"),
+            Map.entry(UUID.fromString("55555555-5555-5555-5555-555555555108"), "asus-rog-zephyrus-g16-oled"),
+            Map.entry(UUID.fromString("55555555-5555-5555-5555-555555555109"), "tornado-36l-digital-grill"),
+            Map.entry(UUID.fromString("55555555-5555-5555-5555-555555555110"), "sonos-era-300-atmos"),
+            Map.entry(UUID.fromString("55555555-5555-5555-5555-555555555111"), "iphone-16-pro-max"),
+            Map.entry(UUID.fromString("55555555-5555-5555-5555-555555555112"), "samsung-qn90d-neo-qled-65"),
+            Map.entry(UUID.fromString("55555555-5555-5555-5555-555555555113"), "sony-ps5-dualsense-edge-pro"),
+            Map.entry(UUID.fromString("55555555-5555-5555-5555-555555555114"), "xiaomi-14-ultra-5g")
+    );
 
     private final HeroBannerRepository heroBannerRepository;
     private final FlashDealRepository flashDealRepository;
     private final MegaMenuService megaMenuService;
     private final StorefrontCacheService cacheService;
     private final StorefrontCacheProperties cacheProperties;
+    private final ProductRepository productRepository;
+    private final MediaStorageService mediaStorageService;
+
+    public HomepageService(
+            HeroBannerRepository heroBannerRepository,
+            FlashDealRepository flashDealRepository,
+            MegaMenuService megaMenuService,
+            StorefrontCacheService cacheService,
+            StorefrontCacheProperties cacheProperties
+    ) {
+        this(
+                heroBannerRepository,
+                flashDealRepository,
+                megaMenuService,
+                cacheService,
+                cacheProperties,
+                null,
+                null
+        );
+    }
+
+    @Autowired
+    public HomepageService(
+            HeroBannerRepository heroBannerRepository,
+            FlashDealRepository flashDealRepository,
+            MegaMenuService megaMenuService,
+            StorefrontCacheService cacheService,
+            StorefrontCacheProperties cacheProperties,
+            @Autowired(required = false) ProductRepository productRepository,
+            @Autowired(required = false) MediaStorageService mediaStorageService
+    ) {
+        this.heroBannerRepository = heroBannerRepository;
+        this.flashDealRepository = flashDealRepository;
+        this.megaMenuService = megaMenuService;
+        this.cacheService = cacheService;
+        this.cacheProperties = cacheProperties;
+        this.productRepository = productRepository;
+        this.mediaStorageService = mediaStorageService;
+    }
 
     @Transactional(readOnly = true)
     public HomepageResponse getHomepage(String rawLocale) {
@@ -74,11 +137,10 @@ public class HomepageService {
     @Transactional(readOnly = true)
     public List<FlashDealDto> getActiveFlashDeals(String rawLocale) {
         boolean arabic = "ar".equals(MegaMenuService.normalizeLocale(rawLocale));
-        return flashDealRepository.findPageActiveAt(Instant.now(), PageRequest.of(0, MAX_HOMEPAGE_DEALS))
-                .getContent()
-                .stream()
-                .map(deal -> FlashDealDto.from(deal, arabic))
-                .toList();
+        List<FlashDeal> deals = flashDealRepository
+                .findPageActiveAt(Instant.now(), PageRequest.of(0, MAX_HOMEPAGE_DEALS))
+                .getContent();
+        return enrichDeals(deals, arabic);
     }
 
     @Transactional
@@ -155,14 +217,45 @@ public class HomepageService {
 
         List<MegaMenuNodeDto> menuDtos = megaMenuService.buildTree(arabic);
 
-        List<FlashDealDto> dealDtos = flashDealRepository
+        List<FlashDeal> deals = flashDealRepository
                 .findPageActiveAt(now, PageRequest.of(0, MAX_HOMEPAGE_DEALS))
-                .getContent()
-                .stream()
-                .map(d -> FlashDealDto.from(d, arabic))
-                .toList();
+                .getContent();
+        List<FlashDealDto> dealDtos = enrichDeals(deals, arabic);
 
         return new HomepageResponse(now, locale, bannerDtos, menuDtos, dealDtos);
+    }
+
+    private List<FlashDealDto> enrichDeals(List<FlashDeal> deals, boolean arabic) {
+        if (deals == null || deals.isEmpty()) {
+            return List.of();
+        }
+        Set<String> targetSlugs = new LinkedHashSet<>();
+        for (FlashDeal deal : deals) {
+            if (deal.getId() != null) {
+                String slug = SEEDED_FLASH_DEAL_SLUGS.get(deal.getId());
+                if (slug != null) {
+                    targetSlugs.add(slug);
+                }
+            }
+        }
+        Map<String, ProductDocument> productsBySlug = new LinkedHashMap<>();
+        if (productRepository != null && !targetSlugs.isEmpty()) {
+            for (ProductDocument prod : productRepository.findBySlugIn(targetSlugs)) {
+                if (prod.getSlug() != null) {
+                    productsBySlug.put(prod.getSlug(), prod);
+                }
+            }
+        }
+        return deals.stream()
+                .map(deal -> {
+                    String slug = deal.getId() != null ? SEEDED_FLASH_DEAL_SLUGS.get(deal.getId()) : null;
+                    ProductDocument product = slug != null ? productsBySlug.get(slug) : null;
+                    String primaryImg = product != null
+                            ? ProductProjectionSupport.resolvePrimaryImageUrl(product, mediaStorageService)
+                            : null;
+                    return FlashDealDto.from(deal, arabic, slug, primaryImg);
+                })
+                .toList();
     }
 
     private Duration computeNextDealBoundaryTtl(HomepageResponse response) {

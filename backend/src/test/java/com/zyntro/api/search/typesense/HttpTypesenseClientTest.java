@@ -115,6 +115,19 @@ class HttpTypesenseClientTest {
     }
 
     @Test
+    void deletesDocumentsInBatchByIdFilterAndIgnores404() {
+        mockServer.expect(requestTo(
+                "http://localhost:8108/collections/zyntro_products/documents?filter_by=id%3A%3D%5B%60p1%60%2C%60p2%60%5D"
+        ))
+                .andExpect(method(HttpMethod.DELETE))
+                .andExpect(header("X-TYPESENSE-API-KEY", "test_key"))
+                .andRespond(withStatus(HttpStatus.OK));
+
+        client.deleteDocumentsByIds("zyntro_products", List.of("p1", "p2"));
+        mockServer.verify();
+    }
+
+    @Test
     void returnsUnhealthyWhenDisabledOrMissingApiKey() {
         SearchProperties disabled = new SearchProperties(false, "http://localhost:8108", "k", "a", 1000, 2000, true, null);
         HttpTypesenseClient disabledClient = new HttpTypesenseClient(RestClient.create(), disabled, new ObjectMapper());

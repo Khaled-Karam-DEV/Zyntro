@@ -9,6 +9,7 @@ import com.zyntro.api.search.sync.SearchSyncEvents.SpecTemplateSearchSyncEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
 /** Keeps Typesense synchronized with MongoDB catalog mutations without ever failing primary persistence. */
@@ -19,6 +20,7 @@ public class CatalogSearchSyncListener {
 
     private final SearchSyncService searchSyncService;
 
+    @Async("searchSyncExecutor")
     @EventListener
     public void onProductSynced(ProductSearchSyncEvent event) {
         if (event == null || event.productId() == null) {
@@ -31,6 +33,7 @@ public class CatalogSearchSyncListener {
         }
     }
 
+    @Async("searchSyncExecutor")
     @EventListener
     public void onProductDeleted(ProductDeletedEvent event) {
         if (event == null || event.productId() == null) {
@@ -43,6 +46,7 @@ public class CatalogSearchSyncListener {
         }
     }
 
+    @Async("searchSyncExecutor")
     @EventListener
     public void onCategoryChanged(CategorySearchSyncEvent event) {
         if (event == null || event.categoryId() == null) {
@@ -55,6 +59,7 @@ public class CatalogSearchSyncListener {
         }
     }
 
+    @Async("searchSyncExecutor")
     @EventListener
     public void onBrandChanged(BrandSearchSyncEvent event) {
         if (event == null || event.brandId() == null) {
@@ -67,6 +72,7 @@ public class CatalogSearchSyncListener {
         }
     }
 
+    @Async("searchSyncExecutor")
     @EventListener
     public void onSpecTemplateChanged(SpecTemplateSearchSyncEvent event) {
         if (event == null || event.templateId() == null) {

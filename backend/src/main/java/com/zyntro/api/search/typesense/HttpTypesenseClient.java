@@ -11,6 +11,7 @@ import com.zyntro.api.search.typesense.TypesenseModels.ImportSummary;
 import com.zyntro.api.search.typesense.TypesenseModels.MultiSearchResponse;
 import com.zyntro.api.search.typesense.TypesenseModels.SearchResult;
 import com.zyntro.api.search.typesense.TypesenseModels.SynonymsListResponse;
+import com.zyntro.api.search.util.SearchTextNormalizer;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
@@ -23,12 +24,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Component
 public class HttpTypesenseClient implements TypesenseClient {
 
     private static final int IMPORT_BATCH_SIZE = 500;
+    private static final int DELETE_BATCH_SIZE = 100;
 
     private final RestClient restClient;
     private final SearchProperties searchProperties;
@@ -184,6 +187,40 @@ public class HttpTypesenseClient implements TypesenseClient {
             // Document not present in index
         } catch (RuntimeException ex) {
             throw new TypesenseException("Failed to delete document '" + documentId + "' from '" + collectionOrAlias + "': " + ex.getMessage(), ex);
+        }
+    }
+
+    @Override
+    public void deleteDocumentsByIds(String collectionOrAlias, List<String> documentIds) {
+        if (documentIds == null || documentIds.isEmpty()) {
+            return;
+        }
+        requireConfigured();
+        for (int start = 0; start < documentIds.size(); start += DELETE_BATCH_SIZE) {
+            int end = Math.min(documentIds.size(), start + DELETE_BATCH_SIZE);
+            String joinedIds = documentIds.subList(start, end).stream()
+                    .filter(id -> id != null && !id.isBlank())
+                    .map(SearchTextNormalizer::escapeFilterValue)
+                    .collect(Collectors.joining(","));
+            if (joinedIds.isEmpty()) {
+                continue;
+            }
+            String filterBy = "id:=[" + joinedIds + "]";
+            try {
+                restClient.delete()
+                        .uri(uriBuilder -> uriBuilder
+                                .path("/collections/{name}/documents")
+                                .queryParam("filter_by", "{filterBy}")
+                                .build(collectionOrAlias, filterBy))
+                        .retrieve()
+                        .toBodilessEntity();
+            } catch (HttpClientErrorException.NotFound ignored) {
+                // Collection or documents not present in index
+            } catch (RuntimeException ex) {
+                throw new TypesenseException(
+                        "Failed to batch delete documents from '" + collectionOrAlias + "': " + ex.getMessage(), ex
+                );
+            }
         }
     }
 

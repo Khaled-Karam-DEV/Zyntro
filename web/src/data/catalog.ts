@@ -131,9 +131,9 @@ export const FLASH_DEAL_PRODUCT_SLUGS: Record<string, string> = {
   "55555555-5555-5555-5555-555555555114": "xiaomi-14-ultra-5g",
 };
 
-export function mapDealToProduct(deal: FlashDealItem, matchedCard?: ProductCard): ProductItem {
+export function mapDealToProduct(deal: FlashDealItem): ProductItem {
   const kind = toIllustrationKind(deal.iconKey);
-  const mappedSlug = matchedCard?.slug ?? FLASH_DEAL_PRODUCT_SLUGS[deal.id];
+  const mappedSlug = deal.productSlug ?? FLASH_DEAL_PRODUCT_SLUGS[deal.id];
   return {
     id: deal.id,
     slug: mappedSlug,
@@ -147,10 +147,9 @@ export function mapDealToProduct(deal: FlashDealItem, matchedCard?: ProductCard)
     monthlyInstallmentEgp: deal.monthlyInstallment,
     rating: deal.rating,
     discountBadge: deal.discountPercent > 0 ? `-${deal.discountPercent}%` : undefined,
-    imageUrl: matchedCard?.primaryImageUrl ?? kindToCategoryImage(kind),
-    inStock: matchedCard ? matchedCard.inStock : true,
-    hasVariants: matchedCard?.hasVariants,
-    hasWarranty: matchedCard ? matchedCard.hasWarranty : true,
+    imageUrl: deal.primaryImageUrl ?? kindToCategoryImage(kind),
+    inStock: true,
+    hasWarranty: true,
     kind,
   };
 }

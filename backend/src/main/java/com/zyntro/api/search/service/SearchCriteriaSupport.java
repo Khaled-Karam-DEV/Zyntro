@@ -1,5 +1,7 @@
 package com.zyntro.api.search.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.zyntro.api.catalog.cache.CatalogCacheService;
 import com.zyntro.api.catalog.domain.BrandDocument;
 import com.zyntro.api.catalog.domain.CategoryDocument;
 import com.zyntro.api.catalog.domain.SpecFieldDefinition;
@@ -15,7 +17,7 @@ import com.zyntro.api.search.dto.FacetOptionDto;
 import com.zyntro.api.search.dto.SearchCategoryContextDto;
 import com.zyntro.api.search.dto.SpecFacetDto;
 import com.zyntro.api.search.util.SearchTextNormalizer;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.util.MultiValueMap;
@@ -34,11 +36,11 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /** Shared search request parsing, category/template resolution, spec filter validation, and facet assembly. */
 @Component
-@RequiredArgsConstructor
 public class SearchCriteriaSupport {
 
     public static final int MAX_PAGE = 500;
@@ -66,6 +68,79 @@ public class SearchCriteriaSupport {
     private final BrandRepository brandRepository;
     private final SpecTemplateRepository specTemplateRepository;
     private final ProductIndexMapper productIndexMapper;
+    private final CatalogCacheService cacheService;
+
+    public SearchCriteriaSupport(
+            CategoryRepository categoryRepository,
+            BrandRepository brandRepository,
+            SpecTemplateRepository specTemplateRepository,
+            ProductIndexMapper productIndexMapper
+    ) {
+        this(categoryRepository, brandRepository, specTemplateRepository, productIndexMapper, null);
+    }
+
+    @Autowired
+    public SearchCriteriaSupport(
+            CategoryRepository categoryRepository,
+            BrandRepository brandRepository,
+            SpecTemplateRepository specTemplateRepository,
+            ProductIndexMapper productIndexMapper,
+            @Autowired(required = false) CatalogCacheService cacheService
+    ) {
+        this.categoryRepository = categoryRepository;
+        this.brandRepository = brandRepository;
+        this.specTemplateRepository = specTemplateRepository;
+        this.productIndexMapper = productIndexMapper;
+        this.cacheService = cacheService;
+    }
+
+    public TaxonomySnapshot loadTaxonomySnapshot() {
+        List<CategoryDocument> allCategories = getCachedList(
+                "search:taxonomy:categories",
+                new TypeReference<List<CategoryDocument>>() {},
+                categoryRepository::findAll
+        );
+        Map<String, CategoryDocument> allCategoriesById = allCategories.stream()
+                .collect(Collectors.toMap(CategoryDocument::getId, c -> c, (a, b) -> a));
+
+        List<BrandDocument> activeBrands = getCachedList(
+                "search:taxonomy:brands",
+                new TypeReference<List<BrandDocument>>() {},
+                brandRepository::findAllByActiveTrueOrderByFeaturedDescSortOrderAscNameEnAsc
+        );
+        Map<String, BrandDocument> activeBrandsById = activeBrands.stream()
+                .collect(Collectors.toMap(BrandDocument::getId, b -> b, (a, b) -> a));
+
+        List<SpecTemplateDocument> activeTemplates = getCachedList(
+                "search:taxonomy:templates",
+                new TypeReference<List<SpecTemplateDocument>>() {},
+                () -> specTemplateRepository.findAll().stream()
+                        .filter(SpecTemplateDocument::isActive)
+                        .toList()
+        );
+        Map<String, SpecTemplateDocument> activeTemplatesById = activeTemplates.stream()
+                .filter(SpecTemplateDocument::isActive)
+                .collect(Collectors.toMap(SpecTemplateDocument::getId, t -> t, (a, b) -> a));
+
+        return new TaxonomySnapshot(
+                allCategories,
+                allCategoriesById,
+                activeBrands,
+                activeBrandsById,
+                activeTemplatesById
+        );
+    }
+
+    private <T> List<T> getCachedList(
+            String cacheKey,
+            TypeReference<List<T>> typeRef,
+            Supplier<List<T>> loader
+    ) {
+        List<T> result = cacheService != null
+                ? cacheService.getOrLoad(cacheKey, typeRef, loader)
+                : loader.get();
+        return result == null ? List.of() : result;
+    }
 
     public ParsedSearchRequest parseSearchRequest(
             String rawQuery,
@@ -114,17 +189,12 @@ public class SearchCriteriaSupport {
         Set<String> brandSlugs = parseBrandSlugs(allParams);
         RawSpecParams rawSpecParams = parseRawSpecParams(allParams);
 
-        List<CategoryDocument> allCategories = categoryRepository.findAll();
-        Map<String, CategoryDocument> allCategoriesById = allCategories.stream()
-                .collect(Collectors.toMap(CategoryDocument::getId, c -> c));
-
-        List<BrandDocument> activeBrands = brandRepository.findAllByActiveTrueOrderByFeaturedDescSortOrderAscNameEnAsc();
-        Map<String, BrandDocument> activeBrandsById = activeBrands.stream()
-                .collect(Collectors.toMap(BrandDocument::getId, b -> b));
-
-        Map<String, SpecTemplateDocument> activeTemplatesById = specTemplateRepository.findAll().stream()
-                .filter(SpecTemplateDocument::isActive)
-                .collect(Collectors.toMap(SpecTemplateDocument::getId, t -> t));
+        TaxonomySnapshot taxonomy = loadTaxonomySnapshot();
+        List<CategoryDocument> allCategories = taxonomy.allCategories();
+        Map<String, CategoryDocument> allCategoriesById = taxonomy.allCategoriesById();
+        List<BrandDocument> activeBrands = taxonomy.activeBrands();
+        Map<String, BrandDocument> activeBrandsById = taxonomy.activeBrandsById();
+        Map<String, SpecTemplateDocument> activeTemplatesById = taxonomy.activeTemplatesById();
 
         String requestedCatSlug = normalizeOptionalSlug(rawCategory);
         CategoryDocument resolvedCategory = null;
@@ -163,12 +233,12 @@ public class SearchCriteriaSupport {
 
                 String templateName = effectiveTemplate == null
                         ? null
-                        : (arabic ? fallbackText(effectiveTemplate.getNameAr(), effectiveTemplate.getNameEn())
+                        : (arabic ? CatalogValidationSupport.fallbackText(effectiveTemplate.getNameAr(), effectiveTemplate.getNameEn())
                                 : effectiveTemplate.getNameEn());
 
                 categoryContext = new SearchCategoryContextDto(
                         resolvedCategory.getSlug(),
-                        arabic ? fallbackText(resolvedCategory.getNameAr(), resolvedCategory.getNameEn())
+                        arabic ? CatalogValidationSupport.fallbackText(resolvedCategory.getNameAr(), resolvedCategory.getNameEn())
                                 : resolvedCategory.getNameEn(),
                         parentCat == null ? null : parentCat.getSlug(),
                         templateName,
@@ -502,7 +572,7 @@ public class SearchCriteriaSupport {
                     boolean selected = Objects.equals(selectedCategorySlug, cat.getSlug());
                     return Map.entry(cat, new FacetOptionDto(
                             cat.getSlug(),
-                            arabic ? fallbackText(cat.getNameAr(), cat.getNameEn()) : cat.getNameEn(),
+                            arabic ? CatalogValidationSupport.fallbackText(cat.getNameAr(), cat.getNameEn()) : cat.getNameEn(),
                             count,
                             selected,
                             cat.getLevel()
@@ -529,7 +599,7 @@ public class SearchCriteriaSupport {
                     boolean selected = selectedBrandSlugs.contains(brand.getSlug());
                     return Map.entry(brand, new FacetOptionDto(
                             brand.getSlug(),
-                            arabic ? fallbackText(brand.getNameAr(), brand.getNameEn()) : brand.getNameEn(),
+                            arabic ? CatalogValidationSupport.fallbackText(brand.getNameAr(), brand.getNameEn()) : brand.getNameEn(),
                             count,
                             selected,
                             null
@@ -566,9 +636,9 @@ public class SearchCriteriaSupport {
             BigDecimal selectedMax = active == null ? null : active.max();
             Map<String, Long> counts = optionCountsByKey.getOrDefault(key, Map.of());
 
-            String label = arabic ? fallbackText(field.getLabelAr(), field.getLabelEn()) : field.getLabelEn();
-            String group = arabic ? fallbackText(field.getGroupAr(), field.getGroupEn()) : field.getGroupEn();
-            String unit = arabic ? fallbackText(field.getUnitAr(), field.getUnitEn()) : field.getUnitEn();
+            String label = arabic ? CatalogValidationSupport.fallbackText(field.getLabelAr(), field.getLabelEn()) : field.getLabelEn();
+            String group = arabic ? CatalogValidationSupport.fallbackText(field.getGroupAr(), field.getGroupEn()) : field.getGroupEn();
+            String unit = arabic ? CatalogValidationSupport.fallbackText(field.getUnitAr(), field.getUnitEn()) : field.getUnitEn();
             if (unit != null && unit.isBlank()) {
                 unit = null;
             }
@@ -588,7 +658,7 @@ public class SearchCriteriaSupport {
                                 continue;
                             }
                             String optLabel = arabic
-                                    ? fallbackText(opt.getLabelAr(), opt.getLabelEn())
+                                    ? CatalogValidationSupport.fallbackText(opt.getLabelAr(), opt.getLabelEn())
                                     : opt.getLabelEn();
                             options.add(new FacetOptionDto(opt.getValue(), optLabel, count, selected, null));
                         }
@@ -765,8 +835,13 @@ public class SearchCriteriaSupport {
         return null;
     }
 
-    private static String fallbackText(String primary, String secondary) {
-        return (primary != null && !primary.isBlank()) ? primary : (secondary == null ? "" : secondary);
+    public record TaxonomySnapshot(
+            List<CategoryDocument> allCategories,
+            Map<String, CategoryDocument> allCategoriesById,
+            List<BrandDocument> activeBrands,
+            Map<String, BrandDocument> activeBrandsById,
+            Map<String, SpecTemplateDocument> activeTemplatesById
+    ) {
     }
 
     private record RawSpecParams(

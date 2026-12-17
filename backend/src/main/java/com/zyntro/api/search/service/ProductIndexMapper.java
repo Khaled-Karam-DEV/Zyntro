@@ -6,15 +6,17 @@ import com.zyntro.api.catalog.domain.SpecFieldDefinition;
 import com.zyntro.api.catalog.domain.SpecFieldType;
 import com.zyntro.api.catalog.domain.SpecOption;
 import com.zyntro.api.catalog.domain.SpecTemplateDocument;
+import com.zyntro.api.catalog.dto.CatalogValidationSupport;
 import com.zyntro.api.media.service.MediaStorageService;
 import com.zyntro.api.product.domain.ProductDocument;
 import com.zyntro.api.product.domain.ProductKeyFeatureGroup;
-import com.zyntro.api.product.domain.ProductMediaItem;
 import com.zyntro.api.product.domain.ProductStatus;
 import com.zyntro.api.product.domain.ProductVariant;
 import com.zyntro.api.product.domain.RatingSummary;
 import com.zyntro.api.product.domain.VariantOption;
 import com.zyntro.api.product.dto.ProductCardDto;
+import com.zyntro.api.product.service.ProductProjectionSupport;
+import com.zyntro.api.product.service.ProductProjectionSupport.PricingMeta;
 import com.zyntro.api.search.dto.ProductSuggestDto;
 import com.zyntro.api.search.typesense.TypesenseProductSchema;
 import com.zyntro.api.search.util.SearchTextNormalizer;
@@ -45,18 +47,7 @@ public class ProductIndexMapper {
             CategoryDocument category,
             Map<String, CategoryDocument> allCategoriesById
     ) {
-        if (category == null || !category.isActive()) {
-            return false;
-        }
-        if (category.getAncestors() != null) {
-            for (String ancId : category.getAncestors()) {
-                CategoryDocument anc = allCategoriesById.get(ancId);
-                if (anc == null || !anc.isActive()) {
-                    return false;
-                }
-            }
-        }
-        return true;
+        return ProductProjectionSupport.isCategoryHierarchyActive(category, allCategoriesById);
     }
 
     public boolean isProductVisible(
@@ -116,7 +107,7 @@ public class ProductIndexMapper {
         out.put("slug", doc.getSlug());
 
         String nameEn = safeString(doc.getNameEn());
-        String nameAr = fallbackText(doc.getNameAr(), nameEn);
+        String nameAr = CatalogValidationSupport.fallbackText(doc.getNameAr(), nameEn);
         out.put("nameEn", nameEn);
         out.put("nameAr", nameAr);
         out.put("nameSearch", SearchTextNormalizer.normalizeDocumentText(nameEn + " " + nameAr));
@@ -132,7 +123,7 @@ public class ProductIndexMapper {
             out.put("modelNumber", doc.getModelNumber());
         }
 
-        List<ProductVariant> activeVariants = activeVariantsOf(doc);
+        List<ProductVariant> activeVariants = ProductProjectionSupport.activeVariantsOf(doc);
         List<String> skus = collectSkus(doc, activeVariants);
         if (!skus.isEmpty()) {
             out.put("skus", skus);
@@ -141,7 +132,7 @@ public class ProductIndexMapper {
         out.put("brandId", brand.getId());
         out.put("brandSlug", brand.getSlug());
         out.put("brandNameEn", safeString(brand.getNameEn()));
-        out.put("brandNameAr", fallbackText(brand.getNameAr(), brand.getNameEn()));
+        out.put("brandNameAr", CatalogValidationSupport.fallbackText(brand.getNameAr(), brand.getNameEn()));
         out.put("brandSearch", SearchTextNormalizer.normalizeDocumentText(
                 safeString(brand.getNameEn()) + " " + safeString(brand.getNameAr())
         ));
@@ -149,7 +140,7 @@ public class ProductIndexMapper {
         out.put("categoryId", leafCategory.getId());
         out.put("categorySlug", leafCategory.getSlug());
         out.put("categoryNameEn", safeString(leafCategory.getNameEn()));
-        out.put("categoryNameAr", fallbackText(leafCategory.getNameAr(), leafCategory.getNameEn()));
+        out.put("categoryNameAr", CatalogValidationSupport.fallbackText(leafCategory.getNameAr(), leafCategory.getNameEn()));
 
         List<String> pathIds = new ArrayList<>();
         List<String> pathSlugs = new ArrayList<>();
@@ -179,8 +170,8 @@ public class ProductIndexMapper {
             out.put("descriptionSearch", descSearch);
         }
 
-        String primaryImageKey = resolvePrimaryImageObjectKey(doc);
-        String primaryImageUrl = resolvePrimaryImageUrl(doc);
+        String primaryImageKey = ProductProjectionSupport.resolvePrimaryImageObjectKey(doc);
+        String primaryImageUrl = ProductProjectionSupport.resolvePrimaryImageUrl(doc, mediaStorageService);
         if (primaryImageKey != null && !primaryImageKey.isBlank()) {
             out.put("primaryImageKey", primaryImageKey);
         }
@@ -188,7 +179,7 @@ public class ProductIndexMapper {
             out.put("primaryImageUrl", primaryImageUrl);
         }
 
-        PricingMeta pricing = computePricingMeta(doc, activeVariants);
+        PricingMeta pricing = ProductProjectionSupport.computePricingMeta(doc, activeVariants);
         out.put("minPrice", pricing.minPrice().doubleValue());
         out.put("maxPrice", pricing.maxPrice().doubleValue());
         out.put("minPriceExact", pricing.minPrice().toPlainString());
@@ -226,22 +217,19 @@ public class ProductIndexMapper {
 
     public ProductCardDto toCardDto(Map<String, Object> doc, boolean arabic) {
         String name = arabic
-                ? fallbackText(asString(doc.get("nameAr")), asString(doc.get("nameEn")))
+                ? CatalogValidationSupport.fallbackText(asString(doc.get("nameAr")), asString(doc.get("nameEn")))
                 : asString(doc.get("nameEn"));
         String shortDesc = arabic
-                ? fallbackText(asString(doc.get("shortDescriptionAr")), asString(doc.get("shortDescriptionEn")))
-                : fallbackText(asString(doc.get("shortDescriptionEn")), asString(doc.get("shortDescriptionAr")));
+                ? CatalogValidationSupport.fallbackText(asString(doc.get("shortDescriptionAr")), asString(doc.get("shortDescriptionEn")))
+                : CatalogValidationSupport.fallbackText(asString(doc.get("shortDescriptionEn")), asString(doc.get("shortDescriptionAr")));
         String brandName = arabic
-                ? fallbackText(asString(doc.get("brandNameAr")), asString(doc.get("brandNameEn")))
+                ? CatalogValidationSupport.fallbackText(asString(doc.get("brandNameAr")), asString(doc.get("brandNameEn")))
                 : asString(doc.get("brandNameEn"));
         String categoryName = arabic
-                ? fallbackText(asString(doc.get("categoryNameAr")), asString(doc.get("categoryNameEn")))
+                ? CatalogValidationSupport.fallbackText(asString(doc.get("categoryNameAr")), asString(doc.get("categoryNameEn")))
                 : asString(doc.get("categoryNameEn"));
 
-        String primaryImageKey = asString(doc.get("primaryImageKey"));
-        String primaryImageUrl = (primaryImageKey != null && !primaryImageKey.isBlank())
-                ? mediaStorageService.buildPublicUrl(primaryImageKey)
-                : asString(doc.get("primaryImageUrl"));
+        String primaryImageUrl = resolvePrimaryImageUrl(doc);
 
         BigDecimal minPrice = parseExactDecimal(doc.get("minPriceExact"), doc.get("minPrice"));
         BigDecimal maxPrice = parseExactDecimal(doc.get("maxPriceExact"), doc.get("maxPrice"));
@@ -284,51 +272,21 @@ public class ProductIndexMapper {
             Map<String, CategoryDocument> categoryMap,
             Map<String, BrandDocument> brandMap
     ) {
-        CategoryDocument cat = categoryMap.get(doc.getCategoryId());
-        BrandDocument brand = brandMap.get(doc.getBrandId());
-        List<ProductVariant> activeVariants = activeVariantsOf(doc);
-        PricingMeta pricing = computePricingMeta(doc, activeVariants);
-        RatingSummary summary = doc.getRatingSummary() == null ? RatingSummary.empty() : doc.getRatingSummary();
-
-        return new ProductCardDto(
-                doc.getId(),
-                doc.getSlug(),
-                arabic ? fallbackText(doc.getNameAr(), doc.getNameEn()) : doc.getNameEn(),
-                arabic ? fallbackText(doc.getShortDescriptionAr(), doc.getShortDescriptionEn()) : doc.getShortDescriptionEn(),
-                doc.getModelNumber(),
-                brand == null ? "" : (arabic ? fallbackText(brand.getNameAr(), brand.getNameEn()) : brand.getNameEn()),
-                brand == null ? "" : brand.getSlug(),
-                cat == null ? "" : (arabic ? fallbackText(cat.getNameAr(), cat.getNameEn()) : cat.getNameEn()),
-                cat == null ? "" : cat.getSlug(),
-                resolvePrimaryImageUrl(doc),
-                pricing.minPrice(),
-                pricing.maxPrice(),
-                pricing.compareAtPrice(),
-                pricing.discountPercent(),
-                doc.isInStock(),
-                activeVariants.size() > 1,
-                doc.getWarranty() != null,
-                doc.isFeatured(),
-                summary.getAverageRating(),
-                summary.getReviewCount()
-        );
+        return ProductProjectionSupport.toCardDto(doc, arabic, categoryMap, brandMap, mediaStorageService);
     }
 
     public ProductSuggestDto toSuggestDto(Map<String, Object> doc, boolean arabic) {
         String name = arabic
-                ? fallbackText(asString(doc.get("nameAr")), asString(doc.get("nameEn")))
+                ? CatalogValidationSupport.fallbackText(asString(doc.get("nameAr")), asString(doc.get("nameEn")))
                 : asString(doc.get("nameEn"));
         String brandName = arabic
-                ? fallbackText(asString(doc.get("brandNameAr")), asString(doc.get("brandNameEn")))
+                ? CatalogValidationSupport.fallbackText(asString(doc.get("brandNameAr")), asString(doc.get("brandNameEn")))
                 : asString(doc.get("brandNameEn"));
         String categoryName = arabic
-                ? fallbackText(asString(doc.get("categoryNameAr")), asString(doc.get("categoryNameEn")))
+                ? CatalogValidationSupport.fallbackText(asString(doc.get("categoryNameAr")), asString(doc.get("categoryNameEn")))
                 : asString(doc.get("categoryNameEn"));
 
-        String primaryImageKey = asString(doc.get("primaryImageKey"));
-        String primaryImageUrl = (primaryImageKey != null && !primaryImageKey.isBlank())
-                ? mediaStorageService.buildPublicUrl(primaryImageKey)
-                : asString(doc.get("primaryImageUrl"));
+        String primaryImageUrl = resolvePrimaryImageUrl(doc);
 
         return new ProductSuggestDto(
                 asString(doc.get("id")),
@@ -351,20 +309,38 @@ public class ProductIndexMapper {
     ) {
         CategoryDocument cat = categoryMap.get(doc.getCategoryId());
         BrandDocument brand = brandMap.get(doc.getBrandId());
-        List<ProductVariant> activeVariants = activeVariantsOf(doc);
-        PricingMeta pricing = computePricingMeta(doc, activeVariants);
+        List<ProductVariant> activeVariants = ProductProjectionSupport.activeVariantsOf(doc);
+        PricingMeta pricing = ProductProjectionSupport.computePricingMeta(doc, activeVariants);
 
         return new ProductSuggestDto(
                 doc.getId(),
                 doc.getSlug(),
-                SearchTextNormalizer.toPlainText(arabic ? fallbackText(doc.getNameAr(), doc.getNameEn()) : doc.getNameEn()),
-                SearchTextNormalizer.toPlainText(brand == null ? "" : (arabic ? fallbackText(brand.getNameAr(), brand.getNameEn()) : brand.getNameEn())),
-                SearchTextNormalizer.toPlainText(cat == null ? "" : (arabic ? fallbackText(cat.getNameAr(), cat.getNameEn()) : cat.getNameEn())),
-                resolvePrimaryImageUrl(doc),
+                SearchTextNormalizer.toPlainText(
+                        arabic ? CatalogValidationSupport.fallbackText(doc.getNameAr(), doc.getNameEn()) : doc.getNameEn()
+                ),
+                SearchTextNormalizer.toPlainText(
+                        brand == null
+                                ? ""
+                                : (arabic ? CatalogValidationSupport.fallbackText(brand.getNameAr(), brand.getNameEn()) : brand.getNameEn())
+                ),
+                SearchTextNormalizer.toPlainText(
+                        cat == null
+                                ? ""
+                                : (arabic ? CatalogValidationSupport.fallbackText(cat.getNameAr(), cat.getNameEn()) : cat.getNameEn())
+                ),
+                ProductProjectionSupport.resolvePrimaryImageUrl(doc, mediaStorageService),
                 pricing.minPrice(),
                 pricing.discountPercent(),
                 doc.isInStock()
         );
+    }
+
+    private String resolvePrimaryImageUrl(Map<String, Object> doc) {
+        String primaryImageKey = asString(doc.get("primaryImageKey"));
+        if (primaryImageKey != null && !primaryImageKey.isBlank()) {
+            return mediaStorageService.buildPublicUrl(primaryImageKey);
+        }
+        return asString(doc.get("primaryImageUrl"));
     }
 
     private void populateSpecFields(
@@ -495,13 +471,6 @@ public class ProductIndexMapper {
         return SearchTextNormalizer.normalizeDocumentText(sb.toString());
     }
 
-    private List<ProductVariant> activeVariantsOf(ProductDocument doc) {
-        if (doc.getVariants() == null) {
-            return List.of();
-        }
-        return doc.getVariants().stream().filter(ProductVariant::isActive).toList();
-    }
-
     private List<String> collectSkus(ProductDocument doc, List<ProductVariant> activeVariants) {
         Set<String> skus = new LinkedHashSet<>();
         List<ProductVariant> source = activeVariants.isEmpty()
@@ -513,70 +482,6 @@ public class ProductIndexMapper {
             }
         }
         return List.copyOf(skus);
-    }
-
-    private PricingMeta computePricingMeta(ProductDocument doc, List<ProductVariant> activeVariants) {
-        ProductVariant headlineVariant = activeVariants.stream()
-                .filter(v -> v.isDefaultVariant() && v.getStockQuantity() > 0)
-                .findFirst()
-                .or(() -> activeVariants.stream().filter(v -> v.getStockQuantity() > 0).findFirst())
-                .or(() -> activeVariants.stream().filter(ProductVariant::isDefaultVariant).findFirst())
-                .or(() -> activeVariants.isEmpty() ? Optional.empty() : Optional.of(activeVariants.get(0)))
-                .orElse(null);
-
-        BigDecimal compareAt = headlineVariant != null ? headlineVariant.getCompareAtPrice() : null;
-        Integer discountPct = computeDiscountPercent(
-                headlineVariant != null ? headlineVariant.getPrice() : doc.getMinPrice(),
-                compareAt
-        );
-        if (discountPct == null) {
-            for (ProductVariant variant : activeVariants) {
-                Integer candidatePct = computeDiscountPercent(variant.getPrice(), variant.getCompareAtPrice());
-                if (candidatePct != null && (discountPct == null || candidatePct > discountPct)) {
-                    discountPct = candidatePct;
-                    compareAt = variant.getCompareAtPrice();
-                }
-            }
-        }
-
-        BigDecimal minPrice = doc.getMinPrice() != null ? doc.getMinPrice() : BigDecimal.ZERO;
-        BigDecimal maxPrice = doc.getMaxPrice() != null ? doc.getMaxPrice() : minPrice;
-        return new PricingMeta(minPrice, maxPrice, compareAt, discountPct);
-    }
-
-    private Integer computeDiscountPercent(BigDecimal price, BigDecimal compareAtPrice) {
-        if (price == null || compareAtPrice == null || compareAtPrice.compareTo(price) <= 0) {
-            return null;
-        }
-        BigDecimal savings = compareAtPrice.subtract(price);
-        return savings.multiply(BigDecimal.valueOf(100))
-                .divide(compareAtPrice, 0, RoundingMode.HALF_UP)
-                .intValue();
-    }
-
-    private String resolvePrimaryImageObjectKey(ProductDocument doc) {
-        if (doc.getGallery() == null || doc.getGallery().isEmpty()) {
-            return null;
-        }
-        ProductMediaItem item = doc.getGallery().stream()
-                .filter(ProductMediaItem::isPrimary)
-                .findFirst()
-                .orElse(doc.getGallery().get(0));
-        return item.getObjectKey();
-    }
-
-    private String resolvePrimaryImageUrl(ProductDocument doc) {
-        if (doc.getGallery() == null || doc.getGallery().isEmpty()) {
-            return null;
-        }
-        ProductMediaItem item = doc.getGallery().stream()
-                .filter(ProductMediaItem::isPrimary)
-                .findFirst()
-                .orElse(doc.getGallery().get(0));
-        if (item.getObjectKey() != null && !item.getObjectKey().isBlank()) {
-            return mediaStorageService.buildPublicUrl(item.getObjectKey());
-        }
-        return item.getUrl();
     }
 
     private static void appendIfNotBlank(StringBuilder sb, String text) {
@@ -674,18 +579,6 @@ public class ProductIndexMapper {
         return val == null ? "" : val;
     }
 
-    private static String fallbackText(String primary, String secondary) {
-        return (primary != null && !primary.isBlank()) ? primary : safeString(secondary);
-    }
-
     public record ResolvedTemplateContext(SpecTemplateDocument template, String inheritedFromCategorySlug) {
-    }
-
-    private record PricingMeta(
-            BigDecimal minPrice,
-            BigDecimal maxPrice,
-            BigDecimal compareAtPrice,
-            Integer discountPercent
-    ) {
     }
 }

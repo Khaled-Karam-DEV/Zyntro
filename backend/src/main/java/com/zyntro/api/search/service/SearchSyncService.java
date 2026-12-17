@@ -15,6 +15,7 @@ import com.zyntro.api.search.config.SearchProperties;
 import com.zyntro.api.search.dto.AdminReindexResultDto;
 import com.zyntro.api.search.dto.AdminSearchStatusDto;
 import com.zyntro.api.search.typesense.TypesenseClient;
+import com.zyntro.api.search.typesense.TypesenseException;
 import com.zyntro.api.search.typesense.TypesenseModels.CollectionInfo;
 import com.zyntro.api.search.typesense.TypesenseModels.ImportSummary;
 import com.zyntro.api.search.typesense.TypesenseProductSchema;
@@ -200,10 +201,12 @@ public class SearchSyncService {
                 List<Map<String, Object>> docs = buildVisibleIndexDocuments(snapshot);
 
                 ImportSummary importSummary = typesenseClient.importDocumentsJsonl(collectionName, docs);
-                if (!docs.isEmpty() && importSummary.indexedDocuments() == 0) {
+                if (!docs.isEmpty() && (importSummary.indexedDocuments() == 0 || importSummary.failedDocuments() > 0)) {
                     throw new AppException(
                             "SEARCH_REINDEX_FAILED",
-                            "Failed to index any products into Typesense collection '" + collectionName + "'.",
+                            "Typesense reindex aborted for '" + collectionName + "' because "
+                                    + importSummary.failedDocuments() + " of " + docs.size()
+                                    + " product document(s) failed to index.",
                             HttpStatus.BAD_GATEWAY
                     );
                 }
@@ -387,10 +390,15 @@ public class SearchSyncService {
             }
 
             if (!toUpsert.isEmpty()) {
-                typesenseClient.importDocumentsJsonl(aliasName, toUpsert);
+                ImportSummary summary = typesenseClient.importDocumentsJsonl(aliasName, toUpsert);
+                if (summary != null && summary.failedDocuments() > 0) {
+                    throw new TypesenseException(
+                            "Batch import into '" + aliasName + "' had " + summary.failedDocuments() + " failed document(s)."
+                    );
+                }
             }
-            for (String deleteId : toDeleteIds) {
-                typesenseClient.deleteDocument(aliasName, deleteId);
+            if (!toDeleteIds.isEmpty()) {
+                typesenseClient.deleteDocumentsByIds(aliasName, toDeleteIds);
             }
         });
         if (!ok) {

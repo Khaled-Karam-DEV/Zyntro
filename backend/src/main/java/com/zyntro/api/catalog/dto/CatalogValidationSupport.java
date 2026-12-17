@@ -88,6 +88,10 @@ public final class CatalogValidationSupport {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
+    public static String fallbackText(String primary, String secondary) {
+        return (primary != null && !primary.isBlank()) ? primary : (secondary == null ? "" : secondary);
+    }
+
     public static void verifyOptimisticVersion(Long expectedVersion, Long actualVersion) {
         if (expectedVersion != null && !Objects.equals(expectedVersion, actualVersion)) {
             throw new OptimisticLockingFailureException(

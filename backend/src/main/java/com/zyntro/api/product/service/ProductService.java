@@ -240,7 +240,7 @@ public class ProductService {
         CategoryDocument category = categoryRepository.findById(product.getCategoryId()).orElse(null);
         Map<String, CategoryDocument> ancestorsById =
                 category == null ? Map.of() : categoryService.loadAncestorsMap(category);
-        if (!isCategoryHierarchyActive(category, ancestorsById)) {
+        if (!ProductProjectionSupport.isCategoryHierarchyActive(category, ancestorsById)) {
             throw new AppException("PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND);
         }
         return new PublishedProductBundle(product, brand, category, ancestorsById);
@@ -305,7 +305,7 @@ public class ProductService {
                     doc,
                     cat == null ? doc.getCategoryId() : cat.getNameEn(),
                     brand == null ? doc.getBrandId() : brand.getNameEn(),
-                    resolvePrimaryImageUrl(doc)
+                    ProductProjectionSupport.resolvePrimaryImageUrl(doc, mediaStorageService)
             );
         });
     }
@@ -543,7 +543,7 @@ public class ProductService {
         Map<String, CategoryDocument> allCategoriesById = allCategories.stream()
                 .collect(Collectors.toMap(CategoryDocument::getId, c -> c));
         Set<String> activeCategoryIds = allCategories.stream()
-                .filter(cat -> isCategoryHierarchyActive(cat, allCategoriesById))
+                .filter(cat -> ProductProjectionSupport.isCategoryHierarchyActive(cat, allCategoriesById))
                 .map(CategoryDocument::getId)
                 .collect(Collectors.toSet());
 
@@ -599,7 +599,12 @@ public class ProductService {
         List<ProductDocument> docs = mongoTemplate.find(query, ProductDocument.class);
 
         Page<ProductDocument> docPage = new PageImpl<>(docs, pageable, total);
-        return PagedResponse.from(docPage, doc -> toCardDto(doc, arabic, allCategoriesById, activeBrandsById));
+        return PagedResponse.from(
+                docPage,
+                doc -> ProductProjectionSupport.toCardDto(
+                        doc, arabic, allCategoriesById, activeBrandsById, mediaStorageService
+                )
+        );
     }
 
     private ProductDetailDto loadPublishedProductDetail(String requestedSlug, boolean arabic) {
@@ -623,8 +628,12 @@ public class ProductService {
                 requestedSlug,
                 product.getSlug(),
                 arabic ? product.getNameAr() : product.getNameEn(),
-                arabic ? fallbackText(product.getShortDescriptionAr(), product.getShortDescriptionEn()) : product.getShortDescriptionEn(),
-                arabic ? fallbackText(product.getDescriptionAr(), product.getDescriptionEn()) : product.getDescriptionEn(),
+                arabic
+                        ? CatalogValidationSupport.fallbackText(product.getShortDescriptionAr(), product.getShortDescriptionEn())
+                        : product.getShortDescriptionEn(),
+                arabic
+                        ? CatalogValidationSupport.fallbackText(product.getDescriptionAr(), product.getDescriptionEn())
+                        : product.getDescriptionEn(),
                 product.getModelNumber(),
                 new BrandSummaryDto(
                         brand.getId(),
@@ -642,67 +651,6 @@ public class ProductService {
                 ratingDto,
                 product.getCreatedAt(),
                 product.getUpdatedAt()
-        );
-    }
-
-    private ProductCardDto toCardDto(
-            ProductDocument doc,
-            boolean arabic,
-            Map<String, CategoryDocument> categoryMap,
-            Map<String, BrandDocument> brandMap
-    ) {
-        CategoryDocument cat = categoryMap.get(doc.getCategoryId());
-        BrandDocument brand = brandMap.get(doc.getBrandId());
-
-        List<ProductVariant> activeVariants = doc.getVariants() == null ? List.of() : doc.getVariants().stream()
-                .filter(ProductVariant::isActive)
-                .toList();
-
-        ProductVariant headlineVariant = activeVariants.stream()
-                .filter(v -> v.isDefaultVariant() && v.getStockQuantity() > 0)
-                .findFirst()
-                .or(() -> activeVariants.stream().filter(v -> v.getStockQuantity() > 0).findFirst())
-                .or(() -> activeVariants.stream().filter(ProductVariant::isDefaultVariant).findFirst())
-                .or(() -> activeVariants.isEmpty() ? Optional.empty() : Optional.of(activeVariants.get(0)))
-                .orElse(null);
-
-        BigDecimal compareAt = headlineVariant != null ? headlineVariant.getCompareAtPrice() : null;
-        Integer discountPct = computeDiscountPercent(
-                headlineVariant != null ? headlineVariant.getPrice() : doc.getMinPrice(),
-                compareAt
-        );
-        if (discountPct == null) {
-            for (ProductVariant variant : activeVariants) {
-                Integer candidatePct = computeDiscountPercent(variant.getPrice(), variant.getCompareAtPrice());
-                if (candidatePct != null && (discountPct == null || candidatePct > discountPct)) {
-                    discountPct = candidatePct;
-                    compareAt = variant.getCompareAtPrice();
-                }
-            }
-        }
-
-        RatingSummary summary = doc.getRatingSummary() == null ? RatingSummary.empty() : doc.getRatingSummary();
-        return new ProductCardDto(
-                doc.getId(),
-                doc.getSlug(),
-                arabic ? doc.getNameAr() : doc.getNameEn(),
-                arabic ? fallbackText(doc.getShortDescriptionAr(), doc.getShortDescriptionEn()) : doc.getShortDescriptionEn(),
-                doc.getModelNumber(),
-                brand == null ? "" : (arabic ? brand.getNameAr() : brand.getNameEn()),
-                brand == null ? "" : brand.getSlug(),
-                cat == null ? "" : (arabic ? cat.getNameAr() : cat.getNameEn()),
-                cat == null ? "" : cat.getSlug(),
-                resolvePrimaryImageUrl(doc),
-                doc.getMinPrice(),
-                doc.getMaxPrice(),
-                compareAt,
-                discountPct,
-                doc.isInStock(),
-                activeVariants.size() > 1,
-                doc.getWarranty() != null,
-                doc.isFeatured(),
-                summary.getAverageRating(),
-                summary.getReviewCount()
         );
     }
 
@@ -735,7 +683,9 @@ public class ProductService {
                     String resolvedUrl = (item.getObjectKey() != null && !item.getObjectKey().isBlank())
                             ? mediaStorageService.buildPublicUrl(item.getObjectKey())
                             : item.getUrl();
-                    String alt = arabic ? fallbackText(item.getAltAr(), item.getAltEn()) : fallbackText(item.getAltEn(), doc.getNameEn());
+                    String alt = arabic
+                            ? CatalogValidationSupport.fallbackText(item.getAltAr(), item.getAltEn())
+                            : CatalogValidationSupport.fallbackText(item.getAltEn(), doc.getNameEn());
                     return new ProductMediaDto(item.getObjectKey(), resolvedUrl, alt, item.getSortOrder(), item.isPrimary());
                 })
                 .toList();
@@ -754,7 +704,9 @@ public class ProductService {
                                     arabic ? opt.getValueAr() : opt.getValueEn()
                             ))
                             .toList();
-                    String label = arabic ? fallbackText(v.getLabelAr(), v.getLabelEn()) : v.getLabelEn();
+                    String label = arabic
+                            ? CatalogValidationSupport.fallbackText(v.getLabelAr(), v.getLabelEn())
+                            : v.getLabelEn();
                     return new ProductVariantDto(
                             v.getId(),
                             v.getSku(),
@@ -762,7 +714,7 @@ public class ProductService {
                             options,
                             v.getPrice(),
                             v.getCompareAtPrice(),
-                            computeDiscountPercent(v.getPrice(), v.getCompareAtPrice()),
+                            ProductProjectionSupport.computeDiscountPercent(v.getPrice(), v.getCompareAtPrice()),
                             v.getStockQuantity(),
                             v.getStockQuantity() > 0,
                             v.isDefaultVariant(),
@@ -810,8 +762,12 @@ public class ProductService {
                     continue;
                 }
                 renderedKeys.add(field.getKey());
-                String groupName = arabic ? fallbackText(field.getGroupAr(), field.getGroupEn()) : field.getGroupEn();
-                String label = arabic ? fallbackText(field.getLabelAr(), field.getLabelEn()) : field.getLabelEn();
+                String groupName = arabic
+                        ? CatalogValidationSupport.fallbackText(field.getGroupAr(), field.getGroupEn())
+                        : field.getGroupEn();
+                String label = arabic
+                        ? CatalogValidationSupport.fallbackText(field.getLabelAr(), field.getLabelEn())
+                        : field.getLabelEn();
                 String unit = field.getUnitEn();
                 String displayVal = formatSpecDisplayValue(field, raw, arabic);
                 grouped.computeIfAbsent(groupName, k -> new ArrayList<>())
@@ -843,8 +799,8 @@ public class ProductService {
                 continue;
             }
             String title = arabic
-                    ? fallbackText(group.getTitleAr(), group.getTitleEn())
-                    : fallbackText(group.getTitleEn(), group.getTitleAr());
+                    ? CatalogValidationSupport.fallbackText(group.getTitleAr(), group.getTitleEn())
+                    : CatalogValidationSupport.fallbackText(group.getTitleEn(), group.getTitleAr());
             List<String> primaryBullets = arabic ? group.getBulletsAr() : group.getBulletsEn();
             List<String> secondaryBullets = arabic ? group.getBulletsEn() : group.getBulletsAr();
             List<String> chosen = (primaryBullets != null && !primaryBullets.isEmpty())
@@ -906,7 +862,9 @@ public class ProductService {
         if (field.getAllowedValues() != null) {
             for (SpecOption opt : field.getAllowedValues()) {
                 if (Objects.equals(opt.getValue(), optionVal)) {
-                    return arabic ? fallbackText(opt.getLabelAr(), opt.getLabelEn()) : opt.getLabelEn();
+                    return arabic
+                            ? CatalogValidationSupport.fallbackText(opt.getLabelAr(), opt.getLabelEn())
+                            : opt.getLabelEn();
                 }
             }
         }
@@ -920,8 +878,12 @@ public class ProductService {
         return new ProductWarrantyDto(
                 warranty.getDurationMonths() == null ? 0 : warranty.getDurationMonths(),
                 warranty.getType(),
-                arabic ? fallbackText(warranty.getProviderAr(), warranty.getProviderEn()) : warranty.getProviderEn(),
-                arabic ? fallbackText(warranty.getNotesAr(), warranty.getNotesEn()) : warranty.getNotesEn()
+                arabic
+                        ? CatalogValidationSupport.fallbackText(warranty.getProviderAr(), warranty.getProviderEn())
+                        : warranty.getProviderEn(),
+                arabic
+                        ? CatalogValidationSupport.fallbackText(warranty.getNotesAr(), warranty.getNotesEn())
+                        : warranty.getNotesEn()
         );
     }
 
@@ -1326,22 +1288,7 @@ public class ProductService {
             return false;
         }
         Map<String, CategoryDocument> ancestorsById = categoryService.loadAncestorsMap(category);
-        return isCategoryHierarchyActive(category, ancestorsById);
-    }
-
-    private boolean isCategoryHierarchyActive(CategoryDocument category, Map<String, CategoryDocument> byId) {
-        if (category == null || !category.isActive()) {
-            return false;
-        }
-        if (category.getAncestors() != null) {
-            for (String ancId : category.getAncestors()) {
-                CategoryDocument anc = byId.get(ancId);
-                if (anc == null || !anc.isActive()) {
-                    return false;
-                }
-            }
-        }
-        return true;
+        return ProductProjectionSupport.isCategoryHierarchyActive(category, ancestorsById);
     }
 
     public void refreshAffectedProductCounts(Set<String> categoryIds, Set<String> brandIds) {
@@ -1420,30 +1367,6 @@ public class ProductService {
         }
     }
 
-    private String resolvePrimaryImageUrl(ProductDocument doc) {
-        if (doc.getGallery() == null || doc.getGallery().isEmpty()) {
-            return null;
-        }
-        ProductMediaItem item = doc.getGallery().stream()
-                .filter(ProductMediaItem::isPrimary)
-                .findFirst()
-                .orElse(doc.getGallery().get(0));
-        if (item.getObjectKey() != null && !item.getObjectKey().isBlank()) {
-            return mediaStorageService.buildPublicUrl(item.getObjectKey());
-        }
-        return item.getUrl();
-    }
-
-    private Integer computeDiscountPercent(BigDecimal price, BigDecimal compareAtPrice) {
-        if (price == null || compareAtPrice == null || compareAtPrice.compareTo(price) <= 0) {
-            return null;
-        }
-        BigDecimal savings = compareAtPrice.subtract(price);
-        return savings.multiply(BigDecimal.valueOf(100))
-                .divide(compareAtPrice, 0, RoundingMode.HALF_UP)
-                .intValue();
-    }
-
     private String normalizeOptionalSlugParam(String raw) {
         String clean = CatalogValidationSupport.cleanOptionalText(raw);
         if (clean == null || "all".equalsIgnoreCase(clean)) {
@@ -1488,10 +1411,6 @@ public class ProductService {
         Map<String, BrandDocument> map = new HashMap<>();
         brandRepository.findAllById(ids).forEach(b -> map.put(b.getId(), b));
         return map;
-    }
-
-    private String fallbackText(String primary, String secondary) {
-        return (primary != null && !primary.isBlank()) ? primary : secondary;
     }
 
     public record PriceSummary(BigDecimal minPrice, BigDecimal maxPrice, boolean hasDiscount, boolean inStock) {

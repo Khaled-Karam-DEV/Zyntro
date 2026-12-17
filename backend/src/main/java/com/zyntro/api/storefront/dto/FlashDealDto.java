@@ -19,9 +19,52 @@ public record FlashDealDto(
         BigDecimal monthlyInstallment,
         BigDecimal rating,
         int discountPercent,
-        Instant endsAt
+        Instant endsAt,
+        String productSlug,
+        String primaryImageUrl
 ) {
+    public FlashDealDto(
+            UUID id,
+            String categorySlug,
+            String title,
+            String brand,
+            String specSummary,
+            String iconKey,
+            BigDecimal originalPrice,
+            BigDecimal dealPrice,
+            BigDecimal monthlyInstallment,
+            BigDecimal rating,
+            int discountPercent,
+            Instant endsAt
+    ) {
+        this(
+                id,
+                categorySlug,
+                title,
+                brand,
+                specSummary,
+                iconKey,
+                originalPrice,
+                dealPrice,
+                monthlyInstallment,
+                rating,
+                discountPercent,
+                endsAt,
+                null,
+                null
+        );
+    }
+
     public static FlashDealDto from(FlashDeal deal, boolean arabic) {
+        return from(deal, arabic, null, null);
+    }
+
+    public static FlashDealDto from(
+            FlashDeal deal,
+            boolean arabic,
+            String productSlug,
+            String primaryImageUrl
+    ) {
         int discountPercent = 0;
         if (deal.getOriginalPrice() != null
                 && deal.getDealPrice() != null
@@ -45,7 +88,9 @@ public record FlashDealDto(
                 deal.getMonthlyInstallment(),
                 deal.getRating(),
                 discountPercent,
-                deal.getEndsAt()
+                deal.getEndsAt(),
+                productSlug,
+                primaryImageUrl
         );
     }
 }

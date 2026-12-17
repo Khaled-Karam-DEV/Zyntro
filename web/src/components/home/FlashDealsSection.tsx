@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Clock } from "lucide-react";
 import {
-  FLASH_DEAL_PRODUCT_SLUGS,
   flashDeals,
   mapDealToProduct,
   ProductItem,
@@ -11,28 +10,7 @@ import {
 import { useApp } from "@/context/AppContext";
 import { ProductCard } from "@/components/home/ProductCard";
 import { ProductGridSkeleton } from "@/components/ui/Skeleton";
-import { FlashDealItem, ProductCard as ApiProductCard, zyntroApi } from "@/lib/api";
-
-function resolveMatchingProductCard(
-  deal: FlashDealItem,
-  bySlug: Map<string, ApiProductCard>,
-  allCards: ApiProductCard[]
-): ApiProductCard | undefined {
-  const mappedSlug = FLASH_DEAL_PRODUCT_SLUGS[deal.id];
-  if (mappedSlug) {
-    const exact = bySlug.get(mappedSlug);
-    if (exact) return exact;
-  }
-  const brandLower = deal.brand.trim().toLowerCase();
-  const catLower = deal.categorySlug.trim().toLowerCase();
-  return (
-    allCards.find(
-      (c) =>
-        c.categorySlug.toLowerCase() === catLower &&
-        c.brandName.toLowerCase() === brandLower
-    ) ?? allCards.find((c) => c.categorySlug.toLowerCase() === catLower)
-  );
-}
+import { zyntroApi } from "@/lib/api";
 
 export function FlashDealsSection() {
   const { locale, t } = useApp();
@@ -46,10 +24,7 @@ export function FlashDealsSection() {
   const loadHomepageDeals = useCallback(async (currentLocale: string, isCancelled: () => boolean) => {
     setLoading(true);
     try {
-      const [homepageRes, catalogPages] = await Promise.all([
-        zyntroApi.getHomepage(currentLocale),
-        Promise.allSettled([0, 1, 2, 3].map((p) => zyntroApi.listProducts({ locale: currentLocale, page: p, size: 48 }))),
-      ]);
+      const homepageRes = await zyntroApi.getHomepage(currentLocale);
       if (isCancelled() || !homepageRes.data) return;
       const liveDeals = homepageRes.data.flashDeals ?? [];
       if (liveDeals.length === 0) {
@@ -58,23 +33,8 @@ export function FlashDealsSection() {
         return;
       }
 
-      const allCards: ApiProductCard[] = [];
-      const bySlug = new Map<string, ApiProductCard>();
-      for (const pageResult of catalogPages) {
-        if (pageResult.status === "fulfilled" && pageResult.value.data?.items) {
-          for (const card of pageResult.value.data.items) {
-            allCards.push(card);
-            bySlug.set(card.slug, card);
-          }
-        }
-      }
-
       setHidden(false);
-      setDeals(
-        liveDeals.map((deal) =>
-          mapDealToProduct(deal, resolveMatchingProductCard(deal, bySlug, allCards))
-        )
-      );
+      setDeals(liveDeals.map(mapDealToProduct));
 
       const serverMs = Date.parse(homepageRes.data.serverTime);
       const offsetMs = Number.isNaN(serverMs) ? 0 : serverMs - Date.now();

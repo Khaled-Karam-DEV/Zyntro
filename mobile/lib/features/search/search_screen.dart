@@ -189,10 +189,8 @@ class _SearchScreenState extends State<SearchScreen> {
     _focusNode.unfocus();
     setState(() {
       _showSuggestions = false;
-      _filters = _filters.copyWith(
-        category: slug,
+      _filters = _filters.withCategory(slug).copyWith(
         clearQuery: _controller.text.trim().isEmpty,
-        page: 0,
       );
     });
     _performSearch();
@@ -503,7 +501,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     backgroundColor: raised,
                     side: BorderSide.none,
                     avatar: Icon(Icons.grid_view_rounded, size: 15, color: accent),
-                    label: Text('${cat.name} (${cat.productCount})'),
+                    label: Text(cat.name),
                     onPressed: () => _applyCategorySuggestion(cat.slug),
                   ),
               ],

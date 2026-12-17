@@ -5,8 +5,6 @@ import com.zyntro.api.catalog.domain.CategoryDocument;
 import com.zyntro.api.catalog.domain.SpecFieldDefinition;
 import com.zyntro.api.catalog.domain.SpecFieldType;
 import com.zyntro.api.catalog.dto.CatalogValidationSupport;
-import com.zyntro.api.catalog.repository.BrandRepository;
-import com.zyntro.api.catalog.repository.CategoryRepository;
 import com.zyntro.api.product.dto.ProductCardDto;
 import com.zyntro.api.search.config.SearchProperties;
 import com.zyntro.api.search.dto.FacetOptionDto;
@@ -19,6 +17,7 @@ import com.zyntro.api.search.dto.SimpleSuggestRefDto;
 import com.zyntro.api.search.dto.SpecFacetDto;
 import com.zyntro.api.search.service.SearchCriteriaSupport.NumericStats;
 import com.zyntro.api.search.service.SearchCriteriaSupport.ParsedSearchRequest;
+import com.zyntro.api.search.service.SearchCriteriaSupport.TaxonomySnapshot;
 import com.zyntro.api.search.service.SearchCriteriaSupport.ValidatedSpecFilter;
 import com.zyntro.api.search.typesense.TypesenseClient;
 import com.zyntro.api.search.typesense.TypesenseModels.FacetCount;
@@ -62,8 +61,6 @@ public class SearchQueryService {
     private final SearchCriteriaSupport criteriaSupport;
     private final ProductIndexMapper productIndexMapper;
     private final MongoFallbackSearchService mongoFallbackSearchService;
-    private final CategoryRepository categoryRepository;
-    private final BrandRepository brandRepository;
 
     public SearchResponseDto search(
             String rawQuery,
@@ -164,10 +161,10 @@ public class SearchQueryService {
             Map<String, Long> categoryFacetCounts = extractValueCounts(facetsByName.get("categoryPathSlugs"));
             Map<String, Long> brandFacetCounts = extractValueCounts(facetsByName.get("brandSlug"));
 
-            List<CategoryDocument> allCategories = categoryRepository.findAll();
-            Map<String, CategoryDocument> categoriesById = allCategories.stream()
-                    .collect(Collectors.toMap(CategoryDocument::getId, c -> c));
-            List<BrandDocument> activeBrands = brandRepository.findAllByActiveTrueOrderByFeaturedDescSortOrderAscNameEnAsc();
+            TaxonomySnapshot taxonomy = criteriaSupport.loadTaxonomySnapshot();
+            List<CategoryDocument> allCategories = taxonomy.allCategories();
+            Map<String, CategoryDocument> categoriesById = taxonomy.allCategoriesById();
+            List<BrandDocument> activeBrands = taxonomy.activeBrands();
 
             int maxTaxonomySuggests = Math.min(limit, 5);
             List<SimpleSuggestRefDto> categories = mongoFallbackSearchService.buildCategorySuggests(

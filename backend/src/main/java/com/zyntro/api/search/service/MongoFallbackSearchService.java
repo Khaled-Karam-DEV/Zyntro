@@ -4,8 +4,7 @@ import com.zyntro.api.catalog.domain.BrandDocument;
 import com.zyntro.api.catalog.domain.CategoryDocument;
 import com.zyntro.api.catalog.domain.SpecFieldDefinition;
 import com.zyntro.api.catalog.domain.SpecFieldType;
-import com.zyntro.api.catalog.repository.BrandRepository;
-import com.zyntro.api.catalog.repository.CategoryRepository;
+import com.zyntro.api.catalog.dto.CatalogValidationSupport;
 import com.zyntro.api.product.domain.ProductDocument;
 import com.zyntro.api.product.domain.ProductKeyFeatureGroup;
 import com.zyntro.api.product.domain.ProductStatus;
@@ -22,10 +21,12 @@ import com.zyntro.api.search.dto.SimpleSuggestRefDto;
 import com.zyntro.api.search.dto.SpecFacetDto;
 import com.zyntro.api.search.service.SearchCriteriaSupport.NumericStats;
 import com.zyntro.api.search.service.SearchCriteriaSupport.ParsedSearchRequest;
+import com.zyntro.api.search.service.SearchCriteriaSupport.TaxonomySnapshot;
 import com.zyntro.api.search.service.SearchCriteriaSupport.ValidatedSpecFilter;
 import com.zyntro.api.search.util.SearchSynonyms;
 import com.zyntro.api.search.util.SearchTextNormalizer;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -46,13 +47,14 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /** MongoDB-backed search and suggestion fallback used whenever Typesense is disabled, unhealthy, or fails. */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class MongoFallbackSearchService {
 
+    static final int MAX_FALLBACK_SCAN_LIMIT = 2000;
+
     private final MongoTemplate mongoTemplate;
-    private final CategoryRepository categoryRepository;
-    private final BrandRepository brandRepository;
     private final ProductIndexMapper productIndexMapper;
     private final SearchCriteriaSupport criteriaSupport;
 
@@ -69,7 +71,9 @@ public class MongoFallbackSearchService {
             return emptyResponse(req, startNanos);
         }
 
-        List<ProductDocument> visibleProducts = loadVisibleProducts(activeCategoryIds, req.activeBrandsById().keySet());
+        List<ProductDocument> visibleProducts = loadVisibleProducts(
+                activeCategoryIds, req.activeBrandsById().keySet(), req, false
+        );
         List<String> queryTokens = tokenizeWithSynonyms(req.normalizedQuery());
 
         List<ScoredProduct> queryMatched = new ArrayList<>();
@@ -123,12 +127,11 @@ public class MongoFallbackSearchService {
             boolean arabic,
             int limit
     ) {
-        List<CategoryDocument> allCategories = categoryRepository.findAll();
-        Map<String, CategoryDocument> categoriesById = allCategories.stream()
-                .collect(Collectors.toMap(CategoryDocument::getId, c -> c));
-        List<BrandDocument> activeBrands = brandRepository.findAllByActiveTrueOrderByFeaturedDescSortOrderAscNameEnAsc();
-        Map<String, BrandDocument> activeBrandsById = activeBrands.stream()
-                .collect(Collectors.toMap(BrandDocument::getId, b -> b));
+        TaxonomySnapshot taxonomy = criteriaSupport.loadTaxonomySnapshot();
+        List<CategoryDocument> allCategories = taxonomy.allCategories();
+        Map<String, CategoryDocument> categoriesById = taxonomy.allCategoriesById();
+        List<BrandDocument> activeBrands = taxonomy.activeBrands();
+        Map<String, BrandDocument> activeBrandsById = taxonomy.activeBrandsById();
 
         Set<String> activeCategoryIds = allCategories.stream()
                 .filter(cat -> productIndexMapper.isCategoryHierarchyActive(cat, categoriesById))
@@ -139,7 +142,7 @@ public class MongoFallbackSearchService {
             return new SearchSuggestResponseDto(displayQuery, List.of(), List.of(), List.of(), true);
         }
 
-        List<ProductDocument> visible = loadVisibleProducts(activeCategoryIds, activeBrandsById.keySet());
+        List<ProductDocument> visible = loadVisibleProducts(activeCategoryIds, activeBrandsById.keySet(), null, true);
         List<String> queryTokens = tokenizeWithSynonyms(normalizedQuery);
 
         List<ScoredProduct> scored = new ArrayList<>();
@@ -195,15 +198,18 @@ public class MongoFallbackSearchService {
     ) {
         List<SimpleSuggestRefDto> directMatches = new ArrayList<>();
         Set<String> seenSlugs = new LinkedHashSet<>();
+        List<String> queryVariants = tokenizeWithSynonyms(normalizedQuery);
 
         allCategories.stream()
                 .filter(cat -> productIndexMapper.isCategoryHierarchyActive(cat, categoriesById))
-                .filter(cat -> matchesTaxonomyQuery(normalizedQuery, cat.getSlug(), cat.getNameEn(), cat.getNameAr()))
+                .filter(cat -> matchesTaxonomyQuery(queryVariants, cat.getSlug(), cat.getNameEn(), cat.getNameAr()))
                 .sorted(Comparator.comparingInt(CategoryDocument::getLevel).thenComparingInt(CategoryDocument::getSortOrder))
                 .forEach(cat -> {
                     if (seenSlugs.size() < maxItems && seenSlugs.add(cat.getSlug())) {
                         String name = SearchTextNormalizer.toPlainText(
-                                arabic ? fallbackText(cat.getNameAr(), cat.getNameEn()) : cat.getNameEn()
+                                arabic
+                                        ? CatalogValidationSupport.fallbackText(cat.getNameAr(), cat.getNameEn())
+                                        : cat.getNameEn()
                         );
                         directMatches.add(new SimpleSuggestRefDto(cat.getSlug(), name, cat.getProductCount()));
                     }
@@ -222,7 +228,9 @@ public class MongoFallbackSearchService {
                             if (cat != null) {
                                 seenSlugs.add(cat.getSlug());
                                 String name = SearchTextNormalizer.toPlainText(
-                                        arabic ? fallbackText(cat.getNameAr(), cat.getNameEn()) : cat.getNameEn()
+                                        arabic
+                                                ? CatalogValidationSupport.fallbackText(cat.getNameAr(), cat.getNameEn())
+                                                : cat.getNameEn()
                                 );
                                 directMatches.add(new SimpleSuggestRefDto(cat.getSlug(), name, cat.getProductCount()));
                             }
@@ -241,13 +249,16 @@ public class MongoFallbackSearchService {
     ) {
         List<SimpleSuggestRefDto> directMatches = new ArrayList<>();
         Set<String> seenSlugs = new LinkedHashSet<>();
+        List<String> queryVariants = tokenizeWithSynonyms(normalizedQuery);
 
         activeBrands.stream()
-                .filter(brand -> matchesTaxonomyQuery(normalizedQuery, brand.getSlug(), brand.getNameEn(), brand.getNameAr()))
+                .filter(brand -> matchesTaxonomyQuery(queryVariants, brand.getSlug(), brand.getNameEn(), brand.getNameAr()))
                 .forEach(brand -> {
                     if (seenSlugs.size() < maxItems && seenSlugs.add(brand.getSlug())) {
                         String name = SearchTextNormalizer.toPlainText(
-                                arabic ? fallbackText(brand.getNameAr(), brand.getNameEn()) : brand.getNameEn()
+                                arabic
+                                        ? CatalogValidationSupport.fallbackText(brand.getNameAr(), brand.getNameEn())
+                                        : brand.getNameEn()
                         );
                         directMatches.add(new SimpleSuggestRefDto(brand.getSlug(), name, brand.getProductCount()));
                     }
@@ -264,7 +275,9 @@ public class MongoFallbackSearchService {
                             if (brand != null) {
                                 seenSlugs.add(brand.getSlug());
                                 String name = SearchTextNormalizer.toPlainText(
-                                        arabic ? fallbackText(brand.getNameAr(), brand.getNameEn()) : brand.getNameEn()
+                                        arabic
+                                                ? CatalogValidationSupport.fallbackText(brand.getNameAr(), brand.getNameEn())
+                                                : brand.getNameEn()
                                 );
                                 directMatches.add(new SimpleSuggestRefDto(brand.getSlug(), name, brand.getProductCount()));
                             }
@@ -274,13 +287,44 @@ public class MongoFallbackSearchService {
         return directMatches;
     }
 
-    private List<ProductDocument> loadVisibleProducts(Set<String> activeCategoryIds, Set<String> activeBrandIds) {
-        Query query = new Query(new Criteria().andOperator(
-                Criteria.where("status").is(ProductStatus.PUBLISHED),
-                Criteria.where("categoryId").in(activeCategoryIds),
-                Criteria.where("brandId").in(activeBrandIds)
-        ));
-        return mongoTemplate.find(query, ProductDocument.class);
+    private List<ProductDocument> loadVisibleProducts(
+            Set<String> activeCategoryIds,
+            Set<String> activeBrandIds,
+            ParsedSearchRequest req,
+            boolean forSuggest
+    ) {
+        List<Criteria> filters = new ArrayList<>();
+        filters.add(Criteria.where("status").is(ProductStatus.PUBLISHED));
+        filters.add(Criteria.where("categoryId").in(activeCategoryIds));
+        filters.add(Criteria.where("brandId").in(activeBrandIds));
+        if (req != null) {
+            if (req.inStock()) {
+                filters.add(Criteria.where("inStock").is(true));
+            }
+            if (req.discounted()) {
+                filters.add(Criteria.where("hasDiscount").is(true));
+            }
+            if (req.minRating() != null) {
+                filters.add(Criteria.where("ratingSummary.averageRating").gte(req.minRating()));
+            }
+        }
+        Query query = new Query(new Criteria().andOperator(filters.toArray(Criteria[]::new)));
+        query.fields()
+                .exclude("previousSlugs")
+                .exclude("specTemplateVersion")
+                .exclude("updatedAt");
+        if (forSuggest) {
+            query.fields()
+                    .exclude("descriptionEn")
+                    .exclude("descriptionAr")
+                    .exclude("warranty");
+        }
+        query.limit(MAX_FALLBACK_SCAN_LIMIT);
+        List<ProductDocument> results = mongoTemplate.find(query, ProductDocument.class);
+        if (results.size() >= MAX_FALLBACK_SCAN_LIMIT) {
+            log.warn("MongoDB fallback search reached scan limit of {} visible products.", MAX_FALLBACK_SCAN_LIMIT);
+        }
+        return results;
     }
 
     private SearchFacetsDto buildDisjunctiveFacets(
@@ -586,11 +630,11 @@ public class MongoFallbackSearchService {
         return List.copyOf(expansions);
     }
 
-    private boolean matchesTaxonomyQuery(String normalizedQuery, String slug, String nameEn, String nameAr) {
+    private boolean matchesTaxonomyQuery(List<String> queryVariants, String slug, String nameEn, String nameAr) {
         String normNameEn = SearchTextNormalizer.normalizeDocumentText(nameEn);
         String normNameAr = SearchTextNormalizer.normalizeDocumentText(nameAr);
         String normSlug = SearchTextNormalizer.normalizeDocumentText(slug == null ? "" : slug.replace('-', ' '));
-        for (String variant : tokenizeWithSynonyms(normalizedQuery)) {
+        for (String variant : queryVariants) {
             if (normNameEn.contains(variant) || normNameAr.contains(variant) || normSlug.contains(variant)) {
                 return true;
             }
@@ -710,10 +754,6 @@ public class MongoFallbackSearchService {
 
     private static String safe(String s) {
         return s == null ? "" : s;
-    }
-
-    private static String fallbackText(String primary, String secondary) {
-        return (primary != null && !primary.isBlank()) ? primary : safe(secondary);
     }
 
     private record ScoredProduct(ProductDocument doc, int score) {

@@ -1,6 +1,10 @@
 package com.zyntro.api.storefront.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.zyntro.api.media.service.MediaStorageService;
+import com.zyntro.api.product.domain.ProductDocument;
+import com.zyntro.api.product.domain.ProductMediaItem;
+import com.zyntro.api.product.repository.ProductRepository;
 import com.zyntro.api.storefront.cache.StorefrontCacheService;
 import com.zyntro.api.storefront.config.StorefrontCacheProperties;
 import com.zyntro.api.storefront.domain.FlashDeal;
@@ -41,6 +45,10 @@ class HomepageServiceTest {
     private MegaMenuService megaMenuService;
     @Mock
     private StorefrontCacheService cacheService;
+    @Mock
+    private ProductRepository productRepository;
+    @Mock
+    private MediaStorageService mediaStorageService;
 
     private HomepageService service;
 
@@ -51,7 +59,9 @@ class HomepageServiceTest {
                 dealRepository,
                 megaMenuService,
                 cacheService,
-                new StorefrontCacheProperties(300, 900, 5, 15)
+                new StorefrontCacheProperties(300, 900, 5, 15),
+                productRepository,
+                mediaStorageService
         );
     }
 
@@ -136,6 +146,42 @@ class HomepageServiceTest {
         assertThat(response.banners().get(0).isDefault()).isTrue();
         assertThat(response.flashDeals()).hasSize(1);
         assertThat(response.flashDeals().get(0).title()).isEqualTo("LG OLED");
+    }
+
+    @Test
+    void activeFlashDealsEnrichProductSlugAndPrimaryImageInSingleBatchLookup() {
+        UUID seededDealId = UUID.fromString("55555555-5555-5555-5555-555555555101");
+        FlashDeal deal = new FlashDeal();
+        deal.setId(seededDealId);
+        deal.setCategorySlug("tvs");
+        deal.setTitleEn("LG C4 OLED");
+        deal.setTitleAr("تلفزيون إل جي");
+        deal.setBrand("LG");
+        deal.setSpecSummary("120Hz");
+        deal.setIconKey("tv");
+        deal.setOriginalPrice(BigDecimal.valueOf(80000));
+        deal.setDealPrice(BigDecimal.valueOf(64000));
+        deal.setMonthlyInstallment(BigDecimal.valueOf(1800));
+        deal.setRating(BigDecimal.valueOf(4.9));
+        deal.setEndsAt(Instant.now().plusSeconds(3600));
+
+        ProductDocument lgProduct = ProductDocument.builder()
+                .id("prod-lg")
+                .slug("lg-oled-evo-c4-65")
+                .gallery(List.of(ProductMediaItem.builder().objectKey("products/tvs/lg-c4.png").primary(true).build()))
+                .build();
+
+        when(dealRepository.findPageActiveAt(any(), any())).thenReturn(new PageImpl<>(List.of(deal)));
+        when(productRepository.findBySlugIn(any())).thenReturn(List.of(lgProduct));
+        when(mediaStorageService.buildPublicUrl("products/tvs/lg-c4.png"))
+                .thenReturn("http://localhost:9000/zyntro-media/products/tvs/lg-c4.png");
+
+        List<FlashDealDto> result = service.getActiveFlashDeals("en");
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).productSlug()).isEqualTo("lg-oled-evo-c4-65");
+        assertThat(result.get(0).primaryImageUrl())
+                .isEqualTo("http://localhost:9000/zyntro-media/products/tvs/lg-c4.png");
     }
 
     @Test

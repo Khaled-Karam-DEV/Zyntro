@@ -1,3 +1,5 @@
+import { appendSearchFilterParams } from "./searchQuery";
+
 export interface ApiEnvelope<T> {
   success: boolean;
   data?: T;
@@ -61,6 +63,8 @@ export interface FlashDealItem {
   rating: number;
   discountPercent: number;
   endsAt: string;
+  productSlug?: string | null;
+  primaryImageUrl?: string | null;
 }
 
 export interface HomepageData {
@@ -1177,47 +1181,7 @@ export const zyntroApi = {
     }),
 
   searchProducts: (params: SearchProductsParams, options?: { signal?: AbortSignal }) => {
-    const qs = new URLSearchParams();
-    const trimmedQ = params.q?.trim();
-    if (trimmedQ) qs.set("q", trimmedQ.slice(0, 100));
-    if (params.category && params.category !== "all") {
-      qs.set("category", params.category);
-    }
-    if (params.brands && params.brands.length > 0) {
-      for (const brand of params.brands.slice(0, 20)) {
-        const clean = brand.trim();
-        if (clean) qs.append("brand", clean);
-      }
-    }
-    if (params.minPrice !== null && params.minPrice !== undefined && Number.isFinite(params.minPrice) && params.minPrice >= 0) {
-      qs.set("minPrice", String(params.minPrice));
-    }
-    if (params.maxPrice !== null && params.maxPrice !== undefined && Number.isFinite(params.maxPrice) && params.maxPrice >= 0) {
-      qs.set("maxPrice", String(params.maxPrice));
-    }
-    if (params.inStock) qs.set("inStock", "true");
-    if (params.discounted) qs.set("discounted", "true");
-    if (params.minRating !== null && params.minRating !== undefined && Number.isFinite(params.minRating) && params.minRating > 0) {
-      qs.set("minRating", String(params.minRating));
-    }
-    if (params.specValues) {
-      for (const [key, values] of Object.entries(params.specValues)) {
-        for (const val of values) {
-          const clean = val.trim();
-          if (clean) qs.append(`spec.${key}`, clean);
-        }
-      }
-    }
-    if (params.specMin) {
-      for (const [key, num] of Object.entries(params.specMin)) {
-        if (Number.isFinite(num)) qs.set(`specMin.${key}`, String(num));
-      }
-    }
-    if (params.specMax) {
-      for (const [key, num] of Object.entries(params.specMax)) {
-        if (Number.isFinite(num)) qs.set(`specMax.${key}`, String(num));
-      }
-    }
+    const qs = appendSearchFilterParams(new URLSearchParams(), params, "category");
     if (params.sort) qs.set("sort", params.sort);
     qs.set("locale", params.locale);
     qs.set("page", String(params.page ?? 0));
@@ -1240,7 +1204,10 @@ export const zyntroApi = {
     });
   },
 
-  adminGetSearchStatus: () => request<AdminSearchStatus>("/api/v1/admin/search/status"),
+  adminGetSearchStatus: (options?: { signal?: AbortSignal }) =>
+    request<AdminSearchStatus>("/api/v1/admin/search/status", {
+      signal: options?.signal,
+    }),
 
   adminReindexSearch: () =>
     request<AdminSearchReindexResult>("/api/v1/admin/search/reindex", {

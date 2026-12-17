@@ -28,6 +28,17 @@ public interface TypesenseClient {
 
     void deleteDocument(String collectionOrAlias, String documentId);
 
+    default void deleteDocumentsByIds(String collectionOrAlias, List<String> documentIds) {
+        if (documentIds == null || documentIds.isEmpty()) {
+            return;
+        }
+        for (String documentId : documentIds) {
+            if (documentId != null && !documentId.isBlank()) {
+                deleteDocument(collectionOrAlias, documentId);
+            }
+        }
+    }
+
     ImportSummary importDocumentsJsonl(String collectionName, List<Map<String, Object>> documents);
 
     void upsertSynonym(String collectionName, String synonymId, List<String> synonyms);

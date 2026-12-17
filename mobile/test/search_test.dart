@@ -332,6 +332,44 @@ void main() {
     expect(cleared.activeFilterCount, 0);
   });
 
+  test('SearchFilterParams.withCategory clears spec filters & resets page only when category changes', () {
+    const base = SearchFilterParams(
+      query: 'galaxy',
+      category: 'smartphones',
+      brands: ['samsung'],
+      specValues: {
+        'display_type': ['AMOLED'],
+      },
+      specMin: {'ram_gb': 8},
+      specMax: {'ram_gb': 16},
+      page: 2,
+    );
+
+    final sameCategory = base.withCategory('smartphones');
+    expect(sameCategory.category, 'smartphones');
+    expect(sameCategory.specValues, {
+      'display_type': ['AMOLED'],
+    });
+    expect(sameCategory.specMin, {'ram_gb': 8});
+    expect(sameCategory.specMax, {'ram_gb': 16});
+    expect(sameCategory.page, 0);
+
+    final changedCategory = base.withCategory('laptops');
+    expect(changedCategory.category, 'laptops');
+    expect(changedCategory.brands, ['samsung']);
+    expect(changedCategory.specValues, isEmpty);
+    expect(changedCategory.specMin, isEmpty);
+    expect(changedCategory.specMax, isEmpty);
+    expect(changedCategory.page, 0);
+
+    final clearedCategory = base.withCategory(null);
+    expect(clearedCategory.category, isNull);
+    expect(clearedCategory.specValues, isEmpty);
+    expect(clearedCategory.specMin, isEmpty);
+    expect(clearedCategory.specMax, isEmpty);
+    expect(clearedCategory.page, 0);
+  });
+
   test('ZyntroApiClient parses /api/v1/search and /api/v1/search/suggest with repeatable query params & media URL resolution', () async {
     Uri? capturedSearchUri;
     Uri? capturedSuggestUri;
@@ -627,7 +665,8 @@ void main() {
 
     expect(suggestCalls, 1);
     expect(find.text('Galaxy S25 Ultra'), findsOneWidget);
-    expect(find.text('Smartphones (12)'), findsOneWidget);
+    expect(find.text('Smartphones'), findsOneWidget);
+    expect(find.text('Smartphones (12)'), findsNothing);
     expect(find.text('Samsung (5)'), findsOneWidget);
 
     // Tap product suggestion to open PDP, then pop back

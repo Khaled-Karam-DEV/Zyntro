@@ -79,13 +79,13 @@ class SearchQueryServiceTest {
                 categoryRepository, brandRepository, specTemplateRepository, mapper
         );
         MongoFallbackSearchService fallbackService = new MongoFallbackSearchService(
-                mongoTemplate, categoryRepository, brandRepository, mapper, criteriaSupport
+                mongoTemplate, mapper, criteriaSupport
         );
         SearchProperties props = new SearchProperties(
                 true, "http://localhost:8108", "dev_key", "zyntro_products", 1000, 2000, true, null
         );
         queryService = new SearchQueryService(
-                props, typesenseClient, criteriaSupport, mapper, fallbackService, categoryRepository, brandRepository
+                props, typesenseClient, criteriaSupport, mapper, fallbackService
         );
 
         phones = CategoryDocument.builder()

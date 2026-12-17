@@ -1,9 +1,8 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Info, SearchX, SlidersHorizontal } from "lucide-react";
+import { SearchX } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { ProductCard } from "@/components/home/ProductCard";
@@ -13,150 +12,43 @@ import { DynamicFilterSidebar } from "@/components/search/DynamicFilterSidebar";
 import { ActiveFilterChips } from "@/components/search/ActiveFilterChips";
 import { SearchPagination } from "@/components/search/SearchPagination";
 import {
-  clearAllFilters,
-  countActiveFilters,
-  parseSearchUrlParams,
-  SearchFilterState,
-  serializeSearchUrlParams,
-} from "@/components/search/searchUrlParams";
-import { runOfflineSearch } from "@/components/search/offlineSearch";
+  MobileFilterTriggerButton,
+  SearchFallbackBanner,
+  SearchSortSelect,
+} from "@/components/search/SearchControls";
+import { useCatalogSearch } from "@/components/search/useCatalogSearch";
 import { useApp } from "@/context/AppContext";
-import { mapProductCardToItem, ProductItem } from "@/data/catalog";
-import { SearchFacets, SearchResolvedCategory, zyntroApi } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 
 const PAGE_SIZE = 12;
 
 function SearchPageContent() {
-  const { locale, t, setSearchQuery } = useApp();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const requestSeqRef = useRef(0);
-
-  const filterState = useMemo(
-    () => parseSearchUrlParams(searchParams, { categoryParamName: "category" }),
-    [searchParams]
-  );
-
-  const [items, setItems] = useState<ProductItem[]>([]);
-  const [facets, setFacets] = useState<SearchFacets | null>(null);
-  const [resolvedCategory, setResolvedCategory] = useState<SearchResolvedCategory | null>(null);
-  const [totalItems, setTotalItems] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
-  const [searchTimeMs, setSearchTimeMs] = useState<number | null>(null);
-  const [fallbackUsed, setFallbackUsed] = useState(false);
-  const [offlineUsed, setOfflineUsed] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const { t } = useApp();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
-  useEffect(() => {
-    setSearchQuery(filterState.q);
-    return () => {
-      setSearchQuery("");
-    };
-  }, [filterState.q, setSearchQuery]);
-
-  useEffect(() => {
-    const reqSeq = ++requestSeqRef.current;
-    const controller = new AbortController();
-    setLoading(true);
-    setOfflineUsed(false);
-
-    zyntroApi
-      .searchProducts(
-        {
-          q: filterState.q || undefined,
-          category: filterState.category ?? undefined,
-          brands: filterState.brands,
-          minPrice: filterState.minPrice,
-          maxPrice: filterState.maxPrice,
-          inStock: filterState.inStock || undefined,
-          discounted: filterState.discounted || undefined,
-          minRating: filterState.minRating,
-          specValues: filterState.specValues,
-          specMin: filterState.specMin,
-          specMax: filterState.specMax,
-          sort: filterState.sort,
-          locale,
-          page: filterState.page,
-          size: PAGE_SIZE,
-        },
-        { signal: controller.signal }
-      )
-      .then((res) => {
-        if (controller.signal.aborted || reqSeq !== requestSeqRef.current || !res.data) return;
-        const data = res.data;
-        setItems(data.items.map(mapProductCardToItem));
-        setFacets(data.facets);
-        setResolvedCategory(data.resolvedCategory);
-        setTotalItems(data.totalItems);
-        setTotalPages(Math.max(1, data.totalPages));
-        setSearchTimeMs(data.searchTimeMs);
-        setFallbackUsed(data.fallbackUsed);
-        setOfflineUsed(false);
-      })
-      .catch((err: unknown) => {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-        if (reqSeq !== requestSeqRef.current) return;
-        const offline = runOfflineSearch(filterState, locale, PAGE_SIZE);
-        setItems(offline.items);
-        setFacets(offline.facets);
-        setResolvedCategory(null);
-        setTotalItems(offline.totalItems);
-        setTotalPages(offline.totalPages);
-        setSearchTimeMs(null);
-        setFallbackUsed(false);
-        setOfflineUsed(true);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted && reqSeq === requestSeqRef.current) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      controller.abort();
-    };
-  }, [filterState, locale]);
-
-  const commitState = useCallback(
-    (next: SearchFilterState, scroll = false) => {
-      const qs = serializeSearchUrlParams(next, { categoryParamName: "category" });
-      const str = qs.toString();
-      const target = str ? `/search?${str}` : "/search";
-      if (scroll) {
-        router.push(target);
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      } else {
-        router.replace(target, { scroll: false });
-      }
-    },
-    [router]
-  );
-
-  const handleUpdateFilters = useCallback(
-    (updater: (prev: SearchFilterState) => SearchFilterState) => {
-      commitState(updater(filterState), false);
-    },
-    [commitState, filterState]
-  );
-
-  const handleResetFilters = useCallback(() => {
-    commitState(
-      clearAllFilters(filterState, { preserveQuery: true, preserveCategory: false }),
-      false
-    );
-  }, [commitState, filterState]);
-
-  const handleResetAllAndQuery = useCallback(() => {
-    setSearchQuery("");
-    commitState(
-      clearAllFilters(filterState, { preserveQuery: false, preserveCategory: false }),
-      false
-    );
-  }, [commitState, filterState, setSearchQuery]);
-
-  const activeFilterCount = countActiveFilters(filterState, true);
+  const {
+    filterState,
+    items,
+    facets,
+    resolvedCategory,
+    totalItems,
+    totalPages,
+    searchTimeMs,
+    fallbackUsed,
+    offlineUsed,
+    loading,
+    activeFilterCount,
+    commitState,
+    handleUpdateFilters,
+    handleResetFilters,
+    handleResetAllAndQuery,
+  } = useCatalogSearch({
+    basePath: "/search",
+    categoryParamName: "category",
+    pageSize: PAGE_SIZE,
+    includeCategoryInCount: true,
+    resetPreservesCategory: false,
+  });
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
@@ -194,46 +86,24 @@ function SearchPageContent() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-          <button
-            type="button"
+          <MobileFilterTriggerButton
+            activeFilterCount={activeFilterCount}
             onClick={() => setMobileFiltersOpen(true)}
-            className="inline-flex lg:hidden h-8 items-center gap-1.5 rounded-[8px] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--text-primary)] cursor-pointer hover:bg-[var(--bg-raised)] transition-colors"
+          />
+
+          <SearchSortSelect
+            id="search-sort"
+            sort={filterState.sort}
+            hasQuery={Boolean(filterState.q)}
+            onChange={(nextSort) =>
+              handleUpdateFilters((prev) => ({ ...prev, sort: nextSort, page: 0 }))
+            }
+          />
+
+          <div
+            className="font-mono-tabular flex items-center gap-2 text-xs font-normal text-[var(--text-muted)]"
+            dir="ltr"
           >
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={1.5} />
-            <span>{t.filtersTitle}</span>
-            {activeFilterCount > 0 && (
-              <span className="font-mono-tabular rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
-                {activeFilterCount}
-              </span>
-            )}
-          </button>
-
-          <div className="flex items-center gap-2">
-            <label htmlFor="search-sort" className="text-xs font-medium text-[var(--text-muted)]">
-              {t.sortLabel}:
-            </label>
-            <select
-              id="search-sort"
-              value={filterState.sort}
-              onChange={(e) =>
-                handleUpdateFilters((prev) => ({
-                  ...prev,
-                  sort: e.target.value as SearchFilterState["sort"],
-                  page: 0,
-                }))
-              }
-              className="h-8 rounded-[8px] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
-            >
-              {filterState.q && <option value="relevance">{t.sortRelevance}</option>}
-              <option value="featured">{t.sortFeatured}</option>
-              <option value="newest">{t.sortNewest}</option>
-              <option value="price_asc">{t.sortPriceAsc}</option>
-              <option value="price_desc">{t.sortPriceDesc}</option>
-              <option value="rating_desc">{t.sortTopRated}</option>
-            </select>
-          </div>
-
-          <div className="font-mono-tabular flex items-center gap-2 text-xs font-normal text-[var(--text-muted)]" dir="ltr">
             <span>
               {formatNumber(totalItems)} {t.itemsLabel}
             </span>
@@ -269,12 +139,11 @@ function SearchPageContent() {
             showCategoryChip
           />
 
-          {(fallbackUsed || offlineUsed) && !loading && (
-            <div className="flex items-center gap-2 rounded-[10px] bg-[var(--bg-raised)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
-              <Info className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={1.5} />
-              <span>{offlineUsed ? t.offlineFallbackNotice : t.searchFallbackNotice}</span>
-            </div>
-          )}
+          <SearchFallbackBanner
+            fallbackUsed={fallbackUsed}
+            offlineUsed={offlineUsed}
+            loading={loading}
+          />
 
           {loading ? (
             <ProductGridSkeleton count={12} />
@@ -297,7 +166,7 @@ function SearchPageContent() {
                     {t.resetFilters}
                   </Button>
                 )}
-                {(filterState.q || activeFilterCount > 0) ? (
+                {filterState.q || activeFilterCount > 0 ? (
                   <Button
                     type="button"
                     variant="primary"
