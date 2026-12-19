@@ -3,13 +3,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { useCart } from "@/context/CartContext";
-import { WishlistItemDto, extractErrorMessage, zyntroApi } from "@/lib/api";
+import { ApiClientError, WishlistItemDto, extractErrorMessage, zyntroApi } from "@/lib/api";
 
 interface WishlistContextValue {
   items: WishlistItemDto[];
   loading: boolean;
   isWishlisted: (productId: string) => boolean;
-  toggleWishlist: (productId: string, sku?: string | null) => Promise<boolean>;
+  toggleWishlist: (productId: string, sku?: string | null, slug?: string | null) => Promise<boolean>;
   moveToCart: (productId: string) => Promise<boolean>;
   refreshWishlist: () => Promise<void>;
 }
@@ -48,7 +48,7 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
   const isWishlisted = useCallback((productId: string) => idSet.has(productId), [idSet]);
 
   const toggleWishlist = useCallback(
-    async (productId: string, sku?: string | null) => {
+    async (productId: string, sku?: string | null, slug?: string | null) => {
       if (!user) {
         showToast(locale === "ar" ? "يرجى تسجيل الدخول لحفظ المنتجات في المفضلة." : "Sign in to save items to your wishlist.");
         return false;
@@ -59,13 +59,34 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
           setItems((prev) => prev.filter((i) => i.productId !== productId));
           return false;
         }
-        const res = await zyntroApi.addWishlistItem(productId, sku, locale);
-        if (res.data) {
-          setItems((prev) => [res.data!, ...prev.filter((i) => i.productId !== productId)]);
-          showToast(locale === "ar" ? "تم الحفظ في المفضلة" : "Saved to wishlist");
-          return true;
+        try {
+          const res = await zyntroApi.addWishlistItem(productId, sku, locale);
+          if (res.data) {
+            setItems((prev) => [res.data!, ...prev.filter((i) => i.productId !== res.data!.productId)]);
+            showToast(locale === "ar" ? "تم الحفظ في المفضلة" : "Saved to wishlist");
+            return true;
+          }
+          return false;
+        } catch (innerErr) {
+          if (innerErr instanceof ApiClientError && innerErr.errorCode === "PRODUCT_NOT_FOUND" && slug) {
+            const detailRes = await zyntroApi.getProductDetail(slug, locale);
+            const resolvedId = detailRes.data?.id;
+            if (!resolvedId) throw innerErr;
+            if (idSet.has(resolvedId)) {
+              await zyntroApi.removeWishlistItem(resolvedId);
+              setItems((prev) => prev.filter((i) => i.productId !== resolvedId));
+              return false;
+            }
+            const retryRes = await zyntroApi.addWishlistItem(resolvedId, sku, locale);
+            if (retryRes.data) {
+              setItems((prev) => [retryRes.data!, ...prev.filter((i) => i.productId !== retryRes.data!.productId)]);
+              showToast(locale === "ar" ? "تم الحفظ في المفضلة" : "Saved to wishlist");
+              return true;
+            }
+            return false;
+          }
+          throw innerErr;
         }
-        return false;
       } catch (err) {
         showToast(extractErrorMessage(err, "Unable to update wishlist."));
         return idSet.has(productId);

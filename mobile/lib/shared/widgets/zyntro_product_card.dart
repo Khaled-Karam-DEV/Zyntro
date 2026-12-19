@@ -15,6 +15,8 @@ class ZyntroProductCard extends StatefulWidget {
     this.onTap,
     this.inCompare = false,
     this.onCompareTap,
+    this.isWishlisted = false,
+    this.onWishlistTap,
   });
 
   final ProductModel product;
@@ -23,6 +25,8 @@ class ZyntroProductCard extends StatefulWidget {
   final VoidCallback? onTap;
   final bool inCompare;
   final VoidCallback? onCompareTap;
+  final bool isWishlisted;
+  final VoidCallback? onWishlistTap;
 
   @override
   State<ZyntroProductCard> createState() => _ZyntroProductCardState();
@@ -140,7 +144,7 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
                     top: 6,
                     right: 6,
                     child: InkWell(
-                      onTap: () => setState(() => _liked = !_liked),
+                      onTap: widget.onWishlistTap ?? () => setState(() => _liked = !_liked),
                       borderRadius: BorderRadius.circular(ZyntroRadii.badge),
                       child: Container(
                         width: 26,
@@ -150,9 +154,13 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
                           borderRadius: BorderRadius.circular(ZyntroRadii.badge),
                         ),
                         child: Icon(
-                          _liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                          (widget.onWishlistTap != null ? widget.isWishlisted : _liked)
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded,
                           size: 14,
-                          color: _liked ? accent : muted,
+                          color: (widget.onWishlistTap != null ? widget.isWishlisted : _liked)
+                              ? accent
+                              : muted,
                         ),
                       ),
                     ),

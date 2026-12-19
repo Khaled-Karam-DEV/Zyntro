@@ -8,6 +8,7 @@ import '../../shared/widgets/staggered_fade_in.dart';
 import '../../shared/widgets/zyntro_hardware_icon.dart';
 import '../../shared/widgets/zyntro_product_card.dart';
 import '../../shared/widgets/zyntro_skeleton.dart';
+import '../cart/cart_action_helper.dart';
 import '../comparison/compare_toggle_helper.dart';
 import '../products/product_detail_screen.dart';
 import 'active_filter_chips.dart';
@@ -910,17 +911,19 @@ class _SearchScreenState extends State<SearchScreen> {
                                   appState: widget.appState,
                                   product: product,
                                 ),
-                        onAddToCart: () {
-                          widget.appState.addToCart();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                '${isAr ? 'تمت الإضافة:' : 'Added to cart:'} ${isAr ? product.titleAr : product.titleEn}',
-                              ),
-                              duration: const Duration(seconds: 1),
-                            ),
-                          );
-                        },
+                        isWishlisted: widget.appState.isWishlisted(product.id),
+                        onWishlistTap: () => handleToggleProductWishlist(
+                          context,
+                          appState: widget.appState,
+                          api: _api,
+                          product: product,
+                        ),
+                        onAddToCart: () => handleAddProductToCart(
+                          context,
+                          appState: widget.appState,
+                          api: _api,
+                          product: product,
+                        ),
                         onTap: product.slug == null
                             ? null
                             : () => Navigator.of(context).push(

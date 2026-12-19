@@ -117,6 +117,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const addSkuToCart = useCallback(
     async (sku: string, quantity: number, labelForToast?: string) => {
+      ++reqSeqRef.current;
       setMutating(true);
       setError(null);
       try {
@@ -174,6 +175,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const updateQuantity = useCallback(
     async (sku: string, quantity: number) => {
+      ++reqSeqRef.current;
       setMutating(true);
       setError(null);
       try {
@@ -197,6 +199,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const removeItem = useCallback(
     async (sku: string) => {
+      ++reqSeqRef.current;
       setMutating(true);
       setError(null);
       try {
@@ -218,6 +221,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   );
 
   const clearCart = useCallback(async () => {
+    ++reqSeqRef.current;
     setMutating(true);
     try {
       const res = await zyntroApi.clearCart(locale);
@@ -234,6 +238,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const applyCoupon = useCallback(
     async (code: string) => {
+      ++reqSeqRef.current;
       setMutating(true);
       setError(null);
       try {
@@ -255,6 +260,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   );
 
   const removeCoupon = useCallback(async () => {
+    ++reqSeqRef.current;
     setMutating(true);
     try {
       const res = await zyntroApi.removeCartCoupon(locale);

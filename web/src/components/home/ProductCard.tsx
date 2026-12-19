@@ -82,7 +82,7 @@ export function ProductCard({ product }: { product: ProductItem }) {
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            void toggleWishlist(product.id);
+            void toggleWishlist(product.id, null, product.slug);
           }}
           aria-label={t.ariaWishlist}
           className="absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"

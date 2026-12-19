@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Minus, Plus, ShoppingCart, Tag, Trash2, Truck, AlertTriangle } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
@@ -14,9 +14,13 @@ import { formatPrice, sanitizeImageSrc } from "@/lib/format";
 export default function CartPage() {
   const { t, locale } = useApp();
   const { selectedLabel, openPicker } = useDelivery();
-  const { cart, loading, mutating, error, updateQuantity, removeItem, clearCart, applyCoupon, removeCoupon } = useCart();
+  const { cart, loading, mutating, error, refreshCart, updateQuantity, removeItem, clearCart, applyCoupon, removeCoupon } = useCart();
   const [promoInput, setPromoInput] = useState("");
   const [promoError, setPromoError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void refreshCart();
+  }, [refreshCart]);
 
   const handleApplyPromo = async (e: React.FormEvent) => {
     e.preventDefault();

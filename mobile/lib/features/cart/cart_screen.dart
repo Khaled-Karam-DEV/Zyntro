@@ -36,15 +36,24 @@ class _CartScreenState extends State<CartScreen> {
   String? _lastZoneId;
   String? _lastLocale;
   String? _lastUser;
+  int _lastCartRevision = 0;
+  int _lastNavIndex = 0;
+  int _loadSeq = 0;
 
   void _onAppStateChange() {
     final z = widget.appState.deliveryZone?.zoneId;
     final l = widget.appState.locale.languageCode;
     final u = widget.appState.session?.email;
-    if (z != _lastZoneId || l != _lastLocale || u != _lastUser) {
+    final rev = widget.appState.cartRevision;
+    final nav = widget.appState.navIndex;
+    final becameActiveTab = nav == 2 && _lastNavIndex != 2;
+    _lastNavIndex = nav;
+
+    if (z != _lastZoneId || l != _lastLocale || u != _lastUser || rev != _lastCartRevision || becameActiveTab) {
       _lastZoneId = z;
       _lastLocale = l;
       _lastUser = u;
+      _lastCartRevision = rev;
       _load();
     }
   }
@@ -58,9 +67,12 @@ class _CartScreenState extends State<CartScreen> {
   }
 
   Future<void> _load() async {
+    final seq = ++_loadSeq;
     _lastZoneId = widget.appState.deliveryZone?.zoneId;
     _lastLocale = widget.appState.locale.languageCode;
     _lastUser = widget.appState.session?.email;
+    _lastCartRevision = widget.appState.cartRevision;
+    _lastNavIndex = widget.appState.navIndex;
     setState(() {
       _loading = true;
       _error = null;
@@ -70,16 +82,16 @@ class _CartScreenState extends State<CartScreen> {
         widget.appState,
         zoneId: widget.appState.deliveryZone?.zoneId,
       );
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() => _cart = cart);
     } on ApiException catch (e) {
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() => _error = e.message);
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() => _error = widget.appState.isArabic ? 'تعذر تحميل السلة.' : 'Unable to load cart.');
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && seq == _loadSeq) setState(() => _loading = false);
     }
   }
 

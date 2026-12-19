@@ -110,7 +110,15 @@ class AppState extends ChangeNotifier {
   DeliveryZoneSelection? _deliveryZone;
   UserSession? _session;
   final Set<String> _wishlistProductIds = <String>{};
+  int _cartRevision = 0;
   String? _guestCartToken;
+
+  int get cartRevision => _cartRevision;
+
+  void bumpCartRevision() {
+    _cartRevision++;
+    notifyListeners();
+  }
 
   String get guestCartToken {
     return _guestCartToken ??= _generateUuidV4();

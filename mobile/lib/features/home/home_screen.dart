@@ -7,6 +7,7 @@ import '../../shared/widgets/staggered_fade_in.dart';
 import '../../shared/widgets/zyntro_category_card.dart';
 import '../../shared/widgets/zyntro_product_card.dart';
 import '../../shared/widgets/zyntro_skeleton.dart';
+import '../cart/cart_action_helper.dart';
 import '../comparison/compare_toggle_helper.dart';
 import '../delivery/location_picker_bar.dart';
 import '../products/product_detail_screen.dart';
@@ -499,17 +500,19 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ),
                                   ),
                                 ),
-                        onAddToCart: () {
-                          appState.addToCart();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                '${isAr ? 'تمت الإضافة:' : 'Added to cart:'} ${isAr ? product.titleAr : product.titleEn}',
-                              ),
-                              duration: const Duration(seconds: 1),
-                            ),
-                          );
-                        },
+                        isWishlisted: appState.isWishlisted(product.id),
+                        onWishlistTap: () => handleToggleProductWishlist(
+                          context,
+                          appState: appState,
+                          api: _api,
+                          product: product,
+                        ),
+                        onAddToCart: () => handleAddProductToCart(
+                          context,
+                          appState: appState,
+                          api: _api,
+                          product: product,
+                        ),
                       ),
                     );
                   },

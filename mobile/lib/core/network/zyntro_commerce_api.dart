@@ -311,6 +311,7 @@ extension ZyntroCommerceApi on ZyntroApiClient {
           );
     final payload = CartPayloadModel.fromJson(res['data'] as Map<String, dynamic>);
     appState.setCartCount(payload.totalQuantity);
+    appState.bumpCartRevision();
     return payload;
   }
 
@@ -328,6 +329,7 @@ extension ZyntroCommerceApi on ZyntroApiClient {
           );
     final payload = CartPayloadModel.fromJson(res['data'] as Map<String, dynamic>);
     appState.setCartCount(payload.totalQuantity);
+    appState.bumpCartRevision();
     return payload;
   }
 
@@ -343,6 +345,7 @@ extension ZyntroCommerceApi on ZyntroApiClient {
           );
     final payload = CartPayloadModel.fromJson(res['data'] as Map<String, dynamic>);
     appState.setCartCount(payload.totalQuantity);
+    appState.bumpCartRevision();
     return payload;
   }
 
@@ -360,6 +363,7 @@ extension ZyntroCommerceApi on ZyntroApiClient {
           );
     final payload = CartPayloadModel.fromJson(res['data'] as Map<String, dynamic>);
     appState.setCartCount(payload.totalQuantity);
+    appState.bumpCartRevision();
     return payload;
   }
 
@@ -375,6 +379,7 @@ extension ZyntroCommerceApi on ZyntroApiClient {
           );
     final payload = CartPayloadModel.fromJson(res['data'] as Map<String, dynamic>);
     appState.setCartCount(payload.totalQuantity);
+    appState.bumpCartRevision();
     return payload;
   }
 
@@ -392,6 +397,7 @@ extension ZyntroCommerceApi on ZyntroApiClient {
     );
     final payload = CartPayloadModel.fromJson(res['data'] as Map<String, dynamic>);
     appState.setCartCount(payload.totalQuantity);
+    appState.bumpCartRevision();
   }
 
   Future<List<WishlistItemModel>> fetchWishlist(AppState appState) async {
@@ -444,6 +450,7 @@ extension ZyntroCommerceApi on ZyntroApiClient {
     appState.setWishlistProductIds(next);
     final payload = CartPayloadModel.fromJson(res['data'] as Map<String, dynamic>);
     appState.setCartCount(payload.totalQuantity);
+    appState.bumpCartRevision();
     return payload;
   }
 
@@ -505,6 +512,7 @@ extension ZyntroCommerceApi on ZyntroApiClient {
       ),
     );
     appState.setCartCount(0);
+    appState.bumpCartRevision();
     return OrderDetailModel.fromJson(res['data'] as Map<String, dynamic>);
   }
 
