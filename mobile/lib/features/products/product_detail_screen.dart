@@ -10,6 +10,9 @@ import '../../shared/widgets/zyntro_skeleton.dart';
 import '../comparison/compare_toggle_helper.dart';
 import '../delivery/delivery_options_section.dart';
 import '../delivery/location_picker_bar.dart';
+import '../payment/installment_calculator_sheet.dart';
+import '../payment/seller_offers_section.dart';
+import '../../core/network/zyntro_payment_api.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   const ProductDetailScreen({
@@ -35,12 +38,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   ProductDetailModel? _detail;
   ProductReviewsPageModel? _reviewsPage;
+  InstallmentCalculationModel? _installmentCalc;
   String? _selectedVariantId;
   int _galleryIndex = 0;
   int _activeTabIndex = 0;
   int _reviewPage = 0;
   int _loadSeq = 0;
   int _reviewsSeq = 0;
+  int _installmentSeq = 0;
   bool _loading = true;
   bool _reviewsLoading = false;
   bool _error = false;
@@ -187,6 +192,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             detail.defaultSelectedVariantId ?? (detail.variants.isNotEmpty ? detail.variants.first.id : null);
         _loading = false;
       });
+      _loadInstallments(detail.canonicalSlug, _selectedVariant?.sku);
     } catch (_) {
       if (!mounted || seq != _loadSeq || silentDetail) return;
       setState(() {
@@ -326,6 +332,23 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         }
       }
     });
+    _loadInstallments(d.canonicalSlug, match.sku);
+  }
+
+  Future<void> _loadInstallments(String canonicalSlug, String? sku) async {
+    final seq = ++_installmentSeq;
+    try {
+      final calc = await _api.getProductInstallments(
+        productSlug: canonicalSlug,
+        sku: sku,
+        locale: widget.appState.locale.languageCode,
+      );
+      if (!mounted || seq != _installmentSeq) return;
+      setState(() => _installmentCalc = calc);
+    } catch (_) {
+      if (!mounted || seq != _installmentSeq) return;
+      setState(() => _installmentCalc = null);
+    }
   }
 
   void _selectGalleryIndex(int idx) {
@@ -866,6 +889,18 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                         ],
                                       ),
                                       const SizedBox(height: 8),
+                                      if (_installmentCalc != null) ...[
+                                        ProductInstallmentStrip(
+                                          appState: widget.appState,
+                                          calculation: _installmentCalc!,
+                                          onTap: () => showInstallmentCalculatorSheet(
+                                            context,
+                                            appState: widget.appState,
+                                            calculation: _installmentCalc!,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                      ],
                                     ],
 
                                     // Star Rating Row
@@ -1276,6 +1311,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                     sku: variant?.sku,
                                     apiClient: _api,
                                   ),
+                                ),
+
+                                // OTHER SELLERS SECTION (M-INSTALLMENTS-PDP)
+                                const SizedBox(height: 20),
+                                SellerOffersSection(
+                                  appState: widget.appState,
+                                  productSlug: d.canonicalSlug,
+                                  sku: variant?.sku,
+                                  apiClient: _api,
                                 ),
 
                                 // CUSTOMER REVIEWS SECTION

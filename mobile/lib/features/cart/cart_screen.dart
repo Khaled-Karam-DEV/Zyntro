@@ -229,6 +229,26 @@ class _CartScreenState extends State<CartScreen> {
                           textDirection: TextDirection.ltr,
                           child: Text('SKU: ${item.sku}', style: const TextStyle(fontSize: 11)),
                         ),
+                        if (item.sellerName != null && item.sellerName!.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.6),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              isAr
+                                  ? 'البائع: ${item.sellerName}'
+                                  : 'Sold by ${item.sellerName}',
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: ZyntroColors.primary,
+                              ),
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 6),
                         Directionality(
                           textDirection: TextDirection.ltr,

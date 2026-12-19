@@ -2,10 +2,12 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../core/network/zyntro_api_client.dart';
 import '../../core/network/zyntro_commerce_api.dart';
+import '../../core/network/zyntro_payment_api.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/zyntro_theme.dart';
 import '../account/address_book_screen.dart';
 import '../orders/order_detail_screen.dart';
+import '../payment/sandbox_payment_screen.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key, required this.appState, this.apiClient});
@@ -23,6 +25,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _notesCtrl = TextEditingController();
 
   String _fulfillmentType = 'HOME_DELIVERY';
+  String _paymentMethod = 'COD';
+  InstallmentCalculationModel? _installmentCalc;
+  String? _selectedPlanCode;
+  bool _loadingPlans = false;
   List<UserAddressModel> _addresses = const [];
   String? _selectedAddressId;
   List<DeliveryBranchModel> _branches = const [];
@@ -85,6 +91,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         _branches = branches;
         _cart = cart;
       });
+      if (_paymentMethod == 'INSTALLMENT') {
+        _loadInstallmentPlans(cart.grandTotal);
+      }
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -106,36 +115,90 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       );
       if (!mounted) return;
       setState(() => _cart = cart);
+      if (_paymentMethod == 'INSTALLMENT') {
+        _loadInstallmentPlans(cart.grandTotal);
+      }
     } catch (_) {}
+  }
+
+  Future<void> _loadInstallmentPlans(num grandTotal) async {
+    if (grandTotal <= 0) return;
+    setState(() => _loadingPlans = true);
+    try {
+      final calc = await _api.calculateInstallments(
+        amount: grandTotal,
+        locale: widget.appState.locale.languageCode,
+      );
+      if (!mounted) return;
+      setState(() {
+        _installmentCalc = calc;
+        if (_selectedPlanCode == null && calc.plans.isNotEmpty) {
+          _selectedPlanCode = calc.plans.first.planCode;
+        }
+        _loadingPlans = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingPlans = false);
+    }
   }
 
   Future<void> _placeOrder() async {
     final cart = _cart;
     if (cart == null || cart.items.isEmpty) return;
+    if (_paymentMethod == 'INSTALLMENT' && (_selectedPlanCode == null || _selectedPlanCode!.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.appState.isArabic
+                ? 'يرجى اختيار خطة التقسيط أولاً.'
+                : 'Please select an installment plan first.',
+          ),
+        ),
+      );
+      return;
+    }
     setState(() => _placing = true);
     try {
-      final order = await _api.checkoutCod(
+      final order = await _api.checkoutOrder(
         widget.appState,
         idempotencyKey: _idempotencyKey,
         fulfillmentType: _fulfillmentType,
         addressId: _fulfillmentType == 'HOME_DELIVERY' ? _selectedAddressId : null,
         pickupBranchId: _fulfillmentType == 'STORE_PICKUP' ? _selectedBranchId : null,
+        paymentMethod: _paymentMethod,
+        installmentPlanCode:
+            _paymentMethod == 'INSTALLMENT' ? _selectedPlanCode : null,
         couponCode: cart.couponCode,
         expectedGrandTotal: cart.grandTotal,
         notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+        clientPlatform: 'MOBILE',
       );
       if (!mounted) return;
       _idempotencyKey = _genKey();
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => OrderDetailScreen(
-            appState: widget.appState,
-            orderId: order.id,
-            apiClient: widget.apiClient,
-            justPlaced: true,
+      final session = order.activePaymentSession;
+      if (session != null && session.sessionId.isNotEmpty) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => SandboxPaymentScreen(
+              appState: widget.appState,
+              sessionId: session.sessionId,
+              apiClient: widget.apiClient,
+            ),
           ),
-        ),
-      );
+        );
+      } else {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => OrderDetailScreen(
+              appState: widget.appState,
+              orderId: order.id,
+              apiClient: widget.apiClient,
+              justPlaced: true,
+            ),
+          ),
+        );
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.errorCode == 'CART_PRICE_CHANGED') {
@@ -263,25 +326,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       }),
                     ],
                     const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        borderRadius: BorderRadius.circular(ZyntroRadii.card),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.payments_outlined, color: ZyntroColors.primary),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              isAr ? 'الدفع عند الاستلام (COD)' : 'Cash on Delivery (COD)',
-                              style: const TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    _buildPaymentSelector(context, cart, isAr),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _notesCtrl,
@@ -311,9 +356,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     ElevatedButton(
                       onPressed: _placing || !cart.deliveryAvailable ? null : _placeOrder,
                       style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                      child: Text(_placing
-                          ? (isAr ? 'جارٍ التأكيد...' : 'Placing order...')
-                          : (isAr ? 'تأكيد الطلب (COD)' : 'Place Order (COD)')),
+                      child: Text(
+                        _placing
+                            ? (isAr ? 'جارٍ التأكيد...' : 'Placing order...')
+                            : _paymentMethod == 'COD'
+                                ? (isAr ? 'تأكيد الطلب (COD)' : 'Place Order (COD)')
+                                : (isAr ? 'متابعة للدفع الآمن' : 'Continue to Payment'),
+                      ),
                     ),
                   ],
                 ),
@@ -334,6 +383,116 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildPaymentSelector(
+    BuildContext context,
+    CartPayloadModel cart,
+    bool isAr,
+  ) {
+    final methods = [
+      (
+        code: 'COD',
+        icon: Icons.payments_outlined,
+        title: isAr ? 'الدفع عند الاستلام (COD)' : 'Cash on Delivery (COD)',
+      ),
+      (
+        code: 'CARD',
+        icon: Icons.credit_card_rounded,
+        title: isAr ? 'بطاقة بنكية وميزة' : 'Card & Meeza',
+      ),
+      (
+        code: 'INSTALLMENT',
+        icon: Icons.account_balance_wallet_outlined,
+        title: isAr ? 'تقسيط شهري' : 'Monthly Installments',
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          isAr ? 'طريقة الدفع' : 'Payment Method',
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(ZyntroRadii.card),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: Column(
+              children: methods.map((m) {
+                final selected = _paymentMethod == m.code;
+                return ListTile(
+                  leading: Icon(
+                    selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                    color: selected ? ZyntroColors.primary : null,
+                  ),
+                  trailing: Icon(m.icon, size: 20, color: ZyntroColors.primary),
+                  title: Text(m.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                  onTap: () {
+                    setState(() => _paymentMethod = m.code);
+                    if (m.code == 'INSTALLMENT') {
+                      _loadInstallmentPlans(cart.grandTotal);
+                    }
+                  },
+                );
+              }).toList(),
+            ),
+          ),
+        ),
+        if (_paymentMethod == 'INSTALLMENT') ...[
+          const SizedBox(height: 10),
+          if (_loadingPlans)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_installmentCalc != null && _installmentCalc!.plans.isNotEmpty)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(ZyntroRadii.card),
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: Column(
+                  children: _installmentCalc!.plans.take(6).map((p) {
+                    final sel = p.planCode == _selectedPlanCode;
+                    return ListTile(
+                      dense: true,
+                      leading: Icon(
+                        sel ? Icons.check_circle_rounded : Icons.circle_outlined,
+                        color: sel ? ZyntroColors.primary : null,
+                        size: 20,
+                      ),
+                      title: Text(
+                        '${p.providerName} • ${p.tenureMonths}m${p.zeroInterest ? " (0%)" : ""}',
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                      ),
+                      trailing: Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Text(
+                          '${formatEgpDecimal(p.monthlyAmount)} ${isAr ? "ج.م/ش" : "EGP/mo"}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: ZyntroColors.primary,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      onTap: () => setState(() => _selectedPlanCode = p.planCode),
+                    );
+                  }).toList(),
+                ),
+              ),
+            ),
+        ],
+      ],
     );
   }
 }
