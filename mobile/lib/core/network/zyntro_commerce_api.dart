@@ -1,5 +1,6 @@
 import '../state/app_state.dart';
 import 'zyntro_api_client.dart';
+import 'zyntro_payment_api.dart';
 
 class CartItemModel {
   const CartItemModel({
@@ -10,6 +11,8 @@ class CartItemModel {
     this.variantLabel,
     this.imageUrl,
     required this.brandName,
+    this.sellerName,
+    this.fulfilledByZyntro = true,
     required this.unitPrice,
     required this.quantity,
     required this.availableQty,
@@ -26,6 +29,8 @@ class CartItemModel {
   final String? variantLabel;
   final String? imageUrl;
   final String brandName;
+  final String? sellerName;
+  final bool fulfilledByZyntro;
   final num unitPrice;
   final int quantity;
   final int availableQty;
@@ -42,6 +47,8 @@ class CartItemModel {
         variantLabel: j['variantLabel'] as String?,
         imageUrl: j['imageUrl'] as String?,
         brandName: (j['brandName'] as String?) ?? '',
+        sellerName: j['sellerName'] as String?,
+        fulfilledByZyntro: j['fulfilledByZyntro'] as bool? ?? true,
         unitPrice: (j['unitPrice'] as num?) ?? 0,
         quantity: (j['quantity'] as num?)?.toInt() ?? 1,
         availableQty: (j['availableQty'] as num?)?.toInt() ?? 0,
@@ -210,6 +217,13 @@ class OrderDetailModel {
     required this.orderNumber,
     required this.status,
     required this.fulfillmentType,
+    this.paymentMethod = 'COD',
+    this.paymentStatus = 'PENDING',
+    this.paymentProvider,
+    this.reservationExpiresAt,
+    this.paidAt,
+    this.installmentPlan,
+    this.activePaymentSession,
     required this.subtotal,
     required this.discountTotal,
     required this.shippingFee,
@@ -229,6 +243,13 @@ class OrderDetailModel {
   final String orderNumber;
   final String status;
   final String fulfillmentType;
+  final String paymentMethod;
+  final String paymentStatus;
+  final String? paymentProvider;
+  final String? reservationExpiresAt;
+  final String? paidAt;
+  final OrderInstallmentSnapshotModel? installmentPlan;
+  final PaymentSessionModel? activePaymentSession;
   final num subtotal;
   final num discountTotal;
   final num shippingFee;
@@ -248,11 +269,24 @@ class OrderDetailModel {
     final area = (j['shippingArea'] as String?) ?? '';
     final street = (j['shippingStreetAddress'] as String?) ?? '';
     final summary = [gov, area, street].where((s) => s.isNotEmpty).join(', ');
+    final rawPlan = j['installmentPlan'] as Map<String, dynamic>?;
+    final rawSession = j['activePaymentSession'] as Map<String, dynamic>?;
     return OrderDetailModel(
       id: (j['id'] as String?) ?? '',
       orderNumber: (j['orderNumber'] as String?) ?? '',
       status: (j['status'] as String?) ?? '',
       fulfillmentType: (j['fulfillmentType'] as String?) ?? 'HOME_DELIVERY',
+      paymentMethod: (j['paymentMethod'] as String?) ?? 'COD',
+      paymentStatus: (j['paymentStatus'] as String?) ?? 'PENDING',
+      paymentProvider: j['paymentProvider'] as String?,
+      reservationExpiresAt: j['reservationExpiresAt'] as String?,
+      paidAt: j['paidAt'] as String?,
+      installmentPlan: rawPlan == null
+          ? null
+          : OrderInstallmentSnapshotModel.fromJson(rawPlan),
+      activePaymentSession: rawSession == null
+          ? null
+          : PaymentSessionModel.fromJson(rawSession),
       subtotal: (j['subtotal'] as num?) ?? 0,
       discountTotal: (j['discountTotal'] as num?) ?? 0,
       shippingFee: (j['shippingFee'] as num?) ?? 0,
@@ -463,15 +497,18 @@ extension ZyntroCommerceApi on ZyntroApiClient {
     );
   }
 
-  Future<OrderDetailModel> checkoutCod(
+  Future<OrderDetailModel> checkoutOrder(
     AppState appState, {
     required String idempotencyKey,
     required String fulfillmentType,
     String? addressId,
     String? pickupBranchId,
+    String paymentMethod = 'COD',
+    String? installmentPlanCode,
     String? couponCode,
     required num expectedGrandTotal,
     String? notes,
+    String clientPlatform = 'MOBILE',
   }) async {
     final locale = appState.locale.languageCode;
     final res = await runWithRefresh(
@@ -483,10 +520,12 @@ extension ZyntroCommerceApi on ZyntroApiClient {
           'fulfillmentType': fulfillmentType,
           'addressId': addressId,
           'pickupBranchId': pickupBranchId,
-          'paymentMethod': 'COD',
+          'paymentMethod': paymentMethod,
+          'installmentPlanCode': ?installmentPlanCode,
           'couponCode': couponCode,
           'expectedGrandTotal': expectedGrandTotal,
           'notes': notes,
+          'clientPlatform': clientPlatform,
         },
         token: t,
         extraHeaders: {'Idempotency-Key': idempotencyKey},
@@ -495,6 +534,29 @@ extension ZyntroCommerceApi on ZyntroApiClient {
     appState.setCartCount(0);
     appState.bumpCartRevision();
     return OrderDetailModel.fromJson(res['data'] as Map<String, dynamic>);
+  }
+
+  Future<OrderDetailModel> checkoutCod(
+    AppState appState, {
+    required String idempotencyKey,
+    required String fulfillmentType,
+    String? addressId,
+    String? pickupBranchId,
+    String? couponCode,
+    required num expectedGrandTotal,
+    String? notes,
+  }) {
+    return checkoutOrder(
+      appState,
+      idempotencyKey: idempotencyKey,
+      fulfillmentType: fulfillmentType,
+      addressId: addressId,
+      pickupBranchId: pickupBranchId,
+      paymentMethod: 'COD',
+      couponCode: couponCode,
+      expectedGrandTotal: expectedGrandTotal,
+      notes: notes,
+    );
   }
 
   Future<List<OrderSummaryModel>> fetchMyOrders(AppState appState) async {

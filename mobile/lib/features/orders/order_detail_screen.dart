@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/network/zyntro_api_client.dart';
 import '../../core/network/zyntro_commerce_api.dart';
+import '../../core/network/zyntro_payment_api.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/zyntro_theme.dart';
+import '../payment/sandbox_payment_screen.dart';
 
 class OrderDetailScreen extends StatefulWidget {
   const OrderDetailScreen({
@@ -28,6 +31,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   OrderDetailModel? _order;
   bool _loading = true;
   bool _cancelling = false;
+  bool _paying = false;
+  Timer? _countdownTimer;
+  Duration _remaining = Duration.zero;
 
   @override
   void initState() {
@@ -39,6 +45,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   @override
   void dispose() {
+    _countdownTimer?.cancel();
     if (_ownsApi) _api.close();
     super.dispose();
   }
@@ -49,9 +56,61 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       final order = await _api.fetchMyOrder(widget.appState, widget.orderId);
       if (!mounted) return;
       setState(() => _order = order);
+      _startCountdownIfNeeded(order);
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _startCountdownIfNeeded(OrderDetailModel order) {
+    _countdownTimer?.cancel();
+    if (order.status != 'AWAITING_PAYMENT' ||
+        order.reservationExpiresAt == null) {
+      return;
+    }
+    final expires = DateTime.tryParse(order.reservationExpiresAt!)?.toUtc();
+    if (expires == null) return;
+    void tick() {
+      final diff = expires.difference(DateTime.now().toUtc());
+      if (!mounted) return;
+      setState(() => _remaining = diff.isNegative ? Duration.zero : diff);
+      if (diff.isNegative) {
+        _countdownTimer?.cancel();
+      }
+    }
+
+    tick();
+    _countdownTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => tick(),
+    );
+  }
+
+  Future<void> _payNow() async {
+    setState(() => _paying = true);
+    try {
+      final updated = await _api.payOrder(widget.appState, widget.orderId);
+      if (!mounted) return;
+      final session = updated.activePaymentSession;
+      if (session != null && session.sessionId.isNotEmpty) {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => SandboxPaymentScreen(
+              appState: widget.appState,
+              sessionId: session.sessionId,
+              apiClient: widget.apiClient,
+            ),
+          ),
+        );
+      } else {
+        setState(() => _order = updated);
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _paying = false);
     }
   }
 
@@ -129,6 +188,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
+                    _buildPaymentStatusCard(context, o, isAr),
+                    const SizedBox(height: 12),
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
@@ -152,6 +213,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
+                    _buildPaymentStatusCard(context, o, isAr),
+                    const SizedBox(height: 12),
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
@@ -167,13 +230,30 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Expanded(
-                                    child: Text(
-                                      '${it['quantity']}× ${it['title']}',
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '${it['quantity']}× ${it['title']}',
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          if (it['sellerName'] != null &&
+                                              (it['sellerName'] as String).isNotEmpty)
+                                            Text(
+                                              isAr
+                                                  ? 'البائع: ${it['sellerName']}'
+                                                  : 'Sold by ${it['sellerName']}',
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                color: ZyntroColors.primary,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
                                   Directionality(
                                     textDirection: TextDirection.ltr,
                                     child: Text(
@@ -203,8 +283,23 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         ],
                       ),
                     ),
-                    if (o.cancellable) ...[
+                    if (o.status == 'AWAITING_PAYMENT') ...[
                       const SizedBox(height: 16),
+                      ElevatedButton.icon(
+                        onPressed: _paying ? null : _payNow,
+                        style: ElevatedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                        icon: const Icon(Icons.lock_outline_rounded),
+                        label: Text(
+                          _paying
+                              ? (isAr ? 'جارٍ التحميل...' : 'Preparing...')
+                              : (isAr ? 'ادفع الآن' : 'Pay Now'),
+                        ),
+                      ),
+                    ],
+                    if (o.cancellable) ...[
+                      const SizedBox(height: 10),
                       OutlinedButton(
                         onPressed: _cancelling ? null : _cancel,
                         child: Text(isAr ? 'إلغاء الطلب' : 'Cancel Order'),
@@ -212,6 +307,94 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     ],
                   ],
                 ),
+    );
+  }
+
+  Widget _buildPaymentStatusCard(
+    BuildContext context,
+    OrderDetailModel o,
+    bool isAr,
+  ) {
+    final curr = isAr ? 'ج.م' : 'EGP';
+    final mins = _remaining.inMinutes.toString().padLeft(2, '0');
+    final secs = (_remaining.inSeconds % 60).toString().padLeft(2, '0');
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(ZyntroRadii.card),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                isAr ? 'تفاصيل الدفع' : 'Payment Details',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    o.paymentStatus,
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Text(
+              '${o.paymentMethod}${o.paymentProvider != null ? " · ${o.paymentProvider}" : ""}',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          if (o.status == 'AWAITING_PAYMENT' && _remaining > Duration.zero) ...[
+            const SizedBox(height: 6),
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                isAr
+                    ? 'مهلة الدفع المتبقية: $mins:$secs'
+                    : 'Reservation expires in $mins:$secs',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: ZyntroColors.primary,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
+          if (o.installmentPlan != null) ...[
+            const SizedBox(height: 8),
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                '${o.installmentPlan!.providerName} • ${o.installmentPlan!.tenureMonths}m • ${formatEgpDecimal(o.installmentPlan!.monthlyAmount)} $curr/mo',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
