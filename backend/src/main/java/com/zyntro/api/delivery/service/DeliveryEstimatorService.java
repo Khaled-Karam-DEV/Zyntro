@@ -50,6 +50,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.zip.CRC32;
 
@@ -62,6 +63,7 @@ public class DeliveryEstimatorService {
     static final int MAX_SLUG_LENGTH = 140;
     static final int MAX_SKU_LENGTH = 100;
     static final int MAX_GOV_CODE_LENGTH = 40;
+    private static final Pattern SLUG_PATTERN = Pattern.compile("^[a-z0-9]+(?:-[a-z0-9]+)*$");
     private static final BigDecimal ZERO_MONEY = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
     private static final BigDecimal LARGE_TV_THRESHOLD_INCH = BigDecimal.valueOf(65);
     private static final Set<String> HEAVY_CATEGORY_SLUGS = Set.of("refrigerators", "inverter-fridges");
@@ -412,7 +414,7 @@ public class DeliveryEstimatorService {
 
     private ResolvedProductVariant resolveProductAndVariant(String rawProductSlug, String rawSku) {
         String slug = rawProductSlug == null ? "" : rawProductSlug.trim().toLowerCase(Locale.ROOT);
-        if (slug.isEmpty() || slug.length() > MAX_SLUG_LENGTH) {
+        if (slug.isEmpty() || slug.length() > MAX_SLUG_LENGTH || !SLUG_PATTERN.matcher(slug).matches()) {
             throw new AppException("INVALID_PRODUCT_SLUG", "Valid productSlug is required.", HttpStatus.BAD_REQUEST);
         }
         String sku = rawSku == null ? null : rawSku.trim();
@@ -438,6 +440,9 @@ public class DeliveryEstimatorService {
             throw new AppException("PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND);
         }
 
+        if (product.getBrandId() == null || product.getBrandId().isBlank()) {
+            throw new AppException("PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND);
+        }
         BrandDocument brand = brandRepository.findById(product.getBrandId()).orElse(null);
         if (brand == null || !brand.isActive()) {
             throw new AppException("PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND);

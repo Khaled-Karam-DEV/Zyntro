@@ -43,6 +43,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -261,6 +262,33 @@ class DeliveryEstimatorServiceTest {
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode", "status")
                 .containsExactly("INVALID_QUANTITY", HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void malformedProductSlugThrowsBadRequestWithoutQueryingMongo() {
+        when(deliveryZoneRepository.findActiveByIdWithGovernorate(nasrCity.getId())).thenReturn(Optional.of(nasrCity));
+
+        assertThatThrownBy(() -> service.estimateDelivery(nasrCity.getId(), "../bad slug!", null, 1, "en"))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode", "status")
+                .containsExactly("INVALID_PRODUCT_SLUG", HttpStatus.BAD_REQUEST);
+
+        verifyNoInteractions(productRepository);
+    }
+
+    @Test
+    void nullBrandIdReturnsProductNotFound() {
+        CategoryDocument phones = category("cat-phones", "phones", List.of(), true);
+        ProductDocument prod = product("orphan-phone", "cat-phones", null, ProductStatus.PUBLISHED, "SKU-O", "10000.00", 5, Map.of());
+
+        when(deliveryZoneRepository.findActiveByIdWithGovernorate(nasrCity.getId())).thenReturn(Optional.of(nasrCity));
+        when(productRepository.findBySlug("orphan-phone")).thenReturn(Optional.of(prod));
+        when(categoryRepository.findAll()).thenReturn(List.of(phones));
+
+        assertThatThrownBy(() -> service.estimateDelivery(nasrCity.getId(), "orphan-phone", null, 1, "en"))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode", "status")
+                .containsExactly("PRODUCT_NOT_FOUND", HttpStatus.NOT_FOUND);
     }
 
     private void stubCatalog(String catId, String catSlug, List<String> ancestors, String brandId, ProductDocument prod) {
