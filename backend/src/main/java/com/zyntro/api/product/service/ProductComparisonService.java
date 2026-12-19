@@ -47,6 +47,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -56,6 +57,7 @@ public class ProductComparisonService {
 
     static final int MAX_COMPARE_SLUGS = 4;
     static final int MAX_SLUG_LENGTH = 120;
+    static final int MAX_RAW_SLUGS_LENGTH = 600;
     private static final Pattern SLUG_PATTERN = Pattern.compile("^[a-z0-9]+(?:-[a-z0-9]+)*$");
     private static final String MISSING_DISPLAY = "—";
     private static final String MISSING_CANONICAL = "__MISSING__";
@@ -79,12 +81,24 @@ public class ProductComparisonService {
         Collections.sort(sortedSlugs);
         String cacheKey = "compare:" + locale + ":" + String.join(",", sortedSlugs);
 
+        AtomicReference<ProductComparisonDto> emptyUncached = new AtomicReference<>();
         ProductComparisonDto cached = cacheService.getOrLoad(
                 cacheKey,
                 COMPARISON_TYPE,
-                () -> buildComparison(sortedSlugs, arabic)
+                () -> {
+                    ProductComparisonDto built = buildComparison(sortedSlugs, arabic);
+                    if (built.products().isEmpty()) {
+                        emptyUncached.set(built);
+                        return null;
+                    }
+                    return built;
+                }
         );
-        return reorderForCaller(cached, requestedSlugs);
+        ProductComparisonDto resolved = cached != null ? cached : emptyUncached.get();
+        if (resolved == null) {
+            return new ProductComparisonDto(List.of(), List.of(), false, requestedSlugs, Map.of());
+        }
+        return reorderForCaller(resolved, requestedSlugs);
     }
 
     private List<String> parseAndValidateSlugs(String rawSlugs) {
@@ -92,6 +106,13 @@ public class ProductComparisonService {
             throw new AppException(
                     "INVALID_COMPARE_SLUGS",
                     "At least 1 product slug is required for comparison.",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+        if (rawSlugs.length() > MAX_RAW_SLUGS_LENGTH) {
+            throw new AppException(
+                    "INVALID_COMPARE_SLUGS",
+                    "Compare query exceeds maximum allowed length.",
                     HttpStatus.BAD_REQUEST
             );
         }
@@ -109,18 +130,18 @@ public class ProductComparisonService {
                 );
             }
             unique.add(normalized);
+            if (unique.size() > MAX_COMPARE_SLUGS) {
+                throw new AppException(
+                        "INVALID_COMPARE_SLUGS",
+                        "You can compare at most " + MAX_COMPARE_SLUGS + " products at once.",
+                        HttpStatus.BAD_REQUEST
+                );
+            }
         }
         if (unique.isEmpty()) {
             throw new AppException(
                     "INVALID_COMPARE_SLUGS",
                     "At least 1 valid product slug is required for comparison.",
-                    HttpStatus.BAD_REQUEST
-            );
-        }
-        if (unique.size() > MAX_COMPARE_SLUGS) {
-            throw new AppException(
-                    "INVALID_COMPARE_SLUGS",
-                    "You can compare at most " + MAX_COMPARE_SLUGS + " products at once.",
                     HttpStatus.BAD_REQUEST
             );
         }

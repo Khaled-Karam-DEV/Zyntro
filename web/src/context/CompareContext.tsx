@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { CatalogCategoryNode, zyntroApi } from "@/lib/api";
+import { sanitizeImageSrc } from "@/lib/format";
 
 export const MAX_COMPARE_ITEMS = 4;
 const STORAGE_KEY = "zyntro_compare_v1";
@@ -109,7 +110,10 @@ function sanitizeStoredItems(raw: string | null): CompareTrayItem[] {
       out.push({
         slug,
         name: typeof entry.name === "string" ? entry.name : slug,
-        imageUrl: typeof entry.imageUrl === "string" ? entry.imageUrl : null,
+        imageUrl:
+          typeof entry.imageUrl === "string"
+            ? sanitizeImageSrc(entry.imageUrl, "") || null
+            : null,
         categorySlug: typeof entry.categorySlug === "string" ? entry.categorySlug : "",
         categoryName: typeof entry.categoryName === "string" ? entry.categoryName : "",
         priceEgp: typeof entry.priceEgp === "number" && Number.isFinite(entry.priceEgp) ? entry.priceEgp : 0,

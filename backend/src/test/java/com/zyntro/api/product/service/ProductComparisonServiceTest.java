@@ -246,6 +246,35 @@ class ProductComparisonServiceTest {
         assertThatThrownBy(() -> service.compareProducts("bad$slug", "en"))
                 .isInstanceOf(AppException.class)
                 .hasFieldOrPropertyWithValue("errorCode", "INVALID_COMPARE_SLUGS");
+
+        String oversized = "a".repeat(ProductComparisonService.MAX_RAW_SLUGS_LENGTH + 1);
+        assertThatThrownBy(() -> service.compareProducts(oversized, "en"))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "INVALID_COMPARE_SLUGS");
+    }
+
+    @Test
+    void doesNotCacheEmptyComparisonResultsWhenAllSlugsAreMissing() {
+        when(productRepository.findBySlugIn(List.of("ghost-one", "ghost-two")))
+                .thenReturn(List.of());
+        when(productRepository.findByPreviousSlugsContaining("ghost-one"))
+                .thenReturn(Optional.empty());
+        when(productRepository.findByPreviousSlugsContaining("ghost-two"))
+                .thenReturn(Optional.empty());
+
+        Object[] loaderResultHolder = new Object[1];
+        when(cacheService.getOrLoad(anyString(), any(TypeReference.class), any()))
+                .thenAnswer(inv -> {
+                    Object loaded = ((Supplier<?>) inv.getArgument(2)).get();
+                    loaderResultHolder[0] = loaded;
+                    return loaded;
+                });
+
+        ProductComparisonDto result = service.compareProducts("ghost-one,ghost-two", "en");
+
+        assertThat(loaderResultHolder[0]).isNull();
+        assertThat(result.products()).isEmpty();
+        assertThat(result.droppedSlugs()).containsExactlyInAnyOrder("ghost-one", "ghost-two");
     }
 
     private ProductDocument buildProduct(
