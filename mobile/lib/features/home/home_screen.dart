@@ -7,6 +7,7 @@ import '../../shared/widgets/staggered_fade_in.dart';
 import '../../shared/widgets/zyntro_category_card.dart';
 import '../../shared/widgets/zyntro_product_card.dart';
 import '../../shared/widgets/zyntro_skeleton.dart';
+import '../comparison/compare_toggle_helper.dart';
 import '../products/product_detail_screen.dart';
 import '../search/search_screen.dart';
 
@@ -472,6 +473,21 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: ZyntroProductCard(
                         product: product,
                         isArabic: isAr,
+                        inCompare: appState.isInCompare(product.slug),
+                        onCompareTap: product.slug == null
+                            ? null
+                            : () => handleCompareToggle(
+                                  context,
+                                  appState: appState,
+                                  item: CompareTrayItem(
+                                    slug: product.slug!,
+                                    name: isAr ? product.titleAr : product.titleEn,
+                                    imageUrl: product.imageUrl,
+                                    categorySlug: product.categorySlug ?? '',
+                                    categoryName: product.categoryName ?? '',
+                                    priceEgp: product.priceEgp,
+                                  ),
+                                ),
                         onTap: product.slug == null
                             ? null
                             : () => Navigator.of(context).push(

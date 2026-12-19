@@ -9,6 +9,7 @@ import { TechIllustration } from "@/components/ui/TechIllustration";
 
 const CATEGORY_IMAGES: Record<string, string> = {
   phones: "/images/categories/phones.jpg",
+  smartwatches: "/images/categories/smartwatches.jpg",
   laptops: "/images/categories/laptops.jpg",
   tvs: "/images/categories/tvs.jpg",
   appliances: "/images/categories/appliances.jpg",
@@ -52,7 +53,7 @@ export function CategoryGrid() {
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-7">
         {displayCategories.map((cat) => {
           const imageUrl = CATEGORY_IMAGES[cat.id];
           const showPhoto = Boolean(imageUrl) && !failedImages[cat.id];

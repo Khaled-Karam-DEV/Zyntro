@@ -2,9 +2,10 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Heart, ShieldCheck, Star } from "lucide-react";
+import { Heart, Scale, ShieldCheck, Star } from "lucide-react";
 import { ProductItem } from "@/data/catalog";
 import { useApp } from "@/context/AppContext";
+import { useCompare } from "@/context/CompareContext";
 import { TechIllustration } from "@/components/ui/TechIllustration";
 import { Button } from "@/components/ui/Button";
 import { formatPrice, formatRating, sanitizeImageSrc } from "@/lib/format";
@@ -39,7 +40,9 @@ function computeSavingsBadgeLabel(
 
 export function ProductCard({ product }: { product: ProductItem }) {
   const { t, locale, addToCart } = useApp();
+  const { isInCompare, toggleItem } = useCompare();
   const [liked, setLiked] = useState(false);
+  const inCompare = isInCompare(product.slug);
   const [imgFailed, setImgFailed] = useState(false);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
@@ -84,6 +87,34 @@ export function ProductCard({ product }: { product: ProductItem }) {
             strokeWidth={1.5}
           />
         </button>
+
+        {product.slug && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              toggleItem({
+                slug: product.slug!,
+                name: title,
+                imageUrl: safeImageUrl || null,
+                categorySlug: product.categorySlug ?? "",
+                categoryName: product.categoryName ?? "",
+                priceEgp: product.priceEgp,
+              });
+            }}
+            aria-label={inCompare ? t.comparedAction : t.compareAction}
+            aria-pressed={inCompare}
+            title={inCompare ? t.comparedAction : t.compareAction}
+            className={`absolute right-2.5 top-12 z-10 flex h-8 w-8 items-center justify-center rounded-full cursor-pointer transition-colors ${
+              inCompare
+                ? "bg-[var(--accent)] text-white"
+                : "bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--accent)]"
+            }`}
+          >
+            <Scale className="h-4 w-4" strokeWidth={1.6} />
+          </button>
+        )}
 
         {safeImageUrl && !imgFailed ? (
           <>

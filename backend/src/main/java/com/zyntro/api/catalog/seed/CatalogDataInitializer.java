@@ -10,12 +10,19 @@ import com.zyntro.api.catalog.domain.SpecTemplateDocument;
 import com.zyntro.api.catalog.repository.BrandRepository;
 import com.zyntro.api.catalog.repository.CategoryRepository;
 import com.zyntro.api.catalog.repository.SpecTemplateRepository;
+import com.zyntro.api.search.sync.SearchSyncEvents.CategorySearchSyncEvent;
+import com.zyntro.api.storefront.cache.StorefrontCacheService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.annotation.Order;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -41,13 +48,16 @@ public class CatalogDataInitializer implements ApplicationRunner {
     private final CategoryRepository categoryRepository;
     private final BrandRepository brandRepository;
     private final CatalogCacheService cacheService;
+    private final MongoTemplate mongoTemplate;
+    private final ApplicationEventPublisher eventPublisher;
+    private final StorefrontCacheService storefrontCacheService;
 
     public CatalogDataInitializer(
             SpecTemplateRepository specTemplateRepository,
             CategoryRepository categoryRepository,
             BrandRepository brandRepository
     ) {
-        this(specTemplateRepository, categoryRepository, brandRepository, null);
+        this(specTemplateRepository, categoryRepository, brandRepository, null, null, null, null);
     }
 
     @Autowired
@@ -55,12 +65,18 @@ public class CatalogDataInitializer implements ApplicationRunner {
             SpecTemplateRepository specTemplateRepository,
             CategoryRepository categoryRepository,
             BrandRepository brandRepository,
-            @Autowired(required = false) CatalogCacheService cacheService
+            @Autowired(required = false) CatalogCacheService cacheService,
+            @Autowired(required = false) MongoTemplate mongoTemplate,
+            @Autowired(required = false) ApplicationEventPublisher eventPublisher,
+            @Autowired(required = false) StorefrontCacheService storefrontCacheService
     ) {
         this.specTemplateRepository = specTemplateRepository;
         this.categoryRepository = categoryRepository;
         this.brandRepository = brandRepository;
         this.cacheService = cacheService;
+        this.mongoTemplate = mongoTemplate;
+        this.eventPublisher = eventPublisher;
+        this.storefrontCacheService = storefrontCacheService;
     }
 
     @Override
@@ -133,12 +149,113 @@ public class CatalogDataInitializer implements ApplicationRunner {
 
     private void seedCategoriesIfEmpty(Map<String, String> templateIdsBySlug) {
         if (categoryRepository.count() > 0) {
+            promoteSmartwatchesCategoryIfNested();
             return;
         }
         Instant now = Instant.now();
         List<CategoryDocument> categories = buildCategories(templateIdsBySlug, now);
         categoryRepository.saveAll(categories);
         log.info("Seeded {} MongoDB categories across 3 levels.", categories.size());
+    }
+
+    private void promoteSmartwatchesCategoryIfNested() {
+        List<CategoryDocument> all = categoryRepository.findAll();
+        CategoryDocument smartwatches = all.stream()
+                .filter(c -> "smartwatches".equals(c.getSlug()))
+                .findFirst()
+                .orElse(null);
+        if (smartwatches == null) {
+            return;
+        }
+        boolean nested = smartwatches.getParentId() != null
+                || smartwatches.getLevel() != 1
+                || (smartwatches.getAncestors() != null && !smartwatches.getAncestors().isEmpty());
+        if (!nested) {
+            reconcilePhonesProductCountIfStale(all);
+            return;
+        }
+
+        Instant now = Instant.now();
+        List<CategoryDocument> toSave = new ArrayList<>();
+        smartwatches.setParentId(null);
+        smartwatches.setAncestors(List.of());
+        smartwatches.setLevel(1);
+        smartwatches.setSortOrder(2);
+        smartwatches.setUpdatedAt(now);
+        toSave.add(smartwatches);
+
+        Map<String, Integer> rootOrder = Map.of(
+                "phones", 1,
+                "laptops", 3,
+                "tvs", 4,
+                "appliances", 5,
+                "audio", 6,
+                "gaming", 7
+        );
+        for (CategoryDocument cat : all) {
+            if ("phones".equals(cat.getSlug())) {
+                cat.setDescriptionEn("5G Android & iOS flagships and official accessories.");
+                cat.setDescriptionAr("هواتف 5G رائدة بضمان رسمي.");
+                cat.setSortOrder(1);
+                cat.setUpdatedAt(now);
+                toSave.add(cat);
+            } else if (cat.getParentId() == null && rootOrder.containsKey(cat.getSlug())) {
+                int targetOrder = rootOrder.get(cat.getSlug());
+                if (cat.getSortOrder() != targetOrder) {
+                    cat.setSortOrder(targetOrder);
+                    cat.setUpdatedAt(now);
+                    toSave.add(cat);
+                }
+            }
+        }
+        categoryRepository.saveAll(toSave);
+
+        if (mongoTemplate != null) {
+            mongoTemplate.updateMulti(
+                    Query.query(Criteria.where("categoryId").is(smartwatches.getId())),
+                    new Update()
+                            .set("categoryPathIds", List.of(smartwatches.getId()))
+                            .set("updatedAt", now),
+                    "products"
+            );
+        }
+        reconcilePhonesProductCountIfStale(all);
+        if (cacheService != null) {
+            cacheService.evictAll();
+        }
+        if (storefrontCacheService != null) {
+            storefrontCacheService.evictAll();
+        }
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new CategorySearchSyncEvent(smartwatches.getId()));
+        }
+        log.info("Promoted 'smartwatches' to Level 1 root department and synced product paths.");
+    }
+
+    private void reconcilePhonesProductCountIfStale(List<CategoryDocument> all) {
+        if (mongoTemplate == null) {
+            return;
+        }
+        CategoryDocument phones = all.stream()
+                .filter(c -> "phones".equals(c.getSlug()))
+                .findFirst()
+                .orElse(null);
+        if (phones == null) {
+            return;
+        }
+        long actualCount = mongoTemplate.count(
+                Query.query(Criteria.where("categoryPathIds").is(phones.getId()).and("status").is("PUBLISHED")),
+                "products"
+        );
+        if (actualCount > 0 && phones.getProductCount() != (int) actualCount) {
+            phones.setProductCount((int) actualCount);
+            phones.setUpdatedAt(Instant.now());
+            categoryRepository.save(phones);
+            if (cacheService != null) {
+                cacheService.evictAll();
+            }
+            log.info("Reconciled 'phones' category productCount to {}.", actualCount);
+        }
     }
 
     private void seedBrandsIfEmpty() {
@@ -356,31 +473,31 @@ public class CatalogDataInitializer implements ApplicationRunner {
         return List.of(
                 // Level 1 Departments
                 cat(phonesId, "phones", null, List.of(), 1, "Smartphones", "الهواتف الذكية",
-                        "5G Android & iOS flagships, wearables, and official accessories.", "هواتف 5G رائدة وساعات ذكية بضمان رسمي.",
+                        "5G Android & iOS flagships and official accessories.", "هواتف 5G رائدة بضمان رسمي.",
                         "smartphone", tIds.get("smartphone-specs"), 1, now),
+                cat(uuid("cat-smartwatches"), "smartwatches", null, List.of(), 1, "Smartwatches", "ساعات ذكية",
+                        "Rugged GPS & cellular wearables for fitness and daily productivity.", "ساعات ذكية رياضية ومقاومة للماء.",
+                        "smartwatch", tIds.get("smartwatch-specs"), 2, now),
                 cat(laptopsId, "laptops", null, List.of(), 1, "Laptops and PCs", "لابتوب وكمبيوتر",
                         "Ultrabooks, creator notebooks, and RTX gaming laptops.", "أجهزة ألترابوك ولابتوب للألعاب والأعمال.",
-                        "laptop", tIds.get("laptop-specs"), 2, now),
+                        "laptop", tIds.get("laptop-specs"), 3, now),
                 cat(tvsId, "tvs", null, List.of(), 1, "4K OLED TVs", "شاشات 4K OLED",
                         "Cinema-grade 4K OLED, QD-OLED, and Neo QLED smart televisions.", "شاشات سينمائية بدقة 4K OLED وNeo QLED.",
-                        "tv", tIds.get("tv-specs"), 3, now),
+                        "tv", tIds.get("tv-specs"), 4, now),
                 cat(appliancesId, "appliances", null, List.of(), 1, "Home appliances", "الأجهزة المنزلية",
                         "Inverter refrigerators, microwaves, and built-in kitchen tech.", "ثلاجات إنفرتر وميكروويف وأجهزة مطبخ حديثة.",
-                        "appliance", null, 4, now),
+                        "appliance", null, 5, now),
                 cat(audioId, "audio", null, List.of(), 1, "Audio and earbuds", "السماعات والصوتيات",
                         "Noise-cancelling earbuds, spatial speakers, and home audio.", "سماعات عزل ضوضاء ومكبرات صوت ذكية.",
-                        "audio", tIds.get("audio-specs"), 5, now),
+                        "audio", tIds.get("audio-specs"), 6, now),
                 cat(gamingId, "gaming", null, List.of(), 1, "Gaming hardware", "أجهزة الألعاب",
                         "Next-gen consoles, bundles, and pro wireless controllers.", "منصات ألعاب الجيل الجديد وأذرع التحكم.",
-                        "gaming", tIds.get("gaming-specs"), 6, now),
+                        "gaming", tIds.get("gaming-specs"), 7, now),
 
                 // Level 2 Categories (inheriting unless overridden)
                 cat(flagshipPhonesId, "flagship-phones", phonesId, List.of(phonesId), 2, "Flagship phones", "هواتف رائدة",
                         "Pro-camera flagship devices from Apple, Samsung, and Xiaomi.", "أقوى هواتف الفئة الرائدة بضمان الوكيل.",
                         "smartphone", null, 1, now),
-                cat(uuid("cat-smartwatches"), "smartwatches", phonesId, List.of(phonesId), 2, "Smartwatches", "ساعات ذكية",
-                        "Rugged GPS & cellular wearables for fitness and daily productivity.", "ساعات ذكية رياضية ومقاومة للماء.",
-                        "smartwatch", tIds.get("smartwatch-specs"), 2, now),
                 cat(ultrabooksId, "ultrabooks", laptopsId, List.of(laptopsId), 2, "Ultrabooks", "ألترابوك",
                         "Thin, fanless, all-day battery laptops for work and study.", "أجهزة نحيفة وخفيفة بعمر بطارية طويل.",
                         "laptop", null, 1, now),

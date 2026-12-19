@@ -10,7 +10,9 @@ import com.zyntro.api.common.api.PagedResponse;
 import com.zyntro.api.common.exception.AppException;
 import com.zyntro.api.common.exception.GlobalExceptionHandler;
 import com.zyntro.api.product.dto.ProductCardDto;
+import com.zyntro.api.product.dto.ProductComparisonDto;
 import com.zyntro.api.product.dto.ProductDetailDto;
+import com.zyntro.api.product.service.ProductComparisonService;
 import com.zyntro.api.product.service.ProductService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +51,8 @@ class ProductControllerTest {
 
     @MockitoBean
     private ProductService productService;
+    @MockitoBean
+    private ProductComparisonService productComparisonService;
     @MockitoBean
     private JwtService jwtService;
     @MockitoBean
@@ -89,5 +93,33 @@ class ProductControllerTest {
         mockMvc.perform(get("/api/v1/products/missing"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.errorCode").value("PRODUCT_NOT_FOUND"));
+    }
+
+    @Test
+    void compareEndpointReturnsComparisonAndRejectsInvalidSlugs() throws Exception {
+        ProductComparisonDto comparison = new ProductComparisonDto(
+                List.of(new ProductComparisonDto.ComparedProductDto(
+                        "p1", "iphone-16-pro", "Apple iPhone 16 Pro", "Apple", "Smartphones",
+                        "smartphones", "tpl-phones", "A3293", null,
+                        new BigDecimal("56999.00"), new BigDecimal("62499.00"), null, null,
+                        true, new BigDecimal("4.80"), 12, "24 Months Official", Map.of()
+                )),
+                List.of(),
+                false,
+                List.of(),
+                Map.of()
+        );
+        when(productComparisonService.compareProducts("iphone-16-pro", "en")).thenReturn(comparison);
+        when(productComparisonService.compareProducts("a,b,c,d,e", "en"))
+                .thenThrow(new AppException("INVALID_COMPARE_SLUGS", "At most 4 products.", HttpStatus.BAD_REQUEST));
+
+        mockMvc.perform(get("/api/v1/products/compare").param("slugs", "iphone-16-pro").param("locale", "en"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.products[0].slug").value("iphone-16-pro"));
+
+        mockMvc.perform(get("/api/v1/products/compare").param("slugs", "a,b,c,d,e").param("locale", "en"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_COMPARE_SLUGS"));
     }
 }

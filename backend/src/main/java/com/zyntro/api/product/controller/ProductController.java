@@ -3,7 +3,9 @@ package com.zyntro.api.product.controller;
 import com.zyntro.api.common.api.ApiResponse;
 import com.zyntro.api.common.api.PagedResponse;
 import com.zyntro.api.product.dto.ProductCardDto;
+import com.zyntro.api.product.dto.ProductComparisonDto;
 import com.zyntro.api.product.dto.ProductDetailDto;
+import com.zyntro.api.product.service.ProductComparisonService;
 import com.zyntro.api.product.service.ProductService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProductController {
 
     private final ProductService productService;
+    private final ProductComparisonService productComparisonService;
 
     @GetMapping
     public ApiResponse<PagedResponse<ProductCardDto>> listProducts(
@@ -33,6 +36,14 @@ public class ProductController {
         return ApiResponse.ok(productService.listPublishedProducts(
                 category, brand, featured, discounted, sort, locale, page, size
         ));
+    }
+
+    @GetMapping("/compare")
+    public ApiResponse<ProductComparisonDto> compareProducts(
+            @RequestParam String slugs,
+            @RequestParam(defaultValue = "en") String locale
+    ) {
+        return ApiResponse.ok(productComparisonService.compareProducts(slugs, locale));
     }
 
     @GetMapping("/{slug}")

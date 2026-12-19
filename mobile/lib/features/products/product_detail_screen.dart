@@ -6,6 +6,7 @@ import '../../core/theme/zyntro_theme.dart';
 import '../../data/mock_catalog.dart';
 import '../../shared/widgets/zyntro_hardware_icon.dart';
 import '../../shared/widgets/zyntro_skeleton.dart';
+import '../comparison/compare_toggle_helper.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   const ProductDetailScreen({
@@ -536,7 +537,46 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                               ),
                           ],
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: 10),
+                        SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: ListenableBuilder(
+                            listenable: widget.appState,
+                            builder: (context, _) {
+                              final current = _detail;
+                              if (current == null) return const SizedBox.shrink();
+                              final slug = current.canonicalSlug;
+                              final active = widget.appState.isInCompare(slug);
+                              return IconButton(
+                                tooltip: active
+                                    ? (isAr ? 'في المقارنة' : 'In compare')
+                                    : (isAr ? 'مقارنة' : 'Compare'),
+                                style: IconButton.styleFrom(
+                                  backgroundColor: active ? accent : raised,
+                                  foregroundColor: active ? Colors.white : textPrimary,
+                                  shape: const CircleBorder(),
+                                ),
+                                onPressed: () => handleCompareToggle(
+                                  context,
+                                  appState: widget.appState,
+                                  item: CompareTrayItem(
+                                    slug: slug,
+                                    name: current.name,
+                                    imageUrl: current.gallery.isNotEmpty
+                                        ? current.gallery.first.url
+                                        : null,
+                                    categorySlug: current.categorySlug,
+                                    categoryName: current.categorySlug,
+                                    priceEgp: variant.price.round(),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.compare_arrows_rounded, size: 20),
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: SizedBox(
                             height: 44,

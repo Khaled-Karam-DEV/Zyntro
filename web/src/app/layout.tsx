@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Noto_Sans, Noto_Sans_Arabic } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
+import { CompareProvider } from "@/context/CompareContext";
+import { CompareTray } from "@/components/compare/CompareTray";
 import { ToastBanner } from "@/components/ui/ToastBanner";
 
 const notoSans = Noto_Sans({
@@ -29,8 +31,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <body className="antialiased">
         <AppProvider>
-          {children}
-          <ToastBanner />
+          <CompareProvider>
+            {children}
+            <CompareTray />
+            <ToastBanner />
+          </CompareProvider>
         </AppProvider>
       </body>
     </html>

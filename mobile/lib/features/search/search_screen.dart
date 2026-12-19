@@ -8,6 +8,7 @@ import '../../shared/widgets/staggered_fade_in.dart';
 import '../../shared/widgets/zyntro_hardware_icon.dart';
 import '../../shared/widgets/zyntro_product_card.dart';
 import '../../shared/widgets/zyntro_skeleton.dart';
+import '../comparison/compare_toggle_helper.dart';
 import '../products/product_detail_screen.dart';
 import 'active_filter_chips.dart';
 import 'dynamic_filter_sheet.dart';
@@ -901,6 +902,21 @@ class _SearchScreenState extends State<SearchScreen> {
                       child: ZyntroProductCard(
                         product: product,
                         isArabic: isAr,
+                        inCompare: widget.appState.isInCompare(product.slug),
+                        onCompareTap: product.slug == null
+                            ? null
+                            : () => handleCompareToggle(
+                                  context,
+                                  appState: widget.appState,
+                                  item: CompareTrayItem(
+                                    slug: product.slug!,
+                                    name: isAr ? product.titleAr : product.titleEn,
+                                    imageUrl: product.imageUrl,
+                                    categorySlug: product.categorySlug ?? '',
+                                    categoryName: product.categoryName ?? '',
+                                    priceEgp: product.priceEgp,
+                                  ),
+                                ),
                         onAddToCart: () {
                           widget.appState.addToCart();
                           ScaffoldMessenger.of(context).showSnackBar(

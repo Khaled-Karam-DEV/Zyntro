@@ -37,6 +37,8 @@ export interface ProductItem {
   inStock?: boolean;
   hasVariants?: boolean;
   hasWarranty?: boolean;
+  categorySlug?: string;
+  categoryName?: string;
   kind: IllustrationKind;
 }
 
@@ -90,6 +92,8 @@ export function mapProductCardToItem(card: ProductCard): ProductItem {
     inStock: card.inStock,
     hasVariants: card.hasVariants,
     hasWarranty: card.hasWarranty,
+    categorySlug: card.categorySlug,
+    categoryName: card.categoryName,
     kind: categorySlugToIllustrationKind(card.categorySlug),
   };
 }
@@ -107,8 +111,9 @@ export function kindToCategoryImage(kind: IllustrationKind): string {
       return "/images/categories/audio.jpg";
     case "gaming":
       return "/images/categories/gaming.jpg";
-    case "smartphone":
     case "smartwatch":
+      return "/images/categories/smartwatches.jpg";
+    case "smartphone":
     default:
       return "/images/categories/phones.jpg";
   }
@@ -192,13 +197,20 @@ export const categories: CategoryItem[] = [
     id: "phones",
     nameEn: "Smartphones",
     nameAr: "الهواتف الذكية",
-    count: 40,
+    count: 20,
     kind: "smartphone",
     subcategories: [
       { slug: "flagship-phones", nameEn: "Flagship phones", nameAr: "هواتف رائدة" },
       { slug: "5g-flagships", nameEn: "5G Android and iOS", nameAr: "هواتف 5G" },
-      { slug: "smartwatches", nameEn: "Smartwatches", nameAr: "ساعات ذكية" },
     ],
+  },
+  {
+    id: "smartwatches",
+    nameEn: "Smartwatches",
+    nameAr: "ساعات ذكية",
+    count: 20,
+    kind: "smartwatch",
+    subcategories: [],
   },
   {
     id: "laptops",

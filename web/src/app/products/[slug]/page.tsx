@@ -11,6 +11,7 @@ import {
   Heart,
   PackageCheck,
   Palette,
+  Scale,
   ShieldCheck,
   SlidersHorizontal,
   Star,
@@ -26,6 +27,7 @@ import { Button } from "@/components/ui/Button";
 import { ProductDetailSkeleton, ReviewsSkeleton } from "@/components/ui/Skeleton";
 import { TechIllustration } from "@/components/ui/TechIllustration";
 import { useApp } from "@/context/AppContext";
+import { useCompare } from "@/context/CompareContext";
 import { categorySlugToIllustrationKind } from "@/data/catalog";
 import {
   extractErrorMessage,
@@ -82,6 +84,7 @@ export default function ProductDetailPage() {
   const rawSlug = params?.slug ?? "";
   const router = useRouter();
   const { locale, t, addToCart, user } = useApp();
+  const { isInCompare, toggleItem } = useCompare();
 
   const [detail, setDetail] = useState<ProductDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -677,14 +680,43 @@ export default function ProductDetailPage() {
                   <hr className="border-0 border-t border-[var(--border-hairline)]" />
 
                   {/* Full-width Rounded-Full Primary CTA */}
-                  <Button
-                    size="xl"
-                    className="w-full rounded-full"
-                    disabled={!selectedVariant?.inStock}
-                    onClick={handleAddSelectedToCart}
-                  >
-                    {selectedVariant?.inStock ? t.addToCart : t.outOfStock}
-                  </Button>
+                  <div className="flex items-center gap-2.5">
+                    <Button
+                      size="xl"
+                      className="flex-1 rounded-full"
+                      disabled={!selectedVariant?.inStock}
+                      onClick={handleAddSelectedToCart}
+                    >
+                      {selectedVariant?.inStock ? t.addToCart : t.outOfStock}
+                    </Button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const leafCat = detail.breadcrumbs[detail.breadcrumbs.length - 1];
+                        toggleItem({
+                          slug: detail.canonicalSlug,
+                          name: detail.name,
+                          imageUrl: detail.gallery[0]?.url ?? null,
+                          categorySlug: leafCat?.slug ?? "",
+                          categoryName: leafCat?.name ?? "",
+                          priceEgp: selectedVariant?.price ?? 0,
+                        });
+                      }}
+                      aria-pressed={isInCompare(detail.canonicalSlug)}
+                      className={`inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium cursor-pointer transition-colors ${
+                        isInCompare(detail.canonicalSlug)
+                          ? "bg-[var(--accent)] text-white"
+                          : "bg-[var(--bg-raised)] text-[var(--text-primary)] hover:opacity-85"
+                      }`}
+                    >
+                      <Scale className="h-4 w-4" strokeWidth={1.75} />
+                      <span>
+                        {isInCompare(detail.canonicalSlug)
+                          ? t.comparedAction
+                          : t.compareAction}
+                      </span>
+                    </button>
+                  </div>
 
                   {/* Horizontal Variant Selector Rows */}
                   {optionGroups.length > 0 && (

@@ -4,6 +4,7 @@ import 'core/state/app_state.dart';
 import 'core/theme/zyntro_theme.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/categories/categories_screen.dart';
+import 'features/comparison/presentation/comparison_screen.dart';
 import 'features/home/home_screen.dart';
 import 'shared/widgets/theme_reveal_overlay.dart';
 
@@ -85,6 +86,50 @@ class _ZyntroShellState extends State<_ZyntroShell> {
   final Set<int> _visitedTabs = <int>{0};
 
   @override
+  void initState() {
+    super.initState();
+    _loadCategoryCompareGroups();
+  }
+
+  Future<void> _loadCategoryCompareGroups() async {
+    try {
+      final api = widget.apiClient ?? ZyntroApiClient();
+      final tree = await api.fetchCategoryTree(widget.appState.isArabic ? 'ar' : 'en');
+      final map = <String, CompareCategoryGroup>{};
+      void walk(
+        List<CategoryTreeNodeModel> nodes,
+        String? parentTpl,
+        String? parentOwnerName,
+      ) {
+        for (final node in nodes) {
+          final slug = node.slug.trim().toLowerCase();
+          final ownTpl = (node.specTemplateId != null && node.specTemplateId!.trim().isNotEmpty)
+              ? node.specTemplateId!.trim()
+              : null;
+          final effectiveTpl = ownTpl ?? parentTpl;
+          final ownerName = ownTpl != null ? node.name : (parentOwnerName ?? node.name);
+          if (slug.isNotEmpty) {
+            map[slug] = CompareCategoryGroup(
+              groupKey: effectiveTpl != null ? 'tpl:$effectiveTpl' : 'cat:$slug',
+              groupLabel: ownerName.isNotEmpty ? ownerName : slug,
+            );
+          }
+          if (node.children.isNotEmpty) {
+            walk(node.children, effectiveTpl, ownerName);
+          }
+        }
+      }
+
+      walk(tree, null, null);
+      if (mounted && map.isNotEmpty) {
+        widget.appState.setCategoryCompareGroups(map);
+      }
+    } catch (_) {
+      // Keep deterministic fallback groups when offline.
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final isAr = widget.appState.isArabic;
     final idx = widget.appState.navIndex;
@@ -136,11 +181,90 @@ class _ZyntroShellState extends State<_ZyntroShell> {
     return Scaffold(
       extendBody: true,
       body: SafeArea(bottom: false, child: body),
-      bottomNavigationBar: _FloatingBottomNavBar(
-        selectedIndex: idx,
-        cartCount: widget.appState.cartCount,
-        isArabic: isAr,
-        onSelected: widget.appState.setNavIndex,
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.appState.compareItems.isNotEmpty)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
+              child: _FloatingComparePill(
+                count: widget.appState.compareItems.length,
+                isArabic: isAr,
+                onOpen: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ComparisonScreen(
+                      appState: widget.appState,
+                      apiClient: widget.apiClient,
+                    ),
+                  ),
+                ),
+                onClear: widget.appState.clearCompare,
+              ),
+            ),
+          _FloatingBottomNavBar(
+            selectedIndex: idx,
+            cartCount: widget.appState.cartCount,
+            isArabic: isAr,
+            onSelected: widget.appState.setNavIndex,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FloatingComparePill extends StatelessWidget {
+  const _FloatingComparePill({
+    required this.count,
+    required this.isArabic,
+    required this.onOpen,
+    required this.onClear,
+  });
+
+  final int count;
+  final bool isArabic;
+  final VoidCallback onOpen;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? ZyntroColors.primaryDark : ZyntroColors.primary;
+    return Material(
+      color: accent,
+      borderRadius: BorderRadius.circular(20),
+      elevation: 6,
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 8, 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.compare_arrows_rounded, size: 17, color: Colors.white),
+              const SizedBox(width: 8),
+              Text(
+                isArabic ? 'مقارنة ($count/4)' : 'Compare ($count/4)',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(width: 6),
+              InkWell(
+                onTap: onClear,
+                borderRadius: BorderRadius.circular(12),
+                child: const Padding(
+                  padding: EdgeInsets.all(3),
+                  child: Icon(Icons.close_rounded, size: 15, color: Colors.white70),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

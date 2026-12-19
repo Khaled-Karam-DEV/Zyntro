@@ -87,6 +87,8 @@ class ProductModel {
     this.inStock = true,
     this.hasVariants = false,
     this.hasWarranty = false,
+    this.categorySlug,
+    this.categoryName,
   });
 
   final String id;
@@ -107,6 +109,8 @@ class ProductModel {
   final bool inStock;
   final bool hasVariants;
   final bool hasWarranty;
+  final String? categorySlug;
+  final String? categoryName;
 }
 
 const mockCategories = [
@@ -114,8 +118,15 @@ const mockCategories = [
     id: 'phones',
     nameEn: 'Smartphones',
     nameAr: 'الهواتف الذكية',
-    count: 40,
+    count: 20,
     kind: HardwareKind.smartphone,
+  ),
+  CategoryModel(
+    id: 'smartwatches',
+    nameEn: 'Smartwatches',
+    nameAr: 'ساعات ذكية',
+    count: 20,
+    kind: HardwareKind.smartwatch,
   ),
   CategoryModel(
     id: 'laptops',

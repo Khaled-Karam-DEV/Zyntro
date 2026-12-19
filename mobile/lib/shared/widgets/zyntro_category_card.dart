@@ -13,6 +13,7 @@ class ZyntroCategoryCard extends StatelessWidget {
 
   static const Set<String> _studioImageSlugs = {
     'phones',
+    'smartwatches',
     'laptops',
     'tvs',
     'appliances',

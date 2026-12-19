@@ -20,7 +20,59 @@ class UserSession {
   final bool phoneVerified;
 }
 
+class CompareTrayItem {
+  const CompareTrayItem({
+    required this.slug,
+    required this.name,
+    this.imageUrl,
+    this.categorySlug = '',
+    this.categoryName = '',
+    this.priceEgp = 0,
+  });
+
+  final String slug;
+  final String name;
+  final String? imageUrl;
+  final String categorySlug;
+  final String categoryName;
+  final int priceEgp;
+}
+
+class CompareCategoryGroup {
+  const CompareCategoryGroup({
+    required this.groupKey,
+    required this.groupLabel,
+  });
+
+  final String groupKey;
+  final String groupLabel;
+}
+
+enum CompareToggleResult { added, removed, conflict, maxReached }
+
 class AppState extends ChangeNotifier {
+  static const int maxCompareItems = 4;
+
+  static const Map<String, CompareCategoryGroup> _fallbackCompareGroups = {
+    'phones': CompareCategoryGroup(groupKey: 'cat:phones', groupLabel: 'Phones'),
+    'flagship-phones': CompareCategoryGroup(groupKey: 'cat:phones', groupLabel: 'Phones'),
+    'smartwatches': CompareCategoryGroup(groupKey: 'cat:smartwatches', groupLabel: 'Smartwatches'),
+    'laptops': CompareCategoryGroup(groupKey: 'cat:laptops', groupLabel: 'Laptops'),
+    'ultrabooks': CompareCategoryGroup(groupKey: 'cat:laptops', groupLabel: 'Laptops'),
+    'gaming-laptops': CompareCategoryGroup(groupKey: 'cat:laptops', groupLabel: 'Laptops'),
+    'tvs': CompareCategoryGroup(groupKey: 'cat:tvs', groupLabel: 'TVs'),
+    'oled-tvs': CompareCategoryGroup(groupKey: 'cat:tvs', groupLabel: 'TVs'),
+    'qled-tvs': CompareCategoryGroup(groupKey: 'cat:tvs', groupLabel: 'TVs'),
+    'refrigerators': CompareCategoryGroup(groupKey: 'cat:refrigerators', groupLabel: 'Refrigerators'),
+    'microwaves': CompareCategoryGroup(groupKey: 'cat:microwaves', groupLabel: 'Microwaves'),
+    'audio': CompareCategoryGroup(groupKey: 'cat:audio', groupLabel: 'Audio'),
+    'wireless-earbuds': CompareCategoryGroup(groupKey: 'cat:audio', groupLabel: 'Audio'),
+    'smart-speakers': CompareCategoryGroup(groupKey: 'cat:audio', groupLabel: 'Audio'),
+    'gaming': CompareCategoryGroup(groupKey: 'cat:gaming', groupLabel: 'Gaming'),
+    'consoles': CompareCategoryGroup(groupKey: 'cat:gaming', groupLabel: 'Gaming'),
+    'controllers': CompareCategoryGroup(groupKey: 'cat:gaming', groupLabel: 'Gaming'),
+  };
+
   ThemeMode _themeMode = ThemeMode.light;
   Locale _locale = const Locale('en');
   int _cartCount = 0;
@@ -28,6 +80,8 @@ class AppState extends ChangeNotifier {
   String _selectedCategorySlug = 'all';
   String _searchQuery = '';
   final List<String> _recentSearches = <String>[];
+  final List<CompareTrayItem> _compareItems = <CompareTrayItem>[];
+  Map<String, CompareCategoryGroup> _categoryCompareGroups = const {};
   UserSession? _session;
 
   ThemeMode get themeMode => _themeMode;
@@ -39,7 +93,111 @@ class AppState extends ChangeNotifier {
   String get selectedCategorySlug => _selectedCategorySlug;
   String get searchQuery => _searchQuery;
   List<String> get recentSearches => List.unmodifiable(_recentSearches);
+  List<CompareTrayItem> get compareItems => List.unmodifiable(_compareItems);
+  List<String> get compareSlugs => List.unmodifiable(_compareItems.map((e) => e.slug));
   UserSession? get session => _session;
+
+  bool isInCompare(String? slug) {
+    if (slug == null || slug.trim().isEmpty) return false;
+    final normalized = slug.trim().toLowerCase();
+    return _compareItems.any((item) => item.slug == normalized);
+  }
+
+  void setCategoryCompareGroups(Map<String, CompareCategoryGroup> groups) {
+    _categoryCompareGroups = Map.unmodifiable(groups);
+  }
+
+  CompareCategoryGroup resolveCompareGroup(String categorySlug, {String fallbackName = ''}) {
+    final slug = categorySlug.trim().toLowerCase();
+    if (slug.isNotEmpty && _categoryCompareGroups.containsKey(slug)) {
+      return _categoryCompareGroups[slug]!;
+    }
+    if (slug.isNotEmpty && _fallbackCompareGroups.containsKey(slug)) {
+      return _fallbackCompareGroups[slug]!;
+    }
+    return CompareCategoryGroup(
+      groupKey: slug.isNotEmpty ? 'cat:$slug' : 'cat:unknown',
+      groupLabel: fallbackName.isNotEmpty ? fallbackName : slug,
+    );
+  }
+
+  String get currentCompareGroupLabel {
+    if (_compareItems.isEmpty) return '';
+    final first = _compareItems.first;
+    return resolveCompareGroup(first.categorySlug, fallbackName: first.categoryName).groupLabel;
+  }
+
+  bool canAddWithoutConflict(String categorySlug) {
+    if (_compareItems.isEmpty) return true;
+    final current = resolveCompareGroup(_compareItems.first.categorySlug);
+    final incoming = resolveCompareGroup(categorySlug);
+    if (current.groupKey == 'cat:unknown' || incoming.groupKey == 'cat:unknown') {
+      return true;
+    }
+    return current.groupKey == incoming.groupKey;
+  }
+
+  CompareToggleResult addOrToggleCompare(CompareTrayItem rawItem) {
+    final normalized = rawItem.slug.trim().toLowerCase();
+    if (normalized.isEmpty) return CompareToggleResult.maxReached;
+    final existingIndex = _compareItems.indexWhere((item) => item.slug == normalized);
+    if (existingIndex >= 0) {
+      _compareItems.removeAt(existingIndex);
+      notifyListeners();
+      return CompareToggleResult.removed;
+    }
+    if (_compareItems.length >= maxCompareItems) {
+      return CompareToggleResult.maxReached;
+    }
+    if (!canAddWithoutConflict(rawItem.categorySlug)) {
+      return CompareToggleResult.conflict;
+    }
+    _compareItems.add(
+      CompareTrayItem(
+        slug: normalized,
+        name: rawItem.name,
+        imageUrl: rawItem.imageUrl,
+        categorySlug: rawItem.categorySlug.trim().toLowerCase(),
+        categoryName: rawItem.categoryName,
+        priceEgp: rawItem.priceEgp,
+      ),
+    );
+    notifyListeners();
+    return CompareToggleResult.added;
+  }
+
+  void replaceCompareWith(CompareTrayItem rawItem) {
+    final normalized = rawItem.slug.trim().toLowerCase();
+    if (normalized.isEmpty) return;
+    _compareItems
+      ..clear()
+      ..add(
+        CompareTrayItem(
+          slug: normalized,
+          name: rawItem.name,
+          imageUrl: rawItem.imageUrl,
+          categorySlug: rawItem.categorySlug.trim().toLowerCase(),
+          categoryName: rawItem.categoryName,
+          priceEgp: rawItem.priceEgp,
+        ),
+      );
+    notifyListeners();
+  }
+
+  void removeCompareSlug(String slug) {
+    final normalized = slug.trim().toLowerCase();
+    final before = _compareItems.length;
+    _compareItems.removeWhere((item) => item.slug == normalized);
+    if (_compareItems.length != before) {
+      notifyListeners();
+    }
+  }
+
+  void clearCompare() {
+    if (_compareItems.isEmpty) return;
+    _compareItems.clear();
+    notifyListeners();
+  }
 
   void toggleTheme() {
     _themeMode = _themeMode == ThemeMode.light ? ThemeMode.dark : ThemeMode.light;

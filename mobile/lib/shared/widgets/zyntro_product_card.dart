@@ -13,12 +13,16 @@ class ZyntroProductCard extends StatefulWidget {
     required this.isArabic,
     required this.onAddToCart,
     this.onTap,
+    this.inCompare = false,
+    this.onCompareTap,
   });
 
   final ProductModel product;
   final bool isArabic;
   final VoidCallback onAddToCart;
   final VoidCallback? onTap;
+  final bool inCompare;
+  final VoidCallback? onCompareTap;
 
   @override
   State<ZyntroProductCard> createState() => _ZyntroProductCardState();
@@ -153,6 +157,28 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
                       ),
                     ),
                   ),
+                  if (widget.onCompareTap != null)
+                    Positioned(
+                      top: 36,
+                      right: 6,
+                      child: InkWell(
+                        onTap: widget.onCompareTap,
+                        borderRadius: BorderRadius.circular(ZyntroRadii.badge),
+                        child: Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(
+                            color: widget.inCompare ? accent : Theme.of(context).cardColor,
+                            borderRadius: BorderRadius.circular(ZyntroRadii.badge),
+                          ),
+                          child: Icon(
+                            Icons.compare_arrows_rounded,
+                            size: 14,
+                            color: widget.inCompare ? Colors.white : muted,
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),

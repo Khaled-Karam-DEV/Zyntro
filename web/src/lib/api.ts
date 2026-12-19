@@ -667,6 +667,55 @@ export interface AdminSearchReindexResult {
   completedAt: string;
 }
 
+export interface ComparedProduct {
+  id: string;
+  slug: string;
+  name: string;
+  brandName: string;
+  categoryName: string;
+  categorySlug: string;
+  specTemplateId: string | null;
+  modelNumber: string | null;
+  primaryImageUrl: string | null;
+  minPrice: number;
+  maxPrice: number;
+  compareAtPrice: number | null;
+  discountPercent: number | null;
+  inStock: boolean;
+  averageRating: number;
+  reviewCount: number;
+  warrantySummary: string | null;
+  variantOptionsSummary: Record<string, string[]>;
+}
+
+export interface ComparisonSpecValue {
+  display: string;
+  raw: unknown;
+  missing: boolean;
+}
+
+export interface ComparisonSpecRow {
+  key: string;
+  label: string;
+  unit: string | null;
+  dataType: string;
+  hasDifference: boolean;
+  values: ComparisonSpecValue[];
+}
+
+export interface ComparisonSpecGroup {
+  groupLabel: string;
+  rows: ComparisonSpecRow[];
+}
+
+export interface ProductComparisonResponse {
+  products: ComparedProduct[];
+  specGroups: ComparisonSpecGroup[];
+  categoryMismatchWarning: boolean;
+  droppedSlugs: string[];
+  resolvedRedirects: Record<string, string>;
+}
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 if (
   typeof window !== "undefined" &&
@@ -868,6 +917,11 @@ export const zyntroApi = {
 
   getMegaMenu: (locale: string) =>
     request<MegaMenuNode[]>(`/api/v1/mega-menu?locale=${encodeURIComponent(locale)}`),
+
+  getCatalogCategoryTree: (locale: string) =>
+    request<CatalogCategoryNode[]>(
+      `/api/v1/catalog/categories/tree?locale=${encodeURIComponent(locale)}`
+    ),
 
   getCatalogCategoryDetail: (slug: string, locale: string) =>
     request<CatalogCategoryDetail>(
@@ -1217,4 +1271,17 @@ export const zyntroApi = {
           ? AbortSignal.timeout(60000)
           : undefined,
     }),
+
+  compareProducts: (
+    slugs: string[],
+    locale: string,
+    options?: { signal?: AbortSignal }
+  ) => {
+    const qs = new URLSearchParams();
+    qs.set("slugs", slugs.join(","));
+    qs.set("locale", locale);
+    return request<ProductComparisonResponse>(`/api/v1/products/compare?${qs.toString()}`, {
+      signal: options?.signal,
+    });
+  },
 };

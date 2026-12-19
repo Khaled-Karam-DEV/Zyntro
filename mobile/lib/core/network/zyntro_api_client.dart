@@ -1006,6 +1006,131 @@ class SearchSuggestResultModel {
   final bool fallbackUsed;
 }
 
+class CategoryTreeNodeModel {
+  const CategoryTreeNodeModel({
+    required this.slug,
+    required this.name,
+    this.specTemplateId,
+    this.children = const [],
+  });
+
+  final String slug;
+  final String name;
+  final String? specTemplateId;
+  final List<CategoryTreeNodeModel> children;
+
+  factory CategoryTreeNodeModel.fromJson(Map<String, dynamic> json) {
+    final rawChildren = json['children'] as List<dynamic>? ?? const [];
+    return CategoryTreeNodeModel(
+      slug: (json['slug'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      specTemplateId: json['specTemplateId'] as String?,
+      children: rawChildren
+          .whereType<Map<String, dynamic>>()
+          .map(CategoryTreeNodeModel.fromJson)
+          .toList(),
+    );
+  }
+}
+
+class ComparedProductModel {
+  const ComparedProductModel({
+    required this.id,
+    required this.slug,
+    required this.name,
+    required this.brandName,
+    required this.categoryName,
+    required this.categorySlug,
+    this.specTemplateId,
+    this.modelNumber,
+    this.primaryImageUrl,
+    required this.minPrice,
+    required this.maxPrice,
+    this.compareAtPrice,
+    this.discountPercent,
+    required this.inStock,
+    required this.averageRating,
+    required this.reviewCount,
+    this.warrantySummary,
+    this.variantOptionsSummary = const {},
+  });
+
+  final String id;
+  final String slug;
+  final String name;
+  final String brandName;
+  final String categoryName;
+  final String categorySlug;
+  final String? specTemplateId;
+  final String? modelNumber;
+  final String? primaryImageUrl;
+  final num minPrice;
+  final num maxPrice;
+  final num? compareAtPrice;
+  final int? discountPercent;
+  final bool inStock;
+  final double averageRating;
+  final int reviewCount;
+  final String? warrantySummary;
+  final Map<String, List<String>> variantOptionsSummary;
+}
+
+class ComparisonSpecValueModel {
+  const ComparisonSpecValueModel({
+    required this.display,
+    this.raw,
+    required this.missing,
+  });
+
+  final String display;
+  final Object? raw;
+  final bool missing;
+}
+
+class ComparisonSpecRowModel {
+  const ComparisonSpecRowModel({
+    required this.key,
+    required this.label,
+    this.unit,
+    required this.dataType,
+    required this.hasDifference,
+    required this.values,
+  });
+
+  final String key;
+  final String label;
+  final String? unit;
+  final String dataType;
+  final bool hasDifference;
+  final List<ComparisonSpecValueModel> values;
+}
+
+class ComparisonSpecGroupModel {
+  const ComparisonSpecGroupModel({
+    required this.groupLabel,
+    required this.rows,
+  });
+
+  final String groupLabel;
+  final List<ComparisonSpecRowModel> rows;
+}
+
+class ProductComparisonModel {
+  const ProductComparisonModel({
+    required this.products,
+    required this.specGroups,
+    required this.categoryMismatchWarning,
+    required this.droppedSlugs,
+    required this.resolvedRedirects,
+  });
+
+  final List<ComparedProductModel> products;
+  final List<ComparisonSpecGroupModel> specGroups;
+  final bool categoryMismatchWarning;
+  final List<String> droppedSlugs;
+  final Map<String, String> resolvedRedirects;
+}
+
 class ApiException implements Exception {
   ApiException(this.errorCode, this.message, {this.statusCode});
   final String errorCode;
@@ -1301,6 +1426,8 @@ class ZyntroApiClient {
       inStock: item['inStock'] as bool? ?? true,
       hasVariants: item['hasVariants'] as bool? ?? false,
       hasWarranty: item['hasWarranty'] as bool? ?? false,
+      categorySlug: catSlug,
+      categoryName: (item['categoryName'] as String?) ?? '',
       kind: hardwareKindFromCategorySlug(catSlug),
     );
   }
@@ -1403,6 +1530,17 @@ class ZyntroApiClient {
     return list
         .whereType<Map<String, dynamic>>()
         .map(CatalogBrandItem.fromJson)
+        .toList();
+  }
+
+  Future<List<CategoryTreeNodeModel>> fetchCategoryTree(String locale) async {
+    final res = await _get(
+      '/api/v1/catalog/categories/tree?locale=${Uri.encodeQueryComponent(locale)}',
+    );
+    final rawList = res['data'] as List<dynamic>? ?? const [];
+    return rawList
+        .whereType<Map<String, dynamic>>()
+        .map(CategoryTreeNodeModel.fromJson)
         .toList();
   }
 
@@ -1653,6 +1791,88 @@ class ZyntroApiClient {
       totalPages: (data['totalPages'] as num?)?.toInt() ?? 1,
       hasNext: data['hasNext'] as bool? ?? false,
       hasPrevious: data['hasPrevious'] as bool? ?? false,
+    );
+  }
+
+  Future<ProductComparisonModel> fetchProductComparison(
+    List<String> slugs,
+    String locale,
+  ) async {
+    final joined = slugs.join(',');
+    final res = await _get(
+      '/api/v1/products/compare?slugs=${Uri.encodeQueryComponent(joined)}&locale=${Uri.encodeQueryComponent(locale)}',
+    );
+    final data = res['data'] as Map<String, dynamic>;
+    final rawProducts = data['products'] as List<dynamic>? ?? const [];
+    final products = rawProducts.whereType<Map<String, dynamic>>().map((p) {
+      final rawOpts = p['variantOptionsSummary'] as Map<String, dynamic>? ?? const {};
+      final opts = <String, List<String>>{};
+      rawOpts.forEach((k, v) {
+        if (v is List) {
+          opts[k] = v.map((e) => e.toString()).toList();
+        }
+      });
+      return ComparedProductModel(
+        id: (p['id'] as String?) ?? '',
+        slug: (p['slug'] as String?) ?? '',
+        name: (p['name'] as String?) ?? '',
+        brandName: (p['brandName'] as String?) ?? '',
+        categoryName: (p['categoryName'] as String?) ?? '',
+        categorySlug: (p['categorySlug'] as String?) ?? '',
+        specTemplateId: p['specTemplateId'] as String?,
+        modelNumber: p['modelNumber'] as String?,
+        primaryImageUrl: resolveMediaUrl(p['primaryImageUrl'] as String?),
+        minPrice: (p['minPrice'] as num?) ?? 0,
+        maxPrice: (p['maxPrice'] as num?) ?? 0,
+        compareAtPrice: p['compareAtPrice'] as num?,
+        discountPercent: (p['discountPercent'] as num?)?.toInt(),
+        inStock: p['inStock'] as bool? ?? true,
+        averageRating: (p['averageRating'] as num?)?.toDouble() ?? 0.0,
+        reviewCount: (p['reviewCount'] as num?)?.toInt() ?? 0,
+        warrantySummary: p['warrantySummary'] as String?,
+        variantOptionsSummary: opts,
+      );
+    }).toList();
+
+    final rawGroups = data['specGroups'] as List<dynamic>? ?? const [];
+    final specGroups = rawGroups.whereType<Map<String, dynamic>>().map((g) {
+      final rawRows = g['rows'] as List<dynamic>? ?? const [];
+      final rows = rawRows.whereType<Map<String, dynamic>>().map((r) {
+        final rawVals = r['values'] as List<dynamic>? ?? const [];
+        final vals = rawVals.whereType<Map<String, dynamic>>().map((v) {
+          return ComparisonSpecValueModel(
+            display: (v['display'] as String?) ?? '—',
+            raw: v['raw'],
+            missing: v['missing'] as bool? ?? false,
+          );
+        }).toList();
+        return ComparisonSpecRowModel(
+          key: (r['key'] as String?) ?? '',
+          label: (r['label'] as String?) ?? '',
+          unit: r['unit'] as String?,
+          dataType: (r['dataType'] as String?) ?? 'TEXT',
+          hasDifference: r['hasDifference'] as bool? ?? false,
+          values: vals,
+        );
+      }).toList();
+      return ComparisonSpecGroupModel(
+        groupLabel: (g['groupLabel'] as String?) ?? '',
+        rows: rows,
+      );
+    }).toList();
+
+    final dropped = (data['droppedSlugs'] as List<dynamic>? ?? const [])
+        .map((e) => e.toString())
+        .toList();
+    final rawRedirects = data['resolvedRedirects'] as Map<String, dynamic>? ?? const {};
+    final redirects = rawRedirects.map((k, v) => MapEntry(k, v.toString()));
+
+    return ProductComparisonModel(
+      products: products,
+      specGroups: specGroups,
+      categoryMismatchWarning: data['categoryMismatchWarning'] as bool? ?? false,
+      droppedSlugs: dropped,
+      resolvedRedirects: redirects,
     );
   }
 
