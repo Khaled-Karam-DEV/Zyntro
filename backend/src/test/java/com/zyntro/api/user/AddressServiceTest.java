@@ -1,6 +1,9 @@
 package com.zyntro.api.user;
 
 import com.zyntro.api.common.exception.AppException;
+import com.zyntro.api.delivery.domain.DeliveryZone;
+import com.zyntro.api.delivery.domain.Governorate;
+import com.zyntro.api.delivery.repository.DeliveryZoneRepository;
 import com.zyntro.api.user.domain.Address;
 import com.zyntro.api.user.dto.AddressDto;
 import com.zyntro.api.user.dto.AddressRequest;
@@ -29,11 +32,14 @@ class AddressServiceTest {
     @Mock
     private AddressRepository addressRepository;
 
+    @Mock
+    private DeliveryZoneRepository deliveryZoneRepository;
+
     private AddressService addressService;
 
     @BeforeEach
     void setUp() {
-        addressService = new AddressService(addressRepository);
+        addressService = new AddressService(addressRepository, deliveryZoneRepository);
     }
 
     @Test
@@ -108,5 +114,46 @@ class AddressServiceTest {
                 .isInstanceOf(AppException.class)
                 .extracting("errorCode", "status")
                 .containsExactly("ADDRESS_NOT_FOUND", HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void createWithValidZoneIdPersistsCanonicalGovernorateCode() {
+        UUID userId = UUID.randomUUID();
+        UUID zoneId = UUID.randomUUID();
+        Governorate cairo = new Governorate();
+        cairo.setCode("cairo");
+        DeliveryZone zone = new DeliveryZone();
+        zone.setId(zoneId);
+        zone.setGovernorate(cairo);
+
+        when(deliveryZoneRepository.findActiveByIdWithGovernorate(zoneId)).thenReturn(Optional.of(zone));
+        when(addressRepository.save(any(Address.class))).thenAnswer(inv -> {
+            Address a = inv.getArgument(0);
+            a.setId(UUID.randomUUID());
+            return a;
+        });
+
+        AddressDto dto = addressService.create(userId, new AddressRequest(
+                "Home", "Ahmed", "01001234567", "Cairo", "Nasr City", "Zone 6",
+                "12 Abbas El Akkad St", "Floor 3", null, null, true, zoneId
+        ));
+
+        assertThat(dto.zoneId()).isEqualTo(zoneId);
+        assertThat(dto.governorateCode()).isEqualTo("cairo");
+    }
+
+    @Test
+    void createWithUnknownZoneIdThrowsBadRequest() {
+        UUID userId = UUID.randomUUID();
+        UUID missingZoneId = UUID.randomUUID();
+        when(deliveryZoneRepository.findActiveByIdWithGovernorate(missingZoneId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> addressService.create(userId, new AddressRequest(
+                "Home", "Ahmed", "01001234567", "Cairo", "Nasr City", "Zone 6",
+                "12 Abbas El Akkad St", "Floor 3", null, null, true, missingZoneId
+        )))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode", "status")
+                .containsExactly("INVALID_DELIVERY_ZONE", HttpStatus.BAD_REQUEST);
     }
 }

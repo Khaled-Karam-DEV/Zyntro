@@ -13,8 +13,10 @@ import {
   X,
   ChevronDown,
   ChevronRight,
+  MapPin,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { useDelivery } from "@/context/DeliveryContext";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { SearchBar } from "@/components/search/SearchBar";
 
@@ -30,6 +32,7 @@ export function Navbar() {
     megaMenuNodes,
     user,
   } = useApp();
+  const { selectedLabel, openPicker } = useDelivery();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [megaMenuOpen, setMegaMenuOpen] = useState(false);
 
@@ -38,15 +41,32 @@ export function Navbar() {
       {/* Clean Top Utility Bar */}
       <div className="bg-[var(--bg-raised)] text-[13px] font-medium text-[var(--text-primary)]">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:px-6">
-          <div className="hidden md:flex items-center gap-4">
-            <span>{t.announcementShipping}</span>
+          <div className="hidden md:flex items-center gap-4 min-w-0">
+            <button
+              type="button"
+              onClick={openPicker}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:opacity-85 cursor-pointer transition-opacity shrink-0"
+            >
+              <MapPin className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={1.75} />
+              <span className="text-[var(--text-muted)]">{t.deliverToLabel}:</span>
+              <span className="max-w-[165px] truncate font-semibold">{selectedLabel}</span>
+              <ChevronDown className="h-3 w-3 text-[var(--text-muted)]" strokeWidth={1.75} />
+            </button>
             <span className="h-3 w-px bg-[var(--border-strong)]" aria-hidden="true" />
-            <span>{t.announcementInstallments}</span>
-            <span className="h-3 w-px bg-[var(--border-strong)]" aria-hidden="true" />
-            <span>{t.announcementWarranty}</span>
-          </div>
-          <div className="flex md:hidden min-w-0 items-center truncate">
             <span className="truncate">{t.announcementInstallments}</span>
+            <span className="hidden lg:inline-block h-3 w-px bg-[var(--border-strong)]" aria-hidden="true" />
+            <span className="hidden lg:inline truncate">{t.announcementWarranty}</span>
+          </div>
+          <div className="flex md:hidden min-w-0 items-center">
+            <button
+              type="button"
+              onClick={openPicker}
+              className="inline-flex min-w-0 items-center gap-1 rounded-full bg-[var(--bg-surface)] px-2 py-0.5 text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+            >
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" strokeWidth={1.75} />
+              <span className="truncate font-semibold">{selectedLabel}</span>
+              <ChevronDown className="h-3 w-3 shrink-0 text-[var(--text-muted)]" strokeWidth={1.75} />
+            </button>
           </div>
           <Link
             href={user ? "/account" : "/login"}

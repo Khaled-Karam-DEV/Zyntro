@@ -8,6 +8,7 @@ import '../../shared/widgets/zyntro_category_card.dart';
 import '../../shared/widgets/zyntro_product_card.dart';
 import '../../shared/widgets/zyntro_skeleton.dart';
 import '../comparison/compare_toggle_helper.dart';
+import '../delivery/location_picker_bar.dart';
 import '../products/product_detail_screen.dart';
 import '../search/search_screen.dart';
 
@@ -188,7 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
         SliverAppBar(
           pinned: true,
           floating: false,
-          toolbarHeight: 112,
+          toolbarHeight: 156,
           automaticallyImplyLeading: false,
           backgroundColor: Theme.of(context).cardColor,
           surfaceTintColor: Colors.transparent,
@@ -279,6 +280,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       contentPadding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
                     ),
                   ),
+                ),
+                const SizedBox(height: 8),
+                DeliveryBar(
+                  appState: appState,
+                  apiClient: _api,
+                  compact: true,
                 ),
               ],
             ),

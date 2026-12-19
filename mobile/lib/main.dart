@@ -89,6 +89,51 @@ class _ZyntroShellState extends State<_ZyntroShell> {
   void initState() {
     super.initState();
     _loadCategoryCompareGroups();
+    _loadDefaultDeliveryZone();
+  }
+
+  Future<void> _loadDefaultDeliveryZone() async {
+    if (widget.appState.deliveryZone != null) return;
+    final ownsClient = widget.apiClient == null;
+    final api = widget.apiClient ?? ZyntroApiClient();
+    try {
+      final zones = await api.fetchDeliveryZones(
+        locale: widget.appState.isArabic ? 'ar' : 'en',
+      );
+      if (!mounted || widget.appState.deliveryZone != null) return;
+      final defId = zones.defaultZoneId;
+      DeliveryZoneModel? match;
+      for (final gov in zones.governorates) {
+        for (final z in gov.zones) {
+          if (defId != null && z.id == defId) {
+            match = z;
+            break;
+          }
+        }
+        if (match != null) break;
+      }
+      match ??= zones.governorates.isNotEmpty && zones.governorates.first.zones.isNotEmpty
+          ? zones.governorates.first.zones.first
+          : null;
+      if (match != null) {
+        widget.appState.setDeliveryZone(
+          DeliveryZoneSelection(
+            zoneId: match.id,
+            governorateCode: match.governorateCode,
+            governorateName: match.governorateName,
+            zoneCode: match.code,
+            zoneName: match.name,
+            isExplicit: false,
+          ),
+        );
+      }
+    } catch (_) {
+      // Keep default display label gracefully when offline.
+    } finally {
+      if (ownsClient) {
+        api.close();
+      }
+    }
   }
 
   Future<void> _loadCategoryCompareGroups() async {

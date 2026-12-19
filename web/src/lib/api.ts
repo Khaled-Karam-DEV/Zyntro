@@ -716,6 +716,133 @@ export interface ProductComparisonResponse {
   resolvedRedirects: Record<string, string>;
 }
 
+export interface UserAddress {
+  id: string;
+  label: string;
+  recipientName: string;
+  phone: string;
+  governorate: string;
+  governorateCode?: string | null;
+  zoneId?: string | null;
+  city: string;
+  area?: string | null;
+  streetAddress: string;
+  buildingFloorApt?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  isDefault: boolean;
+}
+
+export interface DeliveryZone {
+  id: string;
+  governorateId: string;
+  governorateCode: string;
+  governorateName: string;
+  code: string;
+  name: string;
+  baseShippingFee: number;
+  heavyApplianceSurcharge: number;
+  freeShippingThreshold: number | null;
+  minEtaDays: number;
+  maxEtaDays: number;
+  heavyExtraDays: number;
+  codSupported: boolean;
+  homeDeliverySupported: boolean;
+  heavyDeliverySupported: boolean;
+  centerLat: number;
+  centerLng: number;
+}
+
+export interface GovernorateWithZones {
+  id: string;
+  code: string;
+  name: string;
+  region: string;
+  zones: DeliveryZone[];
+}
+
+export interface DeliveryZonesResponse {
+  defaultZoneId: string | null;
+  defaultGovernorateCode: string | null;
+  governorates: GovernorateWithZones[];
+}
+
+export interface NearestZoneResult {
+  inServiceArea: boolean;
+  distanceKm: number | null;
+  zone: DeliveryZone | null;
+}
+
+export interface ReturnFaq {
+  question: string;
+  answer: string;
+}
+
+export interface ReturnPolicy {
+  standardReturnDays: number;
+  defectiveExchangeDays: number;
+  headline: string;
+  summary: string;
+  heavyApplianceNote: string | null;
+  faqs: ReturnFaq[];
+}
+
+export interface DeliveryEstimate {
+  zone: DeliveryZone;
+  productSlug: string;
+  sku: string;
+  quantity: number;
+  itemSubtotal: number;
+  inStock: boolean;
+  heavyAppliance: boolean;
+  deliveryAvailable: boolean;
+  unavailableReason: string | null;
+  shippingFee: number | null;
+  baseShippingFee: number;
+  heavyApplianceSurcharge: number;
+  freeShipping: boolean;
+  freeShippingThreshold: number | null;
+  amountForFreeShipping: number | null;
+  codSupported: boolean;
+  earliestDeliveryDate: string | null;
+  latestDeliveryDate: string | null;
+  estimatedWindowText: string | null;
+  cutoffTimeCairo: string;
+  ordersBeforeCutoff: boolean;
+  handlingNote: string | null;
+  returnPolicy: ReturnPolicy;
+}
+
+export type PickupStatus = "READY_IN_2_HOURS" | "AVAILABLE_IN_2_DAYS" | "OUT_OF_STOCK";
+
+export interface PickupStore {
+  id: string;
+  code: string;
+  name: string;
+  governorateCode: string;
+  governorateName: string;
+  zoneId: string | null;
+  address: string;
+  phone: string;
+  workingHours: string;
+  latitude: number;
+  longitude: number;
+  distanceKm: number | null;
+  pickupStatus: PickupStatus;
+  pickupLabel: string;
+  pickupFee: number;
+  heavyPickupSupported: boolean;
+}
+
+export interface PickupStoresResponse {
+  productSlug: string;
+  sku: string;
+  heavyAppliance: boolean;
+  readyStoreCount: number;
+  totalStoreCount: number;
+  stores: PickupStore[];
+}
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 if (
   typeof window !== "undefined" &&
@@ -1281,6 +1408,80 @@ export const zyntroApi = {
     qs.set("slugs", slugs.join(","));
     qs.set("locale", locale);
     return request<ProductComparisonResponse>(`/api/v1/products/compare?${qs.toString()}`, {
+      signal: options?.signal,
+    });
+  },
+
+  listAddresses: (options?: { signal?: AbortSignal }) =>
+    request<UserAddress[]>("/api/v1/users/me/addresses", {
+      signal: options?.signal,
+    }),
+
+  getDeliveryZones: (locale: string, options?: { signal?: AbortSignal }) => {
+    const qs = new URLSearchParams({ locale });
+    return request<DeliveryZonesResponse>(`/api/v1/delivery/zones?${qs.toString()}`, {
+      signal: options?.signal,
+    });
+  },
+
+  getNearestDeliveryZone: (
+    lat: number,
+    lng: number,
+    locale: string,
+    options?: { signal?: AbortSignal }
+  ) => {
+    const qs = new URLSearchParams({
+      lat: String(lat),
+      lng: String(lng),
+      locale,
+    });
+    return request<NearestZoneResult>(`/api/v1/delivery/zones/nearest?${qs.toString()}`, {
+      signal: options?.signal,
+    });
+  },
+
+  getDeliveryEstimate: (
+    params: {
+      zoneId: string;
+      productSlug: string;
+      sku?: string | null;
+      quantity?: number;
+      locale: string;
+    },
+    options?: { signal?: AbortSignal }
+  ) => {
+    const qs = new URLSearchParams();
+    qs.set("zoneId", params.zoneId);
+    qs.set("productSlug", params.productSlug);
+    if (params.sku) qs.set("sku", params.sku);
+    qs.set("quantity", String(params.quantity ?? 1));
+    qs.set("locale", params.locale);
+    return request<DeliveryEstimate>(`/api/v1/delivery/estimate?${qs.toString()}`, {
+      signal: options?.signal,
+    });
+  },
+
+  getPickupStores: (
+    params: {
+      productSlug: string;
+      sku?: string | null;
+      governorateCode?: string | null;
+      lat?: number | null;
+      lng?: number | null;
+      locale: string;
+    },
+    options?: { signal?: AbortSignal }
+  ) => {
+    const qs = new URLSearchParams();
+    qs.set("productSlug", params.productSlug);
+    if (params.sku) qs.set("sku", params.sku);
+    if (params.governorateCode) qs.set("governorateCode", params.governorateCode);
+    if (params.lat != null && params.lng != null) {
+      qs.set("lat", String(params.lat));
+      qs.set("lng", String(params.lng));
+    }
+    qs.set("locale", params.locale);
+    return request<PickupStoresResponse>(`/api/v1/delivery/pickup-stores?${qs.toString()}`, {
       signal: options?.signal,
     });
   },

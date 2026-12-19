@@ -42,6 +42,12 @@ public class Address {
     @Column(nullable = false, length = 100)
     private String governorate;
 
+    @Column(name = "governorate_code", length = 32)
+    private String governorateCode;
+
+    @Column(name = "zone_id")
+    private UUID zoneId;
+
     @Column(nullable = false, length = 100)
     private String city;
 

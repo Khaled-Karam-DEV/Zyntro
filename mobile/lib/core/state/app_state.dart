@@ -50,6 +50,24 @@ class CompareCategoryGroup {
 
 enum CompareToggleResult { added, removed, conflict, maxReached }
 
+class DeliveryZoneSelection {
+  const DeliveryZoneSelection({
+    required this.zoneId,
+    required this.governorateCode,
+    required this.governorateName,
+    required this.zoneCode,
+    required this.zoneName,
+    this.isExplicit = false,
+  });
+
+  final String zoneId;
+  final String governorateCode;
+  final String governorateName;
+  final String zoneCode;
+  final String zoneName;
+  final bool isExplicit;
+}
+
 class AppState extends ChangeNotifier {
   static const int maxCompareItems = 4;
 
@@ -88,6 +106,7 @@ class AppState extends ChangeNotifier {
   final List<String> _recentSearches = <String>[];
   final List<CompareTrayItem> _compareItems = <CompareTrayItem>[];
   Map<String, CompareCategoryGroup> _categoryCompareGroups = const {};
+  DeliveryZoneSelection? _deliveryZone;
   UserSession? _session;
 
   ThemeMode get themeMode => _themeMode;
@@ -101,7 +120,22 @@ class AppState extends ChangeNotifier {
   List<String> get recentSearches => List.unmodifiable(_recentSearches);
   List<CompareTrayItem> get compareItems => List.unmodifiable(_compareItems);
   List<String> get compareSlugs => List.unmodifiable(_compareItems.map((e) => e.slug));
+  DeliveryZoneSelection? get deliveryZone => _deliveryZone;
+  String get deliveryLabel {
+    final z = _deliveryZone;
+    if (z != null && z.zoneName.isNotEmpty) {
+      return '${z.governorateName} · ${z.zoneName}';
+    }
+    return isArabic ? 'القاهرة · مدينة نصر' : 'Cairo · Nasr City';
+  }
   UserSession? get session => _session;
+
+  void setDeliveryZone(DeliveryZoneSelection next, {bool notify = true}) {
+    _deliveryZone = next;
+    if (notify) {
+      notifyListeners();
+    }
+  }
 
   bool isInCompare(String? slug) {
     if (slug == null || slug.trim().isEmpty) return false;

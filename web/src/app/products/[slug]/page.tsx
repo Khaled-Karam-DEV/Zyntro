@@ -9,6 +9,7 @@ import {
   Cpu,
   HardDrive,
   Heart,
+  MapPin,
   PackageCheck,
   Palette,
   Scale,
@@ -28,6 +29,8 @@ import { ProductDetailSkeleton, ReviewsSkeleton } from "@/components/ui/Skeleton
 import { TechIllustration } from "@/components/ui/TechIllustration";
 import { useApp } from "@/context/AppContext";
 import { useCompare } from "@/context/CompareContext";
+import { useDelivery } from "@/context/DeliveryContext";
+import { ProductDeliverySection } from "@/components/delivery/ProductDeliverySection";
 import { categorySlugToIllustrationKind } from "@/data/catalog";
 import {
   extractErrorMessage,
@@ -39,12 +42,18 @@ import {
 } from "@/lib/api";
 import { formatDateShort, formatNumber, formatPrice, formatRating } from "@/lib/format";
 
-type PdpSectionId = "overview" | "specifications" | "key-features" | "reviews";
+type PdpSectionId =
+  | "overview"
+  | "specifications"
+  | "key-features"
+  | "delivery-options"
+  | "reviews";
 
 const PDP_SECTION_IDS: PdpSectionId[] = [
   "overview",
   "specifications",
   "key-features",
+  "delivery-options",
   "reviews",
 ];
 
@@ -85,6 +94,7 @@ export default function ProductDetailPage() {
   const router = useRouter();
   const { locale, t, addToCart, user } = useApp();
   const { isInCompare, toggleItem } = useCompare();
+  const { selectedLabel, openPicker } = useDelivery();
 
   const [detail, setDetail] = useState<ProductDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -469,6 +479,7 @@ export default function ProductDetailPage() {
     { id: "overview", label: t.overviewTab },
     { id: "specifications", label: t.specificationsTab },
     { id: "key-features", label: t.keyFeaturesTab },
+    { id: "delivery-options", label: t.deliveryOptionsTab },
     { id: "reviews", label: t.reviewsTab },
   ];
 
@@ -848,6 +859,32 @@ export default function ProductDetailPage() {
                         </div>
                       </div>
                     )}
+
+                    <div className="flex items-center justify-between gap-4 py-3.5 text-xs">
+                      <span className="inline-flex items-center gap-2 text-[var(--text-muted)] shrink-0">
+                        <MapPin
+                          className="h-4 w-4 text-[var(--accent)]"
+                          strokeWidth={1.75}
+                        />
+                        <span>{t.deliverToLabel}</span>
+                      </span>
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={openPicker}
+                          className="font-medium text-[var(--text-primary)] hover:text-[var(--accent)] hover:underline cursor-pointer"
+                        >
+                          {selectedLabel}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => scrollToSection("delivery-options")}
+                          className="font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                        >
+                          {t.deliveryOptionsTab}
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </section>
 
@@ -923,6 +960,12 @@ export default function ProductDetailPage() {
                     </p>
                   ) : null}
                 </section>
+
+                {/* Delivery & Return Options Section (M-DELIVERY-PDP) */}
+                <ProductDeliverySection
+                  productSlug={detail.canonicalSlug}
+                  sku={selectedVariant?.sku ?? null}
+                />
 
                 {/* Customer Reviews Section */}
                 <section id="reviews" className="scroll-mt-24 space-y-3">

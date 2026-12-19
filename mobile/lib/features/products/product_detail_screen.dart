@@ -7,6 +7,8 @@ import '../../data/mock_catalog.dart';
 import '../../shared/widgets/zyntro_hardware_icon.dart';
 import '../../shared/widgets/zyntro_skeleton.dart';
 import '../comparison/compare_toggle_helper.dart';
+import '../delivery/delivery_options_section.dart';
+import '../delivery/location_picker_bar.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   const ProductDetailScreen({
@@ -53,6 +55,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   final GlobalKey _overviewKey = GlobalKey();
   final GlobalKey _specsKey = GlobalKey();
   final GlobalKey _keyFeaturesKey = GlobalKey();
+  final GlobalKey _deliveryKey = GlobalKey();
   final GlobalKey _reviewsKey = GlobalKey();
 
   @override
@@ -89,8 +92,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     if (position.maxScrollExtent > 40 &&
         position.pixels >= position.maxScrollExtent - 24 &&
         _reviewsKey.currentContext != null) {
-      if (_activeTabIndex != 3 && mounted) {
-        setState(() => _activeTabIndex = 3);
+      if (_activeTabIndex != 4 && mounted) {
+        setState(() => _activeTabIndex = 4);
       }
       return;
     }
@@ -98,7 +101,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final viewportBox = context.findRenderObject() as RenderBox?;
     if (viewportBox == null) return;
 
-    final keys = [_overviewKey, _specsKey, _keyFeaturesKey, _reviewsKey];
+    final keys = [_overviewKey, _specsKey, _keyFeaturesKey, _deliveryKey, _reviewsKey];
     const threshold = 180.0;
     var nextIndex = 0;
     for (var i = 0; i < keys.length; i++) {
@@ -474,6 +477,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       (label: isAr ? 'نظرة عامة' : 'Overview', key: _overviewKey),
       (label: isAr ? 'المواصفات' : 'Specifications', key: _specsKey),
       (label: isAr ? 'أبرز المميزات' : 'Key features', key: _keyFeaturesKey),
+      (label: isAr ? 'التوصيل' : 'Delivery', key: _deliveryKey),
       (label: isAr ? 'التقييمات' : 'Reviews', key: _reviewsKey),
     ];
 
@@ -1100,6 +1104,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                         ],
                                       ),
                                     ),
+                                    const SizedBox(height: 12),
+                                    DeliveryBar(
+                                      appState: widget.appState,
+                                      apiClient: _api,
+                                    ),
                                   ],
                                 ),
                               ),
@@ -1248,7 +1257,19 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                 ),
                               ),
 
-                              // CUSTOMER REVIEWS SECTION
+                                // DELIVERY OPTIONS SECTION (M-DELIVERY-PDP)
+                                const SizedBox(height: 24),
+                                KeyedSubtree(
+                                  key: _deliveryKey,
+                                  child: DeliveryOptionsSection(
+                                    appState: widget.appState,
+                                    productSlug: d.canonicalSlug,
+                                    sku: variant?.sku,
+                                    apiClient: _api,
+                                  ),
+                                ),
+
+                                // CUSTOMER REVIEWS SECTION
                               const SizedBox(height: 24),
                               KeyedSubtree(
                                 key: _reviewsKey,

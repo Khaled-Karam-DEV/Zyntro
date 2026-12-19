@@ -1131,6 +1131,254 @@ class ProductComparisonModel {
   final Map<String, String> resolvedRedirects;
 }
 
+class UserAddressModel {
+  const UserAddressModel({
+    required this.id,
+    required this.label,
+    required this.governorate,
+    this.governorateCode,
+    this.zoneId,
+    required this.city,
+    this.area,
+    required this.isDefault,
+  });
+
+  final String id;
+  final String label;
+  final String governorate;
+  final String? governorateCode;
+  final String? zoneId;
+  final String city;
+  final String? area;
+  final bool isDefault;
+}
+
+class DeliveryZoneModel {
+  const DeliveryZoneModel({
+    required this.id,
+    required this.governorateId,
+    required this.governorateCode,
+    required this.governorateName,
+    required this.code,
+    required this.name,
+    required this.baseShippingFee,
+    required this.heavyApplianceSurcharge,
+    this.freeShippingThreshold,
+    required this.minEtaDays,
+    required this.maxEtaDays,
+    required this.heavyExtraDays,
+    required this.codSupported,
+    required this.homeDeliverySupported,
+    required this.heavyDeliverySupported,
+  });
+
+  final String id;
+  final String governorateId;
+  final String governorateCode;
+  final String governorateName;
+  final String code;
+  final String name;
+  final num baseShippingFee;
+  final num heavyApplianceSurcharge;
+  final num? freeShippingThreshold;
+  final int minEtaDays;
+  final int maxEtaDays;
+  final int heavyExtraDays;
+  final bool codSupported;
+  final bool homeDeliverySupported;
+  final bool heavyDeliverySupported;
+
+  factory DeliveryZoneModel.fromJson(Map<String, dynamic> json) {
+    return DeliveryZoneModel(
+      id: (json['id'] as String?) ?? '',
+      governorateId: (json['governorateId'] as String?) ?? '',
+      governorateCode: (json['governorateCode'] as String?) ?? '',
+      governorateName: (json['governorateName'] as String?) ?? '',
+      code: (json['code'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      baseShippingFee: (json['baseShippingFee'] as num?) ?? 0,
+      heavyApplianceSurcharge: (json['heavyApplianceSurcharge'] as num?) ?? 0,
+      freeShippingThreshold: json['freeShippingThreshold'] as num?,
+      minEtaDays: (json['minEtaDays'] as num?)?.toInt() ?? 1,
+      maxEtaDays: (json['maxEtaDays'] as num?)?.toInt() ?? 2,
+      heavyExtraDays: (json['heavyExtraDays'] as num?)?.toInt() ?? 1,
+      codSupported: json['codSupported'] as bool? ?? true,
+      homeDeliverySupported: json['homeDeliverySupported'] as bool? ?? true,
+      heavyDeliverySupported: json['heavyDeliverySupported'] as bool? ?? true,
+    );
+  }
+}
+
+class GovernorateZonesModel {
+  const GovernorateZonesModel({
+    required this.id,
+    required this.code,
+    required this.name,
+    required this.region,
+    required this.zones,
+  });
+
+  final String id;
+  final String code;
+  final String name;
+  final String region;
+  final List<DeliveryZoneModel> zones;
+
+  factory GovernorateZonesModel.fromJson(Map<String, dynamic> json) {
+    final rawZones = json['zones'] as List<dynamic>? ?? const [];
+    return GovernorateZonesModel(
+      id: (json['id'] as String?) ?? '',
+      code: (json['code'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      region: (json['region'] as String?) ?? '',
+      zones: rawZones
+          .whereType<Map<String, dynamic>>()
+          .map(DeliveryZoneModel.fromJson)
+          .toList(),
+    );
+  }
+}
+
+class DeliveryZonesResponseModel {
+  const DeliveryZonesResponseModel({
+    this.defaultZoneId,
+    this.defaultGovernorateCode,
+    required this.governorates,
+  });
+
+  final String? defaultZoneId;
+  final String? defaultGovernorateCode;
+  final List<GovernorateZonesModel> governorates;
+}
+
+class ReturnFaqModel {
+  const ReturnFaqModel({
+    required this.question,
+    required this.answer,
+  });
+
+  final String question;
+  final String answer;
+}
+
+class ReturnPolicyModel {
+  const ReturnPolicyModel({
+    required this.standardReturnDays,
+    required this.defectiveExchangeDays,
+    required this.headline,
+    required this.summary,
+    this.heavyApplianceNote,
+    required this.faqs,
+  });
+
+  final int standardReturnDays;
+  final int defectiveExchangeDays;
+  final String headline;
+  final String summary;
+  final String? heavyApplianceNote;
+  final List<ReturnFaqModel> faqs;
+}
+
+class DeliveryEstimateModel {
+  const DeliveryEstimateModel({
+    required this.zone,
+    required this.productSlug,
+    required this.sku,
+    required this.quantity,
+    required this.itemSubtotal,
+    required this.inStock,
+    required this.heavyAppliance,
+    required this.deliveryAvailable,
+    this.unavailableReason,
+    this.shippingFee,
+    required this.baseShippingFee,
+    required this.heavyApplianceSurcharge,
+    required this.freeShipping,
+    this.freeShippingThreshold,
+    this.amountForFreeShipping,
+    required this.codSupported,
+    this.estimatedWindowText,
+    required this.cutoffTimeCairo,
+    required this.ordersBeforeCutoff,
+    this.handlingNote,
+    required this.returnPolicy,
+  });
+
+  final DeliveryZoneModel zone;
+  final String productSlug;
+  final String sku;
+  final int quantity;
+  final num itemSubtotal;
+  final bool inStock;
+  final bool heavyAppliance;
+  final bool deliveryAvailable;
+  final String? unavailableReason;
+  final num? shippingFee;
+  final num baseShippingFee;
+  final num heavyApplianceSurcharge;
+  final bool freeShipping;
+  final num? freeShippingThreshold;
+  final num? amountForFreeShipping;
+  final bool codSupported;
+  final String? estimatedWindowText;
+  final String cutoffTimeCairo;
+  final bool ordersBeforeCutoff;
+  final String? handlingNote;
+  final ReturnPolicyModel returnPolicy;
+}
+
+class PickupStoreModel {
+  const PickupStoreModel({
+    required this.id,
+    required this.code,
+    required this.name,
+    required this.governorateCode,
+    required this.governorateName,
+    this.zoneId,
+    required this.address,
+    required this.phone,
+    required this.workingHours,
+    this.distanceKm,
+    required this.pickupStatus,
+    required this.pickupLabel,
+    required this.pickupFee,
+    required this.heavyPickupSupported,
+  });
+
+  final String id;
+  final String code;
+  final String name;
+  final String governorateCode;
+  final String governorateName;
+  final String? zoneId;
+  final String address;
+  final String phone;
+  final String workingHours;
+  final double? distanceKm;
+  final String pickupStatus;
+  final String pickupLabel;
+  final num pickupFee;
+  final bool heavyPickupSupported;
+}
+
+class PickupStoresResponseModel {
+  const PickupStoresResponseModel({
+    required this.productSlug,
+    required this.sku,
+    required this.heavyAppliance,
+    required this.readyStoreCount,
+    required this.totalStoreCount,
+    required this.stores,
+  });
+
+  final String productSlug;
+  final String sku;
+  final bool heavyAppliance;
+  final int readyStoreCount;
+  final int totalStoreCount;
+  final List<PickupStoreModel> stores;
+}
+
 class ApiException implements Exception {
   ApiException(this.errorCode, this.message, {this.statusCode});
   final String errorCode;
@@ -1873,6 +2121,144 @@ class ZyntroApiClient {
       categoryMismatchWarning: data['categoryMismatchWarning'] as bool? ?? false,
       droppedSlugs: dropped,
       resolvedRedirects: redirects,
+    );
+  }
+
+  Future<List<UserAddressModel>> fetchUserAddresses(String token) async {
+    final res = await _get('/api/v1/users/me/addresses', token: token);
+    final rawList = res['data'] as List<dynamic>? ?? const [];
+    return rawList.whereType<Map<String, dynamic>>().map((json) {
+      return UserAddressModel(
+        id: (json['id'] as String?) ?? '',
+        label: (json['label'] as String?) ?? '',
+        governorate: (json['governorate'] as String?) ?? '',
+        governorateCode: json['governorateCode'] as String?,
+        zoneId: json['zoneId'] as String?,
+        city: (json['city'] as String?) ?? '',
+        area: json['area'] as String?,
+        isDefault: json['isDefault'] as bool? ?? false,
+      );
+    }).toList();
+  }
+
+  Future<DeliveryZonesResponseModel> fetchDeliveryZones({
+    String locale = 'en',
+  }) async {
+    final res = await _get(
+      '/api/v1/delivery/zones?locale=${Uri.encodeQueryComponent(locale)}',
+    );
+    final data = res['data'] as Map<String, dynamic>;
+    final rawGovs = data['governorates'] as List<dynamic>? ?? const [];
+    return DeliveryZonesResponseModel(
+      defaultZoneId: data['defaultZoneId'] as String?,
+      defaultGovernorateCode: data['defaultGovernorateCode'] as String?,
+      governorates: rawGovs
+          .whereType<Map<String, dynamic>>()
+          .map(GovernorateZonesModel.fromJson)
+          .toList(),
+    );
+  }
+
+  Future<DeliveryEstimateModel> fetchDeliveryEstimate({
+    required String zoneId,
+    required String productSlug,
+    String? sku,
+    int quantity = 1,
+    String locale = 'en',
+  }) async {
+    final qs = <String>[
+      'zoneId=${Uri.encodeQueryComponent(zoneId)}',
+      'productSlug=${Uri.encodeQueryComponent(productSlug)}',
+      if (sku != null && sku.trim().isNotEmpty) 'sku=${Uri.encodeQueryComponent(sku.trim())}',
+      'quantity=$quantity',
+      'locale=${Uri.encodeQueryComponent(locale)}',
+    ].join('&');
+    final res = await _get('/api/v1/delivery/estimate?$qs');
+    final data = res['data'] as Map<String, dynamic>;
+    final rawPolicy = data['returnPolicy'] as Map<String, dynamic>? ?? const {};
+    final rawFaqs = rawPolicy['faqs'] as List<dynamic>? ?? const [];
+    final faqs = rawFaqs
+        .whereType<Map<String, dynamic>>()
+        .map(
+          (f) => ReturnFaqModel(
+            question: (f['question'] as String?) ?? '',
+            answer: (f['answer'] as String?) ?? '',
+          ),
+        )
+        .toList();
+    return DeliveryEstimateModel(
+      zone: DeliveryZoneModel.fromJson(data['zone'] as Map<String, dynamic>),
+      productSlug: (data['productSlug'] as String?) ?? productSlug,
+      sku: (data['sku'] as String?) ?? (sku ?? ''),
+      quantity: (data['quantity'] as num?)?.toInt() ?? quantity,
+      itemSubtotal: (data['itemSubtotal'] as num?) ?? 0,
+      inStock: data['inStock'] as bool? ?? true,
+      heavyAppliance: data['heavyAppliance'] as bool? ?? false,
+      deliveryAvailable: data['deliveryAvailable'] as bool? ?? false,
+      unavailableReason: data['unavailableReason'] as String?,
+      shippingFee: data['shippingFee'] as num?,
+      baseShippingFee: (data['baseShippingFee'] as num?) ?? 0,
+      heavyApplianceSurcharge: (data['heavyApplianceSurcharge'] as num?) ?? 0,
+      freeShipping: data['freeShipping'] as bool? ?? false,
+      freeShippingThreshold: data['freeShippingThreshold'] as num?,
+      amountForFreeShipping: data['amountForFreeShipping'] as num?,
+      codSupported: data['codSupported'] as bool? ?? false,
+      estimatedWindowText: data['estimatedWindowText'] as String?,
+      cutoffTimeCairo: (data['cutoffTimeCairo'] as String?) ?? '16:00',
+      ordersBeforeCutoff: data['ordersBeforeCutoff'] as bool? ?? false,
+      handlingNote: data['handlingNote'] as String?,
+      returnPolicy: ReturnPolicyModel(
+        standardReturnDays: (rawPolicy['standardReturnDays'] as num?)?.toInt() ?? 14,
+        defectiveExchangeDays: (rawPolicy['defectiveExchangeDays'] as num?)?.toInt() ?? 30,
+        headline: (rawPolicy['headline'] as String?) ?? '',
+        summary: (rawPolicy['summary'] as String?) ?? '',
+        heavyApplianceNote: rawPolicy['heavyApplianceNote'] as String?,
+        faqs: faqs,
+      ),
+    );
+  }
+
+  Future<PickupStoresResponseModel> fetchPickupStores({
+    required String productSlug,
+    String? sku,
+    String? governorateCode,
+    String locale = 'en',
+  }) async {
+    final qs = <String>[
+      'productSlug=${Uri.encodeQueryComponent(productSlug)}',
+      if (sku != null && sku.trim().isNotEmpty) 'sku=${Uri.encodeQueryComponent(sku.trim())}',
+      if (governorateCode != null && governorateCode.trim().isNotEmpty)
+        'governorateCode=${Uri.encodeQueryComponent(governorateCode.trim())}',
+      'locale=${Uri.encodeQueryComponent(locale)}',
+    ].join('&');
+    final res = await _get('/api/v1/delivery/pickup-stores?$qs');
+    final data = res['data'] as Map<String, dynamic>;
+    final rawStores = data['stores'] as List<dynamic>? ?? const [];
+    final stores = rawStores.whereType<Map<String, dynamic>>().map((s) {
+      return PickupStoreModel(
+        id: (s['id'] as String?) ?? '',
+        code: (s['code'] as String?) ?? '',
+        name: (s['name'] as String?) ?? '',
+        governorateCode: (s['governorateCode'] as String?) ?? '',
+        governorateName: (s['governorateName'] as String?) ?? '',
+        zoneId: s['zoneId'] as String?,
+        address: (s['address'] as String?) ?? '',
+        phone: (s['phone'] as String?) ?? '',
+        workingHours: (s['workingHours'] as String?) ?? '',
+        distanceKm: (s['distanceKm'] as num?)?.toDouble(),
+        pickupStatus: (s['pickupStatus'] as String?) ?? 'OUT_OF_STOCK',
+        pickupLabel: (s['pickupLabel'] as String?) ?? '',
+        pickupFee: (s['pickupFee'] as num?) ?? 0,
+        heavyPickupSupported: s['heavyPickupSupported'] as bool? ?? false,
+      );
+    }).toList();
+    return PickupStoresResponseModel(
+      productSlug: (data['productSlug'] as String?) ?? productSlug,
+      sku: (data['sku'] as String?) ?? (sku ?? ''),
+      heavyAppliance: data['heavyAppliance'] as bool? ?? false,
+      readyStoreCount: (data['readyStoreCount'] as num?)?.toInt() ?? 0,
+      totalStoreCount: (data['totalStoreCount'] as num?)?.toInt() ?? stores.length,
+      stores: stores,
     );
   }
 

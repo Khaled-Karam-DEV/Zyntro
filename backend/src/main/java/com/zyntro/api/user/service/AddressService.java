@@ -2,6 +2,8 @@ package com.zyntro.api.user.service;
 
 import com.zyntro.api.common.exception.AppException;
 import com.zyntro.api.common.util.PhoneNormalizer;
+import com.zyntro.api.delivery.domain.DeliveryZone;
+import com.zyntro.api.delivery.repository.DeliveryZoneRepository;
 import com.zyntro.api.user.domain.Address;
 import com.zyntro.api.user.dto.AddressDto;
 import com.zyntro.api.user.dto.AddressRequest;
@@ -19,6 +21,7 @@ import java.util.UUID;
 public class AddressService {
 
     private final AddressRepository addressRepository;
+    private final DeliveryZoneRepository deliveryZoneRepository;
 
     @Transactional(readOnly = true)
     public List<AddressDto> list(UUID userId) {
@@ -97,5 +100,18 @@ public class AddressService {
         address.setBuildingFloorApt(request.buildingFloorApt() != null ? request.buildingFloorApt().trim() : null);
         address.setLatitude(request.latitude());
         address.setLongitude(request.longitude());
+        if (request.zoneId() != null) {
+            DeliveryZone zone = deliveryZoneRepository.findActiveByIdWithGovernorate(request.zoneId())
+                    .orElseThrow(() -> new AppException(
+                            "INVALID_DELIVERY_ZONE",
+                            "Selected delivery zone is not available.",
+                            HttpStatus.BAD_REQUEST
+                    ));
+            address.setZoneId(zone.getId());
+            address.setGovernorateCode(zone.getGovernorate().getCode());
+        } else {
+            address.setZoneId(null);
+            address.setGovernorateCode(null);
+        }
     }
 }

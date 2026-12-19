@@ -56,6 +56,7 @@ public class SecurityConfig {
                                 "/api/v1/catalog/**",
                                 "/api/v1/products",
                                 "/api/v1/products/**",
+                                "/api/v1/delivery/**",
                                 "/api/v1/search",
                                 "/api/v1/search/**"
                         ).permitAll()

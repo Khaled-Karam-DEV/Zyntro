@@ -106,6 +106,9 @@ zyntro:
     seed-enabled: ${ZYNTRO_CATALOG_SEED_ENABLED:true}
     cache:
       ttl-seconds: 600
+  delivery:
+    cache:
+      ttl-seconds: 1800
   media:
     endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
     public-base-url: ${MINIO_PUBLIC_BASE_URL:http://localhost:9000}

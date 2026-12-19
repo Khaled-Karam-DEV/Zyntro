@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 public record AddressRequest(
         @NotBlank(message = "Label is required (e.g. Home, Work)")
@@ -48,6 +49,24 @@ public record AddressRequest(
         BigDecimal longitude,
 
         @JsonProperty("isDefault")
-        boolean isDefault
+        boolean isDefault,
+
+        UUID zoneId
 ) {
+    public AddressRequest(
+            String label,
+            String recipientName,
+            String phone,
+            String governorate,
+            String city,
+            String area,
+            String streetAddress,
+            String buildingFloorApt,
+            BigDecimal latitude,
+            BigDecimal longitude,
+            boolean isDefault
+    ) {
+        this(label, recipientName, phone, governorate, city, area, streetAddress,
+                buildingFloorApt, latitude, longitude, isDefault, null);
+    }
 }
