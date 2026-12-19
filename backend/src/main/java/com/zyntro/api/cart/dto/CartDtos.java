@@ -48,8 +48,33 @@ public final class CartDtos {
             BigDecimal lineTotal,
             boolean inStock,
             boolean available,
-            boolean heavyAppliance
+            boolean heavyAppliance,
+            String sellerName,
+            boolean fulfilledByZyntro
     ) {
+        public CartItemDto(
+                UUID productId,
+                String productSlug,
+                String sku,
+                String title,
+                String variantLabel,
+                String imageUrl,
+                String brandName,
+                String brandSlug,
+                String categorySlug,
+                BigDecimal unitPrice,
+                BigDecimal compareAtPrice,
+                int quantity,
+                int availableQty,
+                BigDecimal lineTotal,
+                boolean inStock,
+                boolean available,
+                boolean heavyAppliance
+        ) {
+            this(productId, productSlug, sku, title, variantLabel, imageUrl, brandName, brandSlug, categorySlug,
+                    unitPrice, compareAtPrice, quantity, availableQty, lineTotal, inStock, available, heavyAppliance,
+                    null, true);
+        }
     }
 
     public record CartWarningDto(

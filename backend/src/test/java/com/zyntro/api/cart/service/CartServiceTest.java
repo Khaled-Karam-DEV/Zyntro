@@ -13,6 +13,7 @@ import com.zyntro.api.delivery.service.DeliveryEstimatorService;
 import com.zyntro.api.inventory.domain.SkuInventory;
 import com.zyntro.api.inventory.repository.SkuInventoryRepository;
 import com.zyntro.api.media.service.MediaStorageService;
+import com.zyntro.api.payment.repository.ProductSellerOfferRepository;
 import com.zyntro.api.product.domain.ProductDocument;
 import com.zyntro.api.product.domain.ProductStatus;
 import com.zyntro.api.product.domain.ProductVariant;
@@ -46,8 +47,9 @@ class CartServiceTest {
         MediaStorageService media = mock(MediaStorageService.class);
         DeliveryEstimatorService delivery = mock(DeliveryEstimatorService.class);
         CouponService coupon = mock(CouponService.class);
+        ProductSellerOfferRepository offerRepo = mock(ProductSellerOfferRepository.class);
 
-        CartService service = new CartService(cartStore, props, invRepo, productRepo, catRepo, brandRepo, media, delivery, coupon);
+        CartService service = new CartService(cartStore, props, invRepo, productRepo, catRepo, brandRepo, media, delivery, coupon, offerRepo);
 
         UUID userId = UUID.randomUUID();
         String guestToken = UUID.randomUUID().toString();

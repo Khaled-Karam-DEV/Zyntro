@@ -58,7 +58,14 @@ public class SecurityConfig {
                                 "/api/v1/products/**",
                                 "/api/v1/delivery/**",
                                 "/api/v1/search",
-                                "/api/v1/search/**"
+                                "/api/v1/search/**",
+                                "/api/v1/payments/installments/calculate",
+                                "/api/v1/products/*/installments",
+                                "/api/v1/products/*/offers"
+                        ).permitAll()
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/payments/webhooks/**"
                         ).permitAll()
                         .requestMatchers(
                                 "/api/v1/cart",

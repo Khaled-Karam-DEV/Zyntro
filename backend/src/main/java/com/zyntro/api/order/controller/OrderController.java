@@ -10,6 +10,9 @@ import com.zyntro.api.order.dto.OrderDtos.OrderDetailDto;
 import com.zyntro.api.order.dto.OrderDtos.OrderSummaryDto;
 import com.zyntro.api.order.service.OrderCheckoutService;
 import com.zyntro.api.order.service.OrderService;
+import com.zyntro.api.payment.dto.PaymentDtos.OrderPaymentStatusDto;
+import com.zyntro.api.payment.dto.PaymentDtos.RetryPaymentRequest;
+import com.zyntro.api.payment.service.PaymentSessionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -34,6 +37,7 @@ public class OrderController {
 
     private final OrderCheckoutService checkoutService;
     private final OrderService orderService;
+    private final PaymentSessionService paymentSessionService;
 
     @PostMapping("/checkout")
     public ResponseEntity<ApiResponse<OrderDetailDto>> checkout(
@@ -43,11 +47,11 @@ public class OrderController {
             @Valid @RequestBody CheckoutRequest request
     ) {
         try {
-            CheckoutResult result = checkoutService.checkoutCod(principal.userId(), idempotencyKey, request, locale);
+            CheckoutResult result = checkoutService.checkout(principal.userId(), idempotencyKey, request, locale);
             HttpStatus status = result.replayed() ? HttpStatus.OK : HttpStatus.CREATED;
             String message = result.replayed()
                     ? "Order already placed for this request."
-                    : "Order placed successfully via Cash on Delivery.";
+                    : "Order placed successfully.";
             return ResponseEntity.status(status).body(ApiResponse.ok(result.order(), message));
         } catch (DataIntegrityViolationException ex) {
             return checkoutService.findReplayOrder(principal.userId(), idempotencyKey, locale)
@@ -84,5 +88,26 @@ public class OrderController {
     ) {
         String reason = body != null ? body.reason() : null;
         return ApiResponse.ok(orderService.cancelMyOrder(principal.userId(), id, reason, locale));
+    }
+
+    @PostMapping("/{id}/pay")
+    public ApiResponse<OrderDetailDto> retryPayment(
+            @AuthenticationPrincipal ZyntroPrincipal principal,
+            @PathVariable UUID id,
+            @Valid @RequestBody(required = false) RetryPaymentRequest body,
+            @RequestParam(defaultValue = "en") String locale
+    ) {
+        String platform = body != null ? body.clientPlatform() : "WEB";
+        paymentSessionService.retryPaymentForOrder(principal.userId(), id, platform);
+        return ApiResponse.ok(orderService.getMyOrder(principal.userId(), id, locale));
+    }
+
+    @GetMapping("/{id}/payment-status")
+    public ApiResponse<OrderPaymentStatusDto> getPaymentStatus(
+            @AuthenticationPrincipal ZyntroPrincipal principal,
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "en") String locale
+    ) {
+        return ApiResponse.ok(paymentSessionService.getOrderPaymentStatus(principal.userId(), id));
     }
 }

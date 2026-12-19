@@ -25,6 +25,8 @@ import com.zyntro.api.inventory.domain.SkuInventory;
 import com.zyntro.api.inventory.repository.SkuInventoryRepository;
 import com.zyntro.api.inventory.sync.InventorySyncService;
 import com.zyntro.api.media.service.MediaStorageService;
+import com.zyntro.api.payment.domain.ProductSellerOffer;
+import com.zyntro.api.payment.repository.ProductSellerOfferRepository;
 import com.zyntro.api.product.domain.ProductDocument;
 import com.zyntro.api.product.domain.ProductMediaItem;
 import com.zyntro.api.product.domain.ProductStatus;
@@ -64,6 +66,7 @@ public class CartService {
     private final MediaStorageService mediaStorageService;
     private final DeliveryEstimatorService deliveryEstimatorService;
     private final CouponService couponService;
+    private final ProductSellerOfferRepository sellerOfferRepository;
 
     public record HydratedCartLine(
             CartItemDto dto,
@@ -72,8 +75,24 @@ public class CartService {
             CategoryDocument category,
             Set<String> categoryAncestorSlugs,
             BrandDocument brand,
-            boolean heavyAppliance
+            boolean heavyAppliance,
+            String sellerCode,
+            String sellerNameEn,
+            String sellerNameAr,
+            boolean fulfilledByZyntro
     ) {
+        public HydratedCartLine(
+                CartItemDto dto,
+                ProductDocument product,
+                ProductVariant variant,
+                CategoryDocument category,
+                Set<String> categoryAncestorSlugs,
+                BrandDocument brand,
+                boolean heavyAppliance
+        ) {
+            this(dto, product, variant, category, categoryAncestorSlugs, brand, heavyAppliance,
+                    null, null, null, true);
+        }
     }
 
     public record HydratedCart(
@@ -338,7 +357,27 @@ public class CartService {
         stored.items().forEach(i -> skus.add(InventorySyncService.normalizeSku(i.sku())));
         Map<String, SkuInventory> inventoryBySku = loadInventoryMap(skus);
 
-        List<ProductDocument> products = productRepository.findByVariantsSkuIn(skus);
+        // Batch-resolve curated partner seller offers ({BASE_SKU}__SLR_{CODE}) -> baseSku
+        Set<String> offerSkuCandidates = skus.stream()
+                .filter(InventorySyncService::isPartnerOfferSku)
+                .collect(java.util.stream.Collectors.toSet());
+        Map<String, ProductSellerOffer> offerBySku = new HashMap<>();
+        if (!offerSkuCandidates.isEmpty()) {
+            sellerOfferRepository.findByOfferSkuIn(offerSkuCandidates)
+                    .forEach(o -> offerBySku.put(InventorySyncService.normalizeSku(o.getOfferSku()), o));
+        }
+
+        Set<String> lookupBaseSkus = new HashSet<>();
+        for (String sku : skus) {
+            ProductSellerOffer offer = offerBySku.get(sku);
+            if (offer != null && offer.isActive()) {
+                lookupBaseSkus.add(InventorySyncService.normalizeSku(offer.getBaseSku()));
+            } else {
+                lookupBaseSkus.add(sku);
+            }
+        }
+
+        List<ProductDocument> products = productRepository.findByVariantsSkuIn(lookupBaseSkus);
         Map<String, ProductDocument> productBySku = new HashMap<>();
         Set<String> categoryIds = new HashSet<>();
         Set<String> brandIds = new HashSet<>();
@@ -372,8 +411,19 @@ public class CartService {
 
         for (StoredCartItem storedItem : stored.items()) {
             String sku = InventorySyncService.normalizeSku(storedItem.sku());
+            ProductSellerOffer offer = offerBySku.get(sku);
+            boolean isPartnerOffer = InventorySyncService.isPartnerOfferSku(sku);
+            if (isPartnerOffer && (offer == null || !offer.isActive())) {
+                warnings.add(new CartWarningDto(
+                        "ITEM_UNAVAILABLE",
+                        sku,
+                        arabic ? "عرض البائع لم يعد متاحاً." : "This seller offer is no longer available."
+                ));
+                continue;
+            }
+            String baseSku = offer != null ? InventorySyncService.normalizeSku(offer.getBaseSku()) : sku;
             SkuInventory inv = inventoryBySku.get(sku);
-            ProductDocument product = productBySku.get(sku);
+            ProductDocument product = productBySku.get(baseSku);
             if (inv == null || product == null || product.getStatus() != ProductStatus.PUBLISHED) {
                 warnings.add(new CartWarningDto(
                         "ITEM_UNAVAILABLE",
@@ -393,7 +443,7 @@ public class CartService {
                 ));
                 continue;
             }
-            ProductVariant variant = findVariant(product, sku);
+            ProductVariant variant = findVariant(product, baseSku);
             if (variant == null || !variant.isActive() || !inv.isActive()) {
                 warnings.add(new CartWarningDto(
                         "ITEM_UNAVAILABLE",
@@ -449,6 +499,21 @@ public class CartService {
                 }
             }
 
+            String sellerName = null;
+            boolean fulfilledByZyntro = true;
+            String sellerCode = null;
+            String sellerNameEn = null;
+            String sellerNameAr = null;
+            if (offer != null) {
+                sellerCode = offer.getSellerCode();
+                sellerNameEn = offer.getSellerNameEn();
+                sellerNameAr = offer.getSellerNameAr();
+                sellerName = arabic
+                        ? CatalogValidationSupport.fallbackText(offer.getSellerNameAr(), offer.getSellerNameEn())
+                        : offer.getSellerNameEn();
+                fulfilledByZyntro = offer.isFulfilledByZyntro();
+            }
+
             CartItemDto dto = new CartItemDto(
                     UUID.fromString(product.getId()),
                     product.getSlug(),
@@ -466,10 +531,13 @@ public class CartService {
                     lineTotal,
                     inStock,
                     inStock && sufficient,
-                    heavy
+                    heavy,
+                    sellerName,
+                    fulfilledByZyntro
             );
             itemDtos.add(dto);
-            lines.add(new HydratedCartLine(dto, product, variant, category, ancestorSlugs, brand, heavy));
+            lines.add(new HydratedCartLine(dto, product, variant, category, ancestorSlugs, brand, heavy,
+                    sellerCode, sellerNameEn, sellerNameAr, fulfilledByZyntro));
             couponInputs.add(new CouponItemInput(
                     category.getSlug(),
                     new SetSlugAncestors(ancestorSlugs),

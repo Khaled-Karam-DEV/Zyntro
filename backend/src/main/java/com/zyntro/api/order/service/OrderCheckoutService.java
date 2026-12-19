@@ -23,6 +23,12 @@ import com.zyntro.api.order.dto.OrderDtos.CheckoutRequest;
 import com.zyntro.api.order.dto.OrderDtos.CheckoutResult;
 import com.zyntro.api.order.dto.OrderDtos.OrderDetailDto;
 import com.zyntro.api.order.event.OrderEvents.OrderPlacedEvent;
+import com.zyntro.api.payment.config.PaymentProperties;
+import com.zyntro.api.payment.dto.PaymentDtos.ActivePaymentSessionDto;
+import com.zyntro.api.payment.dto.PaymentDtos.OrderInstallmentSnapshotDto;
+import com.zyntro.api.payment.event.PaymentEvents.OrderCartClearEvent;
+import com.zyntro.api.payment.service.InstallmentCalculatorService;
+import com.zyntro.api.payment.service.PaymentSessionService;
 import com.zyntro.api.order.repository.OrderItemRepository;
 import com.zyntro.api.order.repository.OrderRepository;
 import com.zyntro.api.order.repository.OrderStatusHistoryRepository;
@@ -66,6 +72,9 @@ public class OrderCheckoutService {
     private final AddressRepository addressRepository;
     private final UserRepository userRepository;
     private final CheckoutProperties checkoutProperties;
+    private final PaymentProperties paymentProperties;
+    private final InstallmentCalculatorService installmentCalculatorService;
+    private final PaymentSessionService paymentSessionService;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
@@ -75,8 +84,20 @@ public class OrderCheckoutService {
             CheckoutRequest request,
             String rawLocale
     ) {
+        return checkout(userId, rawIdempotencyKey, request, rawLocale);
+    }
+
+    @Transactional
+    public CheckoutResult checkout(
+            UUID userId,
+            String rawIdempotencyKey,
+            CheckoutRequest request,
+            String rawLocale
+    ) {
         String idempotencyKey = requireIdempotencyKey(rawIdempotencyKey);
         boolean arabic = "ar".equalsIgnoreCase(rawLocale);
+        boolean isCod = request.paymentMethod() == PaymentMethod.COD;
+        boolean isInstallment = request.paymentMethod() == PaymentMethod.INSTALLMENT;
 
         // 1. Idempotency replay check before locking or mutating stock
         Order existing = orderRepository.findByUserIdAndIdempotencyKey(userId, idempotencyKey).orElse(null);
@@ -84,18 +105,10 @@ public class OrderCheckoutService {
             return new CheckoutResult(loadDetail(existing, arabic), true);
         }
 
-        if (request.paymentMethod() != PaymentMethod.COD) {
-            throw new AppException(
-                    "PAYMENT_METHOD_UNAVAILABLE",
-                    "Online payments and installments will be available in the next release. Please choose Cash on Delivery.",
-                    HttpStatus.BAD_REQUEST
-            );
-        }
-
         User user = userRepository.findByIdAndDeletedFalse(userId)
                 .orElseThrow(() -> new AppException("USER_NOT_FOUND", "Active user account not found.", HttpStatus.UNAUTHORIZED));
 
-        if (checkoutProperties.cod().requireVerifiedPhone() && !user.isPhoneVerified()) {
+        if (isCod && checkoutProperties.cod().requireVerifiedPhone() && !user.isPhoneVerified()) {
             throw new AppException(
                     "PHONE_VERIFICATION_REQUIRED",
                     arabic
@@ -168,7 +181,8 @@ public class OrderCheckoutService {
                         : "Delivery is unavailable for the selected option.";
                 throw new AppException("DELIVERY_UNAVAILABLE", msg, HttpStatus.BAD_REQUEST);
             }
-            if (request.fulfillmentType() == FulfillmentType.HOME_DELIVERY
+            if (isCod
+                    && request.fulfillmentType() == FulfillmentType.HOME_DELIVERY
                     && delivery.zone() != null
                     && !delivery.zone().codSupported()) {
                 throw new AppException(
@@ -195,25 +209,38 @@ public class OrderCheckoutService {
                 );
             }
 
-            BigDecimal maxCod = scaleMoney(checkoutProperties.cod().maxOrderTotal());
-            if (serverGrandTotal.compareTo(maxCod) > 0) {
-                throw new AppException(
-                        "COD_LIMIT_EXCEEDED",
-                        arabic
-                                ? "الحد الأقصى للدفع عند الاستلام هو " + maxCod.toPlainString() + " ج.م."
-                                : "Cash on Delivery orders cannot exceed " + maxCod.toPlainString() + " EGP.",
-                        HttpStatus.BAD_REQUEST
+            if (isCod) {
+                BigDecimal maxCod = scaleMoney(checkoutProperties.cod().maxOrderTotal());
+                if (serverGrandTotal.compareTo(maxCod) > 0) {
+                    throw new AppException(
+                            "COD_LIMIT_EXCEEDED",
+                            arabic
+                                    ? "الحد الأقصى للدفع عند الاستلام هو " + maxCod.toPlainString() + " ج.م."
+                                    : "Cash on Delivery orders cannot exceed " + maxCod.toPlainString() + " EGP.",
+                            HttpStatus.BAD_REQUEST
+                    );
+                }
+            }
+
+            OrderInstallmentSnapshotDto installmentSnapshot = null;
+            if (isInstallment) {
+                installmentSnapshot = installmentCalculatorService.resolveAndValidatePlanSnapshot(
+                        request.installmentPlanCode(),
+                        serverGrandTotal,
+                        rawLocale
                 );
             }
 
-            // 4. Atomic PostgreSQL stock decrement in deterministic sorted SKU order
+            // 4. Atomic PostgreSQL stock decrement (COD) or reservation (CARD / INSTALLMENT)
             List<HydratedCartLine> sortedLines = hydrated.lines().stream()
                     .sorted(Comparator.comparing(l -> l.dto().sku()))
                     .toList();
             Set<UUID> touchedProductIds = new HashSet<>();
             for (HydratedCartLine line : sortedLines) {
-                int decremented = skuInventoryRepository.decrementAvailableQty(line.dto().sku(), line.dto().quantity());
-                if (decremented == 0) {
+                int changed = isCod
+                        ? skuInventoryRepository.decrementAvailableQty(line.dto().sku(), line.dto().quantity())
+                        : skuInventoryRepository.reserveQty(line.dto().sku(), line.dto().quantity());
+                if (changed == 0) {
                     throw new AppException(
                             "INSUFFICIENT_STOCK",
                             arabic
@@ -231,9 +258,9 @@ public class OrderCheckoutService {
             order.setOrderNumber(generateOrderNumber());
             order.setUserId(userId);
             order.setIdempotencyKey(idempotencyKey);
-            order.setStatus(OrderStatus.PENDING_CONFIRMATION);
+            order.setStatus(isCod ? OrderStatus.PENDING_CONFIRMATION : OrderStatus.AWAITING_PAYMENT);
             order.setFulfillmentType(request.fulfillmentType());
-            order.setPaymentMethod(PaymentMethod.COD);
+            order.setPaymentMethod(request.paymentMethod());
             order.setPaymentStatus(PaymentStatus.PENDING);
             order.setSubtotal(scaleMoney(hydrated.cartDto().subtotal()));
             order.setDiscountTotal(scaleMoney(hydrated.cartDto().discountTotal()));
@@ -244,6 +271,23 @@ public class OrderCheckoutService {
             order.setEstimatedDeliveryText(delivery.estimatedWindowText());
             order.setNotes(cleanOptional(request.notes()));
             order.setPlacedAt(now);
+
+            if (!isCod) {
+                order.setReservationExpiresAt(now.plusSeconds(paymentProperties.reservationMinutes() * 60L));
+            }
+            if (installmentSnapshot != null) {
+                order.setInstallmentPlanCode(installmentSnapshot.planCode());
+                order.setInstallmentProviderCode(installmentSnapshot.providerCode());
+                order.setInstallmentProviderName(installmentSnapshot.providerName());
+                order.setInstallmentProviderType(installmentSnapshot.providerType());
+                order.setInstallmentTenureMonths(installmentSnapshot.tenureMonths());
+                order.setInstallmentAnnualRate(installmentSnapshot.annualInterestRate());
+                order.setInstallmentDownPayment(installmentSnapshot.downPayment());
+                order.setInstallmentAdminFee(installmentSnapshot.adminFee());
+                order.setInstallmentInterestTotal(installmentSnapshot.interestTotal());
+                order.setInstallmentMonthlyAmount(installmentSnapshot.monthlyAmount());
+                order.setInstallmentTotalPayable(installmentSnapshot.totalPayable());
+            }
 
             if (couponEval != null && couponEval.valid()) {
                 order.setCouponId(couponEval.couponId());
@@ -290,6 +334,10 @@ public class OrderCheckoutService {
                 item.setQuantity(line.dto().quantity());
                 item.setLineTotal(scaleMoney(line.dto().lineTotal()));
                 item.setHeavyAppliance(line.heavyAppliance());
+                item.setSellerCode(line.sellerCode());
+                item.setSellerNameEn(line.sellerNameEn());
+                item.setSellerNameAr(line.sellerNameAr());
+                item.setFulfilledByZyntro(line.fulfilledByZyntro());
                 savedItems.add(item);
                 totalQty += line.dto().quantity();
             }
@@ -308,27 +356,38 @@ public class OrderCheckoutService {
             OrderStatusHistory initialHistory = new OrderStatusHistory();
             initialHistory.setOrderId(savedOrder.getId());
             initialHistory.setFromStatus(null);
-            initialHistory.setToStatus(OrderStatus.PENDING_CONFIRMATION);
-            initialHistory.setNote("Order placed via Cash on Delivery.");
+            initialHistory.setToStatus(savedOrder.getStatus());
+            initialHistory.setNote(isCod
+                    ? "Order placed via Cash on Delivery."
+                    : "Order created; stock reserved for online payment (" + request.paymentMethod() + ").");
             initialHistory.setChangedBy(userId);
             initialHistory.setChangedByRole("CUSTOMER");
             historyRepository.save(initialHistory);
 
-            // 7. AFTER_COMMIT listeners sync MongoDB/Typesense, clear Redis cart, and send email
+            ActivePaymentSessionDto session = null;
+            if (!isCod) {
+                session = paymentSessionService.createSessionForOrder(savedOrder, request.clientPlatform());
+            }
+
+            // 7. AFTER_COMMIT listeners sync MongoDB/Typesense, clear Redis cart, and (COD only) send email
             eventPublisher.publishEvent(new SkuInventoryChangedEvent(touchedProductIds));
-            eventPublisher.publishEvent(new OrderPlacedEvent(
-                    savedOrder.getId(),
-                    savedOrder.getOrderNumber(),
-                    userId,
-                    user.getEmail(),
-                    user.getFullName(),
-                    savedOrder.getGrandTotal(),
-                    savedOrder.getCurrency(),
-                    totalQty
-            ));
+            if (isCod) {
+                eventPublisher.publishEvent(new OrderPlacedEvent(
+                        savedOrder.getId(),
+                        savedOrder.getOrderNumber(),
+                        userId,
+                        user.getEmail(),
+                        user.getFullName(),
+                        savedOrder.getGrandTotal(),
+                        savedOrder.getCurrency(),
+                        totalQty
+                ));
+            } else {
+                eventPublisher.publishEvent(new OrderCartClearEvent(userId, savedOrder.getOrderNumber()));
+            }
 
             return new CheckoutResult(
-                    OrderDetailDto.from(savedOrder, savedItems, List.of(initialHistory), arabic),
+                    OrderDetailDto.from(savedOrder, savedItems, List.of(initialHistory), session, arabic),
                     false
             );
         }
@@ -347,7 +406,8 @@ public class OrderCheckoutService {
     private OrderDetailDto loadDetail(Order order, boolean arabic) {
         List<OrderItem> items = orderItemRepository.findByOrderId(order.getId());
         List<OrderStatusHistory> history = historyRepository.findByOrderIdOrderByCreatedAtAsc(order.getId());
-        return OrderDetailDto.from(order, items, history, arabic);
+        ActivePaymentSessionDto session = paymentSessionService.findLatestSessionDto(order.getId()).orElse(null);
+        return OrderDetailDto.from(order, items, history, session, arabic);
     }
 
     private static String requireIdempotencyKey(String raw) {

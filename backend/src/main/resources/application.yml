@@ -121,6 +121,24 @@ zyntro:
     cod:
       require-verified-phone: ${ZYNTRO_COD_REQUIRE_VERIFIED_PHONE:false}
       max-order-total: ${ZYNTRO_COD_MAX_ORDER_TOTAL:150000.00}
+  payment:
+    provider: ${ZYNTRO_PAYMENT_PROVIDER:sandbox}
+    sandbox-enabled: ${ZYNTRO_PAYMENT_SANDBOX_ENABLED:true}
+    sandbox-webhook-secret: ${ZYNTRO_PAYMENT_SANDBOX_WEBHOOK_SECRET:}
+    reservation-minutes: ${ZYNTRO_PAYMENT_RESERVATION_MINUTES:15}
+    webhook-max-skew-seconds: ${ZYNTRO_PAYMENT_WEBHOOK_MAX_SKEW_SECONDS:300}
+    reaper-enabled: ${ZYNTRO_PAYMENT_REAPER_ENABLED:true}
+    reaper-interval-ms: ${ZYNTRO_PAYMENT_REAPER_INTERVAL_MS:60000}
+    plans-cache-ttl-seconds: ${ZYNTRO_PAYMENT_PLANS_CACHE_TTL_SECONDS:1800}
+    offers-bootstrap-enabled: ${ZYNTRO_SELLER_OFFERS_BOOTSTRAP_ENABLED:true}
+    paymob:
+      base-url: ${PAYMOB_BASE_URL:https://accept.paymob.com}
+      api-key: ${PAYMOB_API_KEY:}
+      secret-key: ${PAYMOB_SECRET_KEY:}
+      public-key: ${PAYMOB_PUBLIC_KEY:}
+      hmac-secret: ${PAYMOB_HMAC_SECRET:}
+      card-integration-id: ${PAYMOB_CARD_INTEGRATION_ID:0}
+      installment-integration-id: ${PAYMOB_INSTALLMENT_INTEGRATION_ID:0}
   media:
     endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
     public-base-url: ${MINIO_PUBLIC_BASE_URL:http://localhost:9000}

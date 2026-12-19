@@ -77,7 +77,11 @@ public class InventorySyncService {
         }
 
         for (SkuInventory existing : existingRows) {
-            if (!keptSkus.contains(normalizeSku(existing.getSku())) && existing.isActive()) {
+            String normalizedExisting = normalizeSku(existing.getSku());
+            if (isPartnerOfferSku(normalizedExisting)) {
+                continue;
+            }
+            if (!keptSkus.contains(normalizedExisting) && existing.isActive()) {
                 existing.setActive(false);
                 existing.setAvailableQty(0);
                 skuInventoryRepository.save(existing);
@@ -131,7 +135,12 @@ public class InventorySyncService {
             return false;
         }
         Map<String, SkuInventory> bySku = new HashMap<>();
-        rows.forEach(r -> bySku.put(normalizeSku(r.getSku()), r));
+        rows.forEach(r -> {
+            String normalized = normalizeSku(r.getSku());
+            if (!isPartnerOfferSku(normalized)) {
+                bySku.put(normalized, r);
+            }
+        });
 
         boolean modified = false;
         boolean anyInStock = false;
@@ -159,6 +168,10 @@ public class InventorySyncService {
 
     public static String normalizeSku(String raw) {
         return raw == null ? "" : raw.trim().toUpperCase(Locale.ROOT);
+    }
+
+    public static boolean isPartnerOfferSku(String sku) {
+        return sku != null && sku.toUpperCase(Locale.ROOT).contains("__SLR_");
     }
 
     private static BigDecimal scaleMoney(BigDecimal value) {
