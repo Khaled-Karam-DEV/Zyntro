@@ -247,4 +247,69 @@ void main() {
     expect(appState.deliveryZone?.zoneCode, 'cairo-maadi');
     expect(appState.deliveryLabel, 'Cairo · Maadi');
   });
+
+  test('DeliveryZonesResponseModel.resolveDefaultZone prefers ID, code, default, then first', () {
+    const z1 = DeliveryZoneModel(
+      id: 'z-1',
+      governorateId: 'g-1',
+      governorateCode: 'cairo',
+      governorateName: 'Cairo',
+      code: 'cairo-nasr-city',
+      name: 'Nasr City',
+      baseShippingFee: 49,
+      heavyApplianceSurcharge: 200,
+      minEtaDays: 1,
+      maxEtaDays: 2,
+      heavyExtraDays: 1,
+      codSupported: true,
+      homeDeliverySupported: true,
+      heavyDeliverySupported: true,
+    );
+    const z2 = DeliveryZoneModel(
+      id: 'z-2',
+      governorateId: 'g-1',
+      governorateCode: 'cairo',
+      governorateName: 'Cairo',
+      code: 'cairo-maadi',
+      name: 'Maadi',
+      baseShippingFee: 49,
+      heavyApplianceSurcharge: 200,
+      minEtaDays: 1,
+      maxEtaDays: 2,
+      heavyExtraDays: 1,
+      codSupported: true,
+      homeDeliverySupported: true,
+      heavyDeliverySupported: true,
+    );
+    const model = DeliveryZonesResponseModel(
+      defaultZoneId: 'z-2',
+      defaultGovernorateCode: 'cairo',
+      governorates: [
+        GovernorateZonesModel(
+          id: 'g-1',
+          code: 'cairo',
+          name: 'Cairo',
+          region: 'GREATER_CAIRO',
+          zones: [z1, z2],
+        ),
+      ],
+    );
+
+    expect(model.resolveDefaultZone(preferredZoneId: 'z-1')?.id, 'z-1');
+    expect(model.resolveDefaultZone(preferredZoneCode: 'cairo-nasr-city')?.id, 'z-1');
+    expect(model.resolveDefaultZone()?.id, 'z-2');
+
+    const noDefault = DeliveryZonesResponseModel(
+      governorates: [
+        GovernorateZonesModel(
+          id: 'g-1',
+          code: 'cairo',
+          name: 'Cairo',
+          region: 'GREATER_CAIRO',
+          zones: [z1, z2],
+        ),
+      ],
+    );
+    expect(noDefault.resolveDefaultZone()?.id, 'z-1');
+  });
 }

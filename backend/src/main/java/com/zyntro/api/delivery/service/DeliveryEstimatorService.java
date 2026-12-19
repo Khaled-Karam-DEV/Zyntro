@@ -11,7 +11,6 @@ import com.zyntro.api.delivery.cache.DeliveryCacheService;
 import com.zyntro.api.delivery.domain.DeliveryZone;
 import com.zyntro.api.delivery.domain.Governorate;
 import com.zyntro.api.delivery.domain.PickupStatus;
-import com.zyntro.api.delivery.domain.StoreBranch;
 import com.zyntro.api.delivery.dto.DeliveryDtos.DeliveryEstimateDto;
 import com.zyntro.api.delivery.dto.DeliveryDtos.DeliveryZoneDto;
 import com.zyntro.api.delivery.dto.DeliveryDtos.DeliveryZonesResponseDto;
@@ -49,7 +48,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.zip.CRC32;
@@ -433,9 +431,19 @@ public class DeliveryEstimatorService {
                 .filter(p -> p.getStatus() == ProductStatus.PUBLISHED)
                 .orElseThrow(() -> new AppException("PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND));
 
-        Map<String, CategoryDocument> categoryMap = categoryRepository.findAll().stream()
-                .collect(Collectors.toMap(CategoryDocument::getId, Function.identity(), (a, b) -> a));
-        CategoryDocument leafCategory = categoryMap.get(product.getCategoryId());
+        if (product.getCategoryId() == null || product.getCategoryId().isBlank()) {
+            throw new AppException("PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND);
+        }
+        CategoryDocument leafCategory = categoryRepository.findById(product.getCategoryId()).orElse(null);
+        if (leafCategory == null) {
+            throw new AppException("PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND);
+        }
+        Map<String, CategoryDocument> categoryMap = new LinkedHashMap<>();
+        categoryMap.put(leafCategory.getId(), leafCategory);
+        if (leafCategory.getAncestors() != null && !leafCategory.getAncestors().isEmpty()) {
+            categoryRepository.findAllById(leafCategory.getAncestors())
+                    .forEach(c -> categoryMap.put(c.getId(), c));
+        }
         if (!ProductProjectionSupport.isCategoryHierarchyActive(leafCategory, categoryMap)) {
             throw new AppException("PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND);
         }

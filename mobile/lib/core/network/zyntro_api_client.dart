@@ -1249,6 +1249,37 @@ class DeliveryZonesResponseModel {
   final String? defaultZoneId;
   final String? defaultGovernorateCode;
   final List<GovernorateZonesModel> governorates;
+
+  DeliveryZoneModel? resolveDefaultZone({
+    String? preferredZoneId,
+    String? preferredZoneCode,
+  }) {
+    if (preferredZoneId != null && preferredZoneId.isNotEmpty) {
+      for (final g in governorates) {
+        for (final z in g.zones) {
+          if (z.id == preferredZoneId) return z;
+        }
+      }
+    }
+    if (preferredZoneCode != null && preferredZoneCode.isNotEmpty) {
+      for (final g in governorates) {
+        for (final z in g.zones) {
+          if (z.code == preferredZoneCode) return z;
+        }
+      }
+    }
+    if (defaultZoneId != null && defaultZoneId!.isNotEmpty) {
+      for (final g in governorates) {
+        for (final z in g.zones) {
+          if (z.id == defaultZoneId) return z;
+        }
+      }
+    }
+    for (final g in governorates) {
+      if (g.zones.isNotEmpty) return g.zones.first;
+    }
+    return null;
+  }
 }
 
 class ReturnFaqModel {

@@ -138,7 +138,8 @@ class DeliveryEstimatorServiceTest {
 
         when(deliveryZoneRepository.findActiveByIdWithGovernorate(nasrCity.getId())).thenReturn(Optional.of(nasrCity));
         when(productRepository.findBySlug("lg-c4-65")).thenReturn(Optional.of(tv));
-        when(categoryRepository.findAll()).thenReturn(List.of(tvRoot, oledLeaf));
+        when(categoryRepository.findById("cat-oled")).thenReturn(Optional.of(oledLeaf));
+        when(categoryRepository.findAllById(List.of("cat-tvs"))).thenReturn(List.of(tvRoot));
         when(brandRepository.findById("brand-lg")).thenReturn(Optional.of(brand));
 
         DeliveryEstimateDto dto = service.estimateDelivery(nasrCity.getId(), "lg-c4-65", null, 1, "en");
@@ -161,7 +162,7 @@ class DeliveryEstimatorServiceTest {
 
         when(deliveryZoneRepository.findActiveByIdWithGovernorate(nasrCity.getId())).thenReturn(Optional.of(nasrCity));
         when(productRepository.findBySlug("lg-c4-55")).thenReturn(Optional.of(tv));
-        when(categoryRepository.findAll()).thenReturn(List.of(tvRoot));
+        when(categoryRepository.findById("cat-tvs")).thenReturn(Optional.of(tvRoot));
         when(brandRepository.findById("brand-lg")).thenReturn(Optional.of(brand));
 
         DeliveryEstimateDto dto = service.estimateDelivery(nasrCity.getId(), "lg-c4-55", null, 1, "en");
@@ -179,7 +180,7 @@ class DeliveryEstimatorServiceTest {
                 "FR-1", "38000.00", 3, Map.of());
 
         when(productRepository.findBySlug("samsung-fridge")).thenReturn(Optional.of(prod));
-        when(categoryRepository.findAll()).thenReturn(List.of(fridge));
+        when(categoryRepository.findById("cat-fridge")).thenReturn(Optional.of(fridge));
         when(brandRepository.findById("brand-s")).thenReturn(Optional.of(brand));
         when(deliveryZoneRepository.findActiveByIdWithGovernorate(marsaAlam.getId())).thenReturn(Optional.of(marsaAlam));
         when(deliveryZoneRepository.findActiveByIdWithGovernorate(stCatherine.getId())).thenReturn(Optional.of(stCatherine));
@@ -248,7 +249,8 @@ class DeliveryEstimatorServiceTest {
 
         when(deliveryZoneRepository.findActiveByIdWithGovernorate(nasrCity.getId())).thenReturn(Optional.of(nasrCity));
         when(productRepository.findBySlug("hidden-phone")).thenReturn(Optional.of(prod));
-        when(categoryRepository.findAll()).thenReturn(List.of(inactiveParent, activeChild));
+        when(categoryRepository.findById("cat-child")).thenReturn(Optional.of(activeChild));
+        when(categoryRepository.findAllById(List.of("cat-parent"))).thenReturn(List.of(inactiveParent));
 
         assertThatThrownBy(() -> service.estimateDelivery(nasrCity.getId(), "hidden-phone", null, 1, "en"))
                 .isInstanceOf(AppException.class)
@@ -283,7 +285,7 @@ class DeliveryEstimatorServiceTest {
 
         when(deliveryZoneRepository.findActiveByIdWithGovernorate(nasrCity.getId())).thenReturn(Optional.of(nasrCity));
         when(productRepository.findBySlug("orphan-phone")).thenReturn(Optional.of(prod));
-        when(categoryRepository.findAll()).thenReturn(List.of(phones));
+        when(categoryRepository.findById("cat-phones")).thenReturn(Optional.of(phones));
 
         assertThatThrownBy(() -> service.estimateDelivery(nasrCity.getId(), "orphan-phone", null, 1, "en"))
                 .isInstanceOf(AppException.class)
@@ -293,7 +295,7 @@ class DeliveryEstimatorServiceTest {
 
     private void stubCatalog(String catId, String catSlug, List<String> ancestors, String brandId, ProductDocument prod) {
         when(productRepository.findBySlug(prod.getSlug())).thenReturn(Optional.of(prod));
-        when(categoryRepository.findAll()).thenReturn(List.of(category(catId, catSlug, ancestors, true)));
+        when(categoryRepository.findById(catId)).thenReturn(Optional.of(category(catId, catSlug, ancestors, true)));
         when(brandRepository.findById(brandId)).thenReturn(Optional.of(brand(brandId, true)));
     }
 

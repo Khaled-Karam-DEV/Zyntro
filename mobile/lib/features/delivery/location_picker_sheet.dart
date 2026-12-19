@@ -51,7 +51,6 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
   Future<void> _loadData() async {
     final seq = ++_seq;
     final locale = widget.appState.isArabic ? 'ar' : 'en';
-    final token = widget.appState.session?.accessToken;
     if (mounted) {
       setState(() {
         _loading = true;
@@ -60,8 +59,10 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
     }
     try {
       final zonesFuture = _api.fetchDeliveryZones(locale: locale);
-      final addrFuture = token != null && token.isNotEmpty
-          ? _api.fetchUserAddresses(token).catchError((_) => const <UserAddressModel>[])
+      final addrFuture = widget.appState.session != null
+          ? _api
+              .runWithRefresh(widget.appState, _api.fetchUserAddresses)
+              .catchError((_) => const <UserAddressModel>[])
           : Future.value(const <UserAddressModel>[]);
       final zones = await zonesFuture;
       final addrs = await addrFuture;

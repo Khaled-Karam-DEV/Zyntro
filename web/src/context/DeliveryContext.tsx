@@ -88,7 +88,6 @@ export function DeliveryProvider({ children }: { children: React.ReactNode }) {
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const storedRef = useRef<StoredDeliverySelection | null>(null);
-  const skipNextPersistRef = useRef(false);
   const hydratedUserIdRef = useRef<string | null>(null);
   const zoneSeqRef = useRef(0);
 
@@ -178,7 +177,6 @@ export function DeliveryProvider({ children }: { children: React.ReactNode }) {
       const incoming = parseStoredSelection(event.newValue);
       if (!incoming) return;
       storedRef.current = incoming;
-      skipNextPersistRef.current = true;
       setIsExplicitSelection(incoming.isExplicit);
       setSelectedZone((prev) => {
         const matched = findZoneInTree(
@@ -191,12 +189,6 @@ export function DeliveryProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, [governorates]);
-
-  useEffect(() => {
-    if (skipNextPersistRef.current) {
-      skipNextPersistRef.current = false;
-    }
-  }, [selectedZone]);
 
   const matchZoneForAddress = useCallback(
     (address: UserAddress): DeliveryZone | null => {

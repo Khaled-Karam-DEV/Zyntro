@@ -84,37 +84,40 @@ class _ZyntroShell extends StatefulWidget {
 
 class _ZyntroShellState extends State<_ZyntroShell> {
   final Set<int> _visitedTabs = <int>{0};
+  late String _lastLocale;
+  int _deliverySyncSeq = 0;
 
   @override
   void initState() {
     super.initState();
+    _lastLocale = widget.appState.locale.languageCode;
     _loadCategoryCompareGroups();
-    _loadDefaultDeliveryZone();
+    _syncDeliveryZoneForLocale();
   }
 
-  Future<void> _loadDefaultDeliveryZone() async {
-    if (widget.appState.deliveryZone != null) return;
+  @override
+  void didUpdateWidget(covariant _ZyntroShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final currentLocale = widget.appState.locale.languageCode;
+    if (currentLocale != _lastLocale) {
+      _lastLocale = currentLocale;
+      _syncDeliveryZoneForLocale();
+    }
+  }
+
+  Future<void> _syncDeliveryZoneForLocale() async {
+    final seq = ++_deliverySyncSeq;
+    final locale = widget.appState.locale.languageCode;
     final ownsClient = widget.apiClient == null;
     final api = widget.apiClient ?? ZyntroApiClient();
     try {
-      final zones = await api.fetchDeliveryZones(
-        locale: widget.appState.isArabic ? 'ar' : 'en',
+      final zones = await api.fetchDeliveryZones(locale: locale);
+      if (!mounted || seq != _deliverySyncSeq) return;
+      final current = widget.appState.deliveryZone;
+      final match = zones.resolveDefaultZone(
+        preferredZoneId: current?.zoneId,
+        preferredZoneCode: current?.zoneCode,
       );
-      if (!mounted || widget.appState.deliveryZone != null) return;
-      final defId = zones.defaultZoneId;
-      DeliveryZoneModel? match;
-      for (final gov in zones.governorates) {
-        for (final z in gov.zones) {
-          if (defId != null && z.id == defId) {
-            match = z;
-            break;
-          }
-        }
-        if (match != null) break;
-      }
-      match ??= zones.governorates.isNotEmpty && zones.governorates.first.zones.isNotEmpty
-          ? zones.governorates.first.zones.first
-          : null;
       if (match != null) {
         widget.appState.setDeliveryZone(
           DeliveryZoneSelection(
@@ -123,7 +126,7 @@ class _ZyntroShellState extends State<_ZyntroShell> {
             governorateName: match.governorateName,
             zoneCode: match.code,
             zoneName: match.name,
-            isExplicit: false,
+            isExplicit: current?.isExplicit ?? false,
           ),
         );
       }

@@ -87,20 +87,7 @@ class _DeliveryOptionsSectionState extends State<DeliveryOptionsSection> {
       if (effectiveZoneId.isEmpty) {
         final zones = await _api.fetchDeliveryZones(locale: locale);
         if (!mounted || seq != _seq) return;
-        final defId = zones.defaultZoneId;
-        DeliveryZoneModel? defZone;
-        for (final g in zones.governorates) {
-          for (final z in g.zones) {
-            if (defId != null && z.id == defId) {
-              defZone = z;
-              break;
-            }
-          }
-          if (defZone != null) break;
-        }
-        defZone ??= zones.governorates.isNotEmpty && zones.governorates.first.zones.isNotEmpty
-            ? zones.governorates.first.zones.first
-            : null;
+        final defZone = zones.resolveDefaultZone();
         if (defZone == null) {
           setState(() {
             _loading = false;
@@ -109,6 +96,7 @@ class _DeliveryOptionsSectionState extends State<DeliveryOptionsSection> {
           return;
         }
         effectiveZoneId = defZone.id;
+        _lastQueryKey = '$locale|$effectiveZoneId|${widget.productSlug}|${widget.sku ?? ''}';
         widget.appState.setDeliveryZone(
           DeliveryZoneSelection(
             zoneId: defZone.id,
@@ -118,7 +106,6 @@ class _DeliveryOptionsSectionState extends State<DeliveryOptionsSection> {
             zoneName: defZone.name,
             isExplicit: false,
           ),
-          notify: false,
         );
       }
 
