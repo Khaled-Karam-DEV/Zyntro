@@ -7,6 +7,8 @@ import com.zyntro.api.coupon.dto.CouponDtos.SetSlugAncestors;
 import com.zyntro.api.coupon.repository.CouponRedemptionRepository;
 import com.zyntro.api.coupon.repository.CouponRepository;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.mockito.Mockito;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -100,5 +102,29 @@ class CouponServiceTest {
         var eval = service.evaluate("ONCE", userId, List.of(), new BigDecimal("5000.00"), false);
         assertFalse(eval.valid());
         assertEquals("COUPON_USER_LIMIT_REACHED", eval.errorCode());
+    }
+
+    @Test
+    void redeemAtomicallyLocksCouponRowBeforeCountingPerUserUses() {
+        CouponRepository couponRepo = mock(CouponRepository.class);
+        CouponRedemptionRepository redemptionRepo = mock(CouponRedemptionRepository.class);
+        CouponService service = new CouponService(couponRepo, redemptionRepo);
+
+        UUID couponId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        Coupon c = new Coupon();
+        c.setId(couponId);
+        c.setPerUserLimit(1);
+
+        when(couponRepo.incrementUsedCount(couponId)).thenReturn(1);
+        when(couponRepo.findById(couponId)).thenReturn(Optional.of(c));
+        when(redemptionRepo.countByCouponIdAndUserIdAndReleasedFalse(couponId, userId)).thenReturn(0L);
+
+        service.redeemAtomically(couponId, orderId, userId, new BigDecimal("500.00"));
+
+        InOrder order = Mockito.inOrder(couponRepo, redemptionRepo);
+        order.verify(couponRepo).incrementUsedCount(couponId);
+        order.verify(redemptionRepo).countByCouponIdAndUserIdAndReleasedFalse(couponId, userId);
     }
 }

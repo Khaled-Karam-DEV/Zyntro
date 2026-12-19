@@ -31,8 +31,31 @@ public final class CouponDtos {
             Instant expiresAt,
             @Min(1) Integer usageLimit,
             @Min(1) Integer perUserLimit,
-            boolean active
+            boolean active,
+            Long version
     ) {
+        public CouponRequest(
+                String code,
+                String descriptionEn,
+                String descriptionAr,
+                DiscountType discountType,
+                BigDecimal discountValue,
+                BigDecimal minOrderSubtotal,
+                BigDecimal maxDiscountAmount,
+                String categorySlug,
+                String brandSlug,
+                Instant startsAt,
+                Instant expiresAt,
+                Integer usageLimit,
+                Integer perUserLimit,
+                boolean active
+        ) {
+            this(
+                    code, descriptionEn, descriptionAr, discountType, discountValue,
+                    minOrderSubtotal, maxDiscountAmount, categorySlug, brandSlug,
+                    startsAt, expiresAt, usageLimit, perUserLimit, active, null
+            );
+        }
     }
 
     public record CouponActiveRequest(boolean active) {

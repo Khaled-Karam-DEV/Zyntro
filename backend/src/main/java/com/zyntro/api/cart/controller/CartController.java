@@ -1,17 +1,23 @@
 package com.zyntro.api.cart.controller;
 
+import com.zyntro.api.auth.controller.AuthCookieHelper;
+import com.zyntro.api.auth.security.JwtAuthenticationFilter;
 import com.zyntro.api.auth.security.ZyntroPrincipal;
 import com.zyntro.api.cart.dto.CartDtos.AddCartItemRequest;
 import com.zyntro.api.cart.dto.CartDtos.ApplyCouponRequest;
 import com.zyntro.api.cart.dto.CartDtos.CartDto;
 import com.zyntro.api.cart.dto.CartDtos.UpdateCartItemRequest;
+import com.zyntro.api.cart.ratelimit.CartRateLimiter;
 import com.zyntro.api.cart.service.CartService;
 import com.zyntro.api.common.api.ApiResponse;
+import com.zyntro.api.common.exception.AppException;
 import com.zyntro.api.delivery.domain.FulfillmentType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,6 +38,9 @@ public class CartController {
 
     private final CartService cartService;
     private final CartCookieHelper cartCookieHelper;
+
+    @Autowired(required = false)
+    private CartRateLimiter cartRateLimiter;
 
     @GetMapping
     public ApiResponse<CartDto> getCart(
@@ -56,6 +65,7 @@ public class CartController {
             HttpServletResponse response
     ) {
         UUID userId = principal != null ? principal.userId() : null;
+        guardAnonymousCartMutation(userId, request);
         String guestToken = userId == null ? cartCookieHelper.getOrCreateGuestToken(request, response) : null;
         return ApiResponse.ok(cartService.addItem(userId, guestToken, body.sku(), body.quantity(), locale));
     }
@@ -69,6 +79,7 @@ public class CartController {
             HttpServletRequest request
     ) {
         UUID userId = principal != null ? principal.userId() : null;
+        guardAnonymousCartMutation(userId, request);
         String guestToken = userId == null ? cartCookieHelper.resolveGuestToken(request) : null;
         return ApiResponse.ok(cartService.updateItemQuantity(userId, guestToken, sku, body.quantity(), locale));
     }
@@ -81,6 +92,7 @@ public class CartController {
             HttpServletRequest request
     ) {
         UUID userId = principal != null ? principal.userId() : null;
+        guardAnonymousCartMutation(userId, request);
         String guestToken = userId == null ? cartCookieHelper.resolveGuestToken(request) : null;
         return ApiResponse.ok(cartService.removeItem(userId, guestToken, sku, locale));
     }
@@ -92,6 +104,7 @@ public class CartController {
             HttpServletRequest request
     ) {
         UUID userId = principal != null ? principal.userId() : null;
+        guardAnonymousCartMutation(userId, request);
         String guestToken = userId == null ? cartCookieHelper.resolveGuestToken(request) : null;
         return ApiResponse.ok(cartService.clearCart(userId, guestToken, locale));
     }
@@ -104,6 +117,7 @@ public class CartController {
             HttpServletRequest request
     ) {
         UUID userId = principal != null ? principal.userId() : null;
+        guardAnonymousCartMutation(userId, request);
         String guestToken = userId == null ? cartCookieHelper.resolveGuestToken(request) : null;
         return ApiResponse.ok(cartService.applyCoupon(userId, guestToken, body.code(), locale));
     }
@@ -115,8 +129,30 @@ public class CartController {
             HttpServletRequest request
     ) {
         UUID userId = principal != null ? principal.userId() : null;
+        guardAnonymousCartMutation(userId, request);
         String guestToken = userId == null ? cartCookieHelper.resolveGuestToken(request) : null;
         return ApiResponse.ok(cartService.removeCoupon(userId, guestToken, locale));
+    }
+
+    private void guardAnonymousCartMutation(UUID userId, HttpServletRequest request) {
+        if (userId != null) {
+            return;
+        }
+        boolean hasHeaderToken = request.getHeader(CartCookieHelper.GUEST_CART_HEADER) != null
+                && !request.getHeader(CartCookieHelper.GUEST_CART_HEADER).isBlank();
+        boolean hasCookieToken = AuthCookieHelper.findCookieValue(request, CartCookieHelper.GUEST_CART_COOKIE) != null;
+        if (!hasHeaderToken && hasCookieToken
+                && !JwtAuthenticationFilter.CSRF_HEADER_VALUE.equalsIgnoreCase(
+                        request.getHeader(JwtAuthenticationFilter.CSRF_HEADER_NAME))) {
+            throw new AppException(
+                    "CSRF_REQUIRED",
+                    "Missing required CSRF header for cookie-based cart mutation.",
+                    HttpStatus.FORBIDDEN
+            );
+        }
+        if (cartRateLimiter != null) {
+            cartRateLimiter.checkAndConsume(request.getRemoteAddr());
+        }
     }
 
     @PostMapping("/merge")

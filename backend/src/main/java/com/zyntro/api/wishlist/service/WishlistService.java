@@ -39,6 +39,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class WishlistService {
 
+    private static final int MAX_WISHLIST_ITEMS = 100;
+
     private final WishlistRepository wishlistRepository;
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
@@ -148,6 +150,26 @@ public class WishlistService {
         ProductDocument product = productRepository.findById(productId.toString())
                 .filter(p -> p.getStatus() == ProductStatus.PUBLISHED)
                 .orElseThrow(() -> new AppException("PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND));
+
+        BrandDocument brand = product.getBrandId() != null
+                ? brandRepository.findById(product.getBrandId()).orElse(null)
+                : null;
+        CategoryDocument category = product.getCategoryId() != null
+                ? categoryRepository.findById(product.getCategoryId()).orElse(null)
+                : null;
+        Map<String, CategoryDocument> categoryMap = new HashMap<>();
+        if (category != null) {
+            categoryMap.put(category.getId(), category);
+            if (category.getAncestors() != null && !category.getAncestors().isEmpty()) {
+                categoryRepository.findAllById(category.getAncestors())
+                        .forEach(c -> categoryMap.put(c.getId(), c));
+            }
+        }
+        if (brand == null || !brand.isActive()
+                || !ProductProjectionSupport.isCategoryHierarchyActive(category, categoryMap)) {
+            throw new AppException("PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND);
+        }
+
         ProductVariant variant = resolveVariant(product, rawPreferredSku);
         if (variant == null) {
             throw new AppException("VARIANT_NOT_FOUND", "No active variant available for this product.", HttpStatus.BAD_REQUEST);
@@ -156,6 +178,13 @@ public class WishlistService {
 
         WishlistItem item = wishlistRepository.findByUserIdAndProductId(userId, productId)
                 .orElseGet(() -> {
+                    if (wishlistRepository.countByUserId(userId) >= MAX_WISHLIST_ITEMS) {
+                        throw new AppException(
+                                "WISHLIST_FULL",
+                                "Wishlist cannot contain more than " + MAX_WISHLIST_ITEMS + " items.",
+                                HttpStatus.BAD_REQUEST
+                        );
+                    }
                     WishlistItem fresh = new WishlistItem();
                     fresh.setUserId(userId);
                     fresh.setProductId(productId);
@@ -167,7 +196,7 @@ public class WishlistService {
         return listWishlist(userId, rawLocale).stream()
                 .filter(w -> w.productId().equals(productId))
                 .findFirst()
-                .orElseThrow(() -> new AppException("WISHLIST_SYNC_ERROR", "Unable to load saved wishlist item.", HttpStatus.INTERNAL_SERVER_ERROR));
+                .orElseThrow(() -> new AppException("PRODUCT_NOT_FOUND", "Product is no longer available.", HttpStatus.NOT_FOUND));
     }
 
     @Transactional

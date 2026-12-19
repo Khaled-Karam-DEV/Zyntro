@@ -1,5 +1,6 @@
 package com.zyntro.api.coupon.service;
 
+import com.zyntro.api.catalog.dto.CatalogValidationSupport;
 import com.zyntro.api.common.exception.AppException;
 import com.zyntro.api.coupon.domain.Coupon;
 import com.zyntro.api.coupon.domain.CouponRedemption;
@@ -133,15 +134,16 @@ public class CouponService {
 
     @Transactional
     public void redeemAtomically(UUID couponId, UUID orderId, UUID userId, BigDecimal discountAmount) {
+        // S1: Acquire exclusive row lock on coupons FIRST so concurrent checkouts serialize before counting per-user uses.
+        int updated = couponRepository.incrementUsedCount(couponId);
+        if (updated == 0) {
+            throw new AppException("COUPON_LIMIT_REACHED", "Promo code is no longer available.", HttpStatus.CONFLICT);
+        }
         Coupon coupon = couponRepository.findById(couponId)
                 .orElseThrow(() -> new AppException("COUPON_NOT_FOUND", "Promo code not found.", HttpStatus.BAD_REQUEST));
         long userUses = redemptionRepository.countByCouponIdAndUserIdAndReleasedFalse(couponId, userId);
         if (userUses >= coupon.getPerUserLimit()) {
             throw new AppException("COUPON_USER_LIMIT_REACHED", "You have already used this promo code.", HttpStatus.CONFLICT);
-        }
-        int updated = couponRepository.incrementUsedCount(couponId);
-        if (updated == 0) {
-            throw new AppException("COUPON_LIMIT_REACHED", "Promo code is no longer available.", HttpStatus.CONFLICT);
         }
         CouponRedemption redemption = new CouponRedemption();
         redemption.setCouponId(couponId);
@@ -183,6 +185,9 @@ public class CouponService {
     public AdminCouponDto updateAdmin(UUID id, CouponRequest request) {
         Coupon coupon = couponRepository.findById(id)
                 .orElseThrow(() -> new AppException("COUPON_NOT_FOUND", "Promo code not found.", HttpStatus.NOT_FOUND));
+        if (request.version() != null) {
+            CatalogValidationSupport.verifyOptimisticVersion(request.version(), coupon.getVersion());
+        }
         String code = requireValidCode(request.code());
         if (!code.equalsIgnoreCase(coupon.getCode()) && couponRepository.existsByCodeIgnoreCase(code)) {
             throw new AppException("COUPON_EXISTS", "A promo code with this name already exists.", HttpStatus.CONFLICT);
