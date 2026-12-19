@@ -8,6 +8,8 @@ spring:
       password: ${REDIS_PASSWORD:zyntro_dev_password}
 
 zyntro:
+  payment:
+    sandbox-enabled: ${ZYNTRO_PAYMENT_SANDBOX_ENABLED:true}
   notification:
     sms:
       provider: ${ZYNTRO_SMS_PROVIDER:mock}

@@ -9,7 +9,8 @@ import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/Button";
 import { useApp } from "@/context/AppContext";
 import { OrderPaymentStatusDto, extractErrorMessage, zyntroApi } from "@/lib/api";
-import { formatNumber, sanitizeHref } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
+import { navigateToPaymentCheckout } from "@/components/payment/paymentNavigation";
 
 const MAX_POLLS = 10;
 const POLL_INTERVAL_MS = 2000;
@@ -80,16 +81,8 @@ function PaymentResultContent() {
     try {
       const res = await zyntroApi.payOrder(orderId, locale, "WEB");
       const rawUrl = res.data?.activePaymentSession?.checkoutUrl;
-      if (rawUrl) {
-        const safeUrl = sanitizeHref(rawUrl, "");
-        if (safeUrl.startsWith("/payments/")) {
-          router.push(safeUrl);
-          return;
-        }
-        if (safeUrl.startsWith("https://") || (process.env.NODE_ENV !== "production" && safeUrl.startsWith("http://"))) {
-          window.location.assign(safeUrl);
-          return;
-        }
+      if (navigateToPaymentCheckout(rawUrl, router)) {
+        return;
       }
       setError("Payment session URL is unavailable.");
     } catch (err) {

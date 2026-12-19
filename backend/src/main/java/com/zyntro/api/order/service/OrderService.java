@@ -303,14 +303,14 @@ public class OrderService {
 
     private static Map<OrderStatus, Set<OrderStatus>> buildTransitions() {
         Map<OrderStatus, Set<OrderStatus>> map = new EnumMap<>(OrderStatus.class);
-        map.put(OrderStatus.AWAITING_PAYMENT, EnumSet.of(OrderStatus.CONFIRMED, OrderStatus.PAYMENT_EXPIRED, OrderStatus.CANCELLED));
+        map.put(OrderStatus.AWAITING_PAYMENT, EnumSet.of(OrderStatus.CANCELLED));
         map.put(OrderStatus.PENDING_CONFIRMATION, EnumSet.of(OrderStatus.CONFIRMED, OrderStatus.CANCELLED));
         map.put(OrderStatus.CONFIRMED, EnumSet.of(OrderStatus.PROCESSING, OrderStatus.CANCELLED));
         map.put(OrderStatus.PROCESSING, EnumSet.of(OrderStatus.SHIPPED, OrderStatus.DELIVERED, OrderStatus.CANCELLED));
         map.put(OrderStatus.SHIPPED, EnumSet.of(OrderStatus.DELIVERED, OrderStatus.CANCELLED));
         map.put(OrderStatus.DELIVERED, Set.of());
         map.put(OrderStatus.CANCELLED, Set.of());
-        map.put(OrderStatus.PAYMENT_EXPIRED, EnumSet.of(OrderStatus.CONFIRMED, OrderStatus.PAID_OUT_OF_STOCK));
+        map.put(OrderStatus.PAYMENT_EXPIRED, Set.of());
         map.put(OrderStatus.PAID_OUT_OF_STOCK, EnumSet.of(OrderStatus.CANCELLED));
         return map;
     }

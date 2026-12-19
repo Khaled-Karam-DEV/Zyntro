@@ -9,7 +9,8 @@ import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/Button";
 import { useApp } from "@/context/AppContext";
 import { OrderDetailDto, extractErrorMessage, zyntroApi } from "@/lib/api";
-import { formatNumber, formatPrice, sanitizeHref, sanitizeImageSrc } from "@/lib/format";
+import { formatNumber, formatPrice, sanitizeImageSrc } from "@/lib/format";
+import { navigateToPaymentCheckout } from "@/components/payment/paymentNavigation";
 import { useReservationCountdown } from "@/components/payment/useReservationCountdown";
 
 export default function OrderDetailPage() {
@@ -61,16 +62,8 @@ export default function OrderDetailPage() {
     try {
       const res = await zyntroApi.payOrder(order.id, locale, "WEB");
       const rawUrl = res.data?.activePaymentSession?.checkoutUrl;
-      if (rawUrl) {
-        const safeUrl = sanitizeHref(rawUrl, "");
-        if (safeUrl.startsWith("/payments/")) {
-          router.push(safeUrl);
-          return;
-        }
-        if (safeUrl.startsWith("https://") || (process.env.NODE_ENV !== "production" && safeUrl.startsWith("http://"))) {
-          window.location.assign(safeUrl);
-          return;
-        }
+      if (navigateToPaymentCheckout(rawUrl, router)) {
+        return;
       }
       setError("Payment session URL is unavailable.");
     } catch (err) {

@@ -20,7 +20,8 @@ import {
   extractErrorMessage,
   zyntroApi,
 } from "@/lib/api";
-import { formatNumber, formatPrice, sanitizeHref } from "@/lib/format";
+import { formatNumber, formatPrice } from "@/lib/format";
+import { navigateToPaymentCheckout } from "@/components/payment/paymentNavigation";
 
 function createIdempotencyKey(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -194,16 +195,8 @@ export default function CheckoutPage() {
         idempotencyKeyRef.current = createIdempotencyKey();
         await refreshCart();
         const rawCheckoutUrl = res.data.activePaymentSession?.checkoutUrl;
-        if (paymentMethod !== "COD" && rawCheckoutUrl) {
-          const safeUrl = sanitizeHref(rawCheckoutUrl, "");
-          if (safeUrl.startsWith("/payments/")) {
-            router.push(safeUrl);
-            return;
-          }
-          if (safeUrl.startsWith("https://") || (process.env.NODE_ENV !== "production" && safeUrl.startsWith("http://"))) {
-            window.location.assign(safeUrl);
-            return;
-          }
+        if (paymentMethod !== "COD" && navigateToPaymentCheckout(rawCheckoutUrl, router)) {
+          return;
         }
         router.push(`/account/orders/${encodeURIComponent(res.data.id)}?placed=1`);
       }

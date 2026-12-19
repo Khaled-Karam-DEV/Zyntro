@@ -123,7 +123,7 @@ zyntro:
       max-order-total: ${ZYNTRO_COD_MAX_ORDER_TOTAL:150000.00}
   payment:
     provider: ${ZYNTRO_PAYMENT_PROVIDER:sandbox}
-    sandbox-enabled: ${ZYNTRO_PAYMENT_SANDBOX_ENABLED:true}
+    sandbox-enabled: ${ZYNTRO_PAYMENT_SANDBOX_ENABLED:false}
     sandbox-webhook-secret: ${ZYNTRO_PAYMENT_SANDBOX_WEBHOOK_SECRET:}
     reservation-minutes: ${ZYNTRO_PAYMENT_RESERVATION_MINUTES:15}
     webhook-max-skew-seconds: ${ZYNTRO_PAYMENT_WEBHOOK_MAX_SKEW_SECONDS:300}
