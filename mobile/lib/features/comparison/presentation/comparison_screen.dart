@@ -31,6 +31,8 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
   final ScrollController _bodyHScroll = ScrollController();
   bool _syncingScroll = false;
 
+  List<String>? _overrideSlugs;
+  late String _lastLocale;
   ProductComparisonModel? _data;
   bool _loading = false;
   String? _error;
@@ -42,17 +44,29 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
     super.initState();
     _ownsClient = widget.apiClient == null;
     _api = widget.apiClient ?? ZyntroApiClient();
+    _overrideSlugs = widget.initialSlugs == null ? null : List<String>.from(widget.initialSlugs!);
+    _lastLocale = widget.appState.locale.languageCode;
+    widget.appState.addListener(_onAppStateChanged);
     _headerHScroll.addListener(() => _syncScroll(_headerHScroll, _bodyHScroll));
     _bodyHScroll.addListener(() => _syncScroll(_bodyHScroll, _headerHScroll));
     _loadComparison();
   }
 
+  void _onAppStateChanged() {
+    final currentLocale = widget.appState.locale.languageCode;
+    if (currentLocale != _lastLocale) {
+      _lastLocale = currentLocale;
+      _loadComparison();
+    }
+  }
+
   @override
   void dispose() {
+    widget.appState.removeListener(_onAppStateChanged);
     _headerHScroll.dispose();
     _bodyHScroll.dispose();
     if (_ownsClient) {
-      // ZyntroApiClient shares lightweight http.Client; no close method required if absent.
+      _api.close();
     }
     super.dispose();
   }
@@ -74,8 +88,8 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
   }
 
   List<String> get _activeSlugs {
-    if (widget.initialSlugs != null && widget.initialSlugs!.isNotEmpty) {
-      return widget.initialSlugs!;
+    if (_overrideSlugs != null) {
+      return _overrideSlugs!;
     }
     return widget.appState.compareSlugs;
   }
@@ -118,8 +132,8 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
 
   void _removeProduct(String slug) {
     widget.appState.removeCompareSlug(slug);
-    if (widget.initialSlugs != null) {
-      widget.initialSlugs!.removeWhere((s) => s.toLowerCase() == slug.toLowerCase());
+    if (_overrideSlugs != null) {
+      _overrideSlugs!.removeWhere((s) => s.toLowerCase() == slug.toLowerCase());
     }
     _loadComparison();
   }
@@ -145,8 +159,8 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
               TextButton(
                 onPressed: () {
                   widget.appState.clearCompare();
-                  if (widget.initialSlugs != null) {
-                    widget.initialSlugs!.clear();
+                  if (_overrideSlugs != null) {
+                    _overrideSlugs!.clear();
                   }
                   setState(() => _data = null);
                 },
@@ -358,9 +372,11 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
                         for (final row in group.rows)
                           _labelCell(
                             row.label,
-                            row.hasDifference ? accent.withValues(alpha: 0.08) : surface,
-                            row.hasDifference ? accent : muted,
+                            row.hasDifference ? raised.withValues(alpha: 0.65) : surface,
+                            row.hasDifference ? textPrimary : muted,
                             border,
+                            dotColor: row.hasDifference ? accent : null,
+                            bold: row.hasDifference,
                           ),
                       ],
                     ],
@@ -404,7 +420,7 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
                                 row.values
                                     .map((v) => (v.display, v.missing, !v.missing))
                                     .toList(),
-                                row.hasDifference ? accent.withValues(alpha: 0.08) : surface,
+                                row.hasDifference ? raised.withValues(alpha: 0.65) : surface,
                                 textPrimary,
                                 muted,
                                 border,
@@ -544,7 +560,14 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
     );
   }
 
-  Widget _labelCell(String text, Color bg, Color fg, Color border) {
+  Widget _labelCell(
+    String text,
+    Color bg,
+    Color fg,
+    Color border, {
+    Color? dotColor,
+    bool bold = false,
+  }) {
     return Container(
       height: 46,
       padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 8, 4),
@@ -553,11 +576,29 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
         color: bg,
         border: Border(bottom: BorderSide(color: border)),
       ),
-      child: Text(
-        text,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: fg),
+      child: Row(
+        children: [
+          if (dotColor != null) ...[
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 6),
+          ],
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+                color: fg,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

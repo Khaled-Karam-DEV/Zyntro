@@ -11,12 +11,13 @@ import {
 import { zyntroApi } from "@/lib/api";
 import { formatPrice, sanitizeImageSrc } from "@/lib/format";
 
-interface ModalCandidate {
+export interface ModalCandidate {
   id: string;
   slug: string;
   name: string;
   brandName: string;
   categoryName: string;
+  categorySlug: string;
   primaryImageUrl: string | null;
   minPrice: number;
 }
@@ -26,7 +27,7 @@ interface AddCompareProductModalProps {
   existingSlugs: string[];
   activeGroup?: CompareCategoryGroup | null;
   onClose: () => void;
-  onSelect: (slug: string) => void;
+  onSelect: (candidate: ModalCandidate) => void;
 }
 
 export function AddCompareProductModal({
@@ -94,6 +95,7 @@ export function AddCompareProductModal({
                 name: card.name,
                 brandName: card.brandName,
                 categoryName: card.categoryName,
+                categorySlug: card.categorySlug,
                 primaryImageUrl: card.primaryImageUrl,
                 minPrice: card.minPrice,
               }));
@@ -121,6 +123,7 @@ export function AddCompareProductModal({
                   name: p.name,
                   brandName: p.brandName,
                   categoryName: p.categoryName,
+                  categorySlug: "",
                   primaryImageUrl: p.primaryImageUrl,
                   minPrice: p.minPrice,
                 }))
@@ -226,7 +229,7 @@ export function AddCompareProductModal({
                     <button
                       type="button"
                       disabled={disabled}
-                      onClick={() => onSelect(item.slug)}
+                      onClick={() => onSelect(item)}
                       className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start transition-colors ${
                         disabled
                           ? "opacity-60 cursor-not-allowed"

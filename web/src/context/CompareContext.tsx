@@ -31,20 +31,26 @@ export interface CompareConflict {
 const FALLBACK_CATEGORY_GROUPS: Record<string, CompareCategoryGroup> = {
   phones: { groupKey: "cat:phones", groupLabel: "Phones", groupCategorySlug: "phones" },
   "flagship-phones": { groupKey: "cat:phones", groupLabel: "Phones", groupCategorySlug: "phones" },
+  "5g-flagships": { groupKey: "cat:phones", groupLabel: "Phones", groupCategorySlug: "phones" },
   smartwatches: { groupKey: "cat:smartwatches", groupLabel: "Smartwatches", groupCategorySlug: "smartwatches" },
   laptops: { groupKey: "cat:laptops", groupLabel: "Laptops", groupCategorySlug: "laptops" },
   ultrabooks: { groupKey: "cat:laptops", groupLabel: "Laptops", groupCategorySlug: "laptops" },
   "gaming-laptops": { groupKey: "cat:laptops", groupLabel: "Laptops", groupCategorySlug: "laptops" },
+  "apple-silicon": { groupKey: "cat:laptops", groupLabel: "Laptops", groupCategorySlug: "laptops" },
   tvs: { groupKey: "cat:tvs", groupLabel: "TVs", groupCategorySlug: "tvs" },
   "oled-tvs": { groupKey: "cat:tvs", groupLabel: "TVs", groupCategorySlug: "tvs" },
   "qled-tvs": { groupKey: "cat:tvs", groupLabel: "TVs", groupCategorySlug: "tvs" },
+  "65-inch-oled": { groupKey: "cat:tvs", groupLabel: "TVs", groupCategorySlug: "tvs" },
   refrigerators: { groupKey: "cat:refrigerators", groupLabel: "Refrigerators", groupCategorySlug: "refrigerators" },
+  "inverter-fridges": { groupKey: "cat:refrigerators", groupLabel: "Refrigerators", groupCategorySlug: "refrigerators" },
   microwaves: { groupKey: "cat:microwaves", groupLabel: "Microwaves", groupCategorySlug: "microwaves" },
   audio: { groupKey: "cat:audio", groupLabel: "Audio", groupCategorySlug: "audio" },
   "wireless-earbuds": { groupKey: "cat:audio", groupLabel: "Audio", groupCategorySlug: "audio" },
+  "anc-earbuds": { groupKey: "cat:audio", groupLabel: "Audio", groupCategorySlug: "audio" },
   "smart-speakers": { groupKey: "cat:audio", groupLabel: "Audio", groupCategorySlug: "audio" },
   gaming: { groupKey: "cat:gaming", groupLabel: "Gaming", groupCategorySlug: "gaming" },
   consoles: { groupKey: "cat:gaming", groupLabel: "Gaming", groupCategorySlug: "gaming" },
+  "ps5-bundles": { groupKey: "cat:gaming", groupLabel: "Gaming", groupCategorySlug: "gaming" },
   controllers: { groupKey: "cat:gaming", groupLabel: "Gaming", groupCategorySlug: "gaming" },
 };
 
@@ -82,7 +88,7 @@ interface CompareContextValue {
   isInCompare: (slug?: string | null) => boolean;
   resolveCompareGroup: (categorySlug?: string | null, fallbackName?: string) => CompareCategoryGroup;
   toggleItem: (item: CompareTrayItem) => "added" | "removed" | "conflict" | "max";
-  replaceWithItem: (item: CompareTrayItem) => void;
+  addItem: (item: CompareTrayItem) => void;
   removeItem: (slug: string) => void;
   clearAll: () => void;
   pendingConflict: CompareConflict | null;
@@ -265,12 +271,20 @@ export function CompareProvider({ children }: { children: React.ReactNode }) {
     [items, resolveCompareGroup]
   );
 
-  const replaceWithItem = useCallback((rawItem: CompareTrayItem) => {
+  const addItem = useCallback((rawItem: CompareTrayItem) => {
+    const slug = rawItem.slug.trim().toLowerCase();
+    if (!slug) return;
     const item: CompareTrayItem = {
       ...rawItem,
-      slug: rawItem.slug.trim().toLowerCase(),
+      slug,
+      imageUrl: rawItem.imageUrl ? sanitizeImageSrc(rawItem.imageUrl, "") || null : null,
     };
-    setItems([item]);
+    setItems((prev) => {
+      if (prev.some((i) => i.slug === slug) || prev.length >= MAX_COMPARE_ITEMS) {
+        return prev;
+      }
+      return [...prev, item];
+    });
     setPendingConflict(null);
     setMaxReachedWarning(false);
   }, []);
@@ -308,7 +322,7 @@ export function CompareProvider({ children }: { children: React.ReactNode }) {
       isInCompare,
       resolveCompareGroup,
       toggleItem,
-      replaceWithItem,
+      addItem,
       removeItem,
       clearAll,
       pendingConflict,
@@ -323,7 +337,7 @@ export function CompareProvider({ children }: { children: React.ReactNode }) {
       isInCompare,
       resolveCompareGroup,
       toggleItem,
-      replaceWithItem,
+      addItem,
       removeItem,
       clearAll,
       pendingConflict,

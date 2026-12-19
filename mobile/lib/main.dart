@@ -92,8 +92,9 @@ class _ZyntroShellState extends State<_ZyntroShell> {
   }
 
   Future<void> _loadCategoryCompareGroups() async {
+    final ownsClient = widget.apiClient == null;
+    final api = widget.apiClient ?? ZyntroApiClient();
     try {
-      final api = widget.apiClient ?? ZyntroApiClient();
       final tree = await api.fetchCategoryTree(widget.appState.isArabic ? 'ar' : 'en');
       final map = <String, CompareCategoryGroup>{};
       void walk(
@@ -126,6 +127,10 @@ class _ZyntroShellState extends State<_ZyntroShell> {
       }
     } catch (_) {
       // Keep deterministic fallback groups when offline.
+    } finally {
+      if (ownsClient) {
+        api.close();
+      }
     }
   }
 

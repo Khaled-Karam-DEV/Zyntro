@@ -1,5 +1,27 @@
 import 'package:flutter/material.dart';
 import '../../core/state/app_state.dart';
+import '../../data/mock_catalog.dart';
+
+Future<void> handleProductCompareToggle(
+  BuildContext context, {
+  required AppState appState,
+  required ProductModel product,
+}) {
+  final slug = product.slug;
+  if (slug == null || slug.isEmpty) return Future.value();
+  return handleCompareToggle(
+    context,
+    appState: appState,
+    item: CompareTrayItem(
+      slug: slug,
+      name: appState.isArabic ? product.titleAr : product.titleEn,
+      imageUrl: product.imageUrl,
+      categorySlug: product.categorySlug ?? '',
+      categoryName: product.categoryName ?? '',
+      priceEgp: product.priceEgp,
+    ),
+  );
+}
 
 Future<void> handleCompareToggle(
   BuildContext context, {

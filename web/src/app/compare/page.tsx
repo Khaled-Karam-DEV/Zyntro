@@ -15,7 +15,7 @@ import {
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/Button";
-import { AddCompareProductModal } from "@/components/compare/AddCompareProductModal";
+import { AddCompareProductModal, ModalCandidate } from "@/components/compare/AddCompareProductModal";
 import { useApp } from "@/context/AppContext";
 import { MAX_COMPARE_ITEMS, useCompare } from "@/context/CompareContext";
 import { ComparedProduct, ProductComparisonResponse, zyntroApi } from "@/lib/api";
@@ -41,6 +41,7 @@ function ComparePageContent() {
   const { locale, t } = useApp();
   const {
     items: trayItems,
+    addItem: addTrayItem,
     removeItem: removeTrayItem,
     clearAll: clearTray,
     resolveCompareGroup,
@@ -63,7 +64,8 @@ function ComparePageContent() {
   const slugsSignature = activeSlugs.join(",");
 
   useEffect(() => {
-    if (activeSlugs.length === 0) {
+    const slugsToFetch = slugsSignature ? slugsSignature.split(",") : [];
+    if (slugsToFetch.length === 0) {
       setData(null);
       setError(null);
       setLoading(false);
@@ -75,7 +77,7 @@ function ComparePageContent() {
     setError(null);
 
     zyntroApi
-      .compareProducts(activeSlugs, locale, { signal: controller.signal })
+      .compareProducts(slugsToFetch, locale, { signal: controller.signal })
       .then((res) => {
         if (controller.signal.aborted) return;
         const payload = res.data ?? null;
@@ -100,8 +102,7 @@ function ComparePageContent() {
       });
 
     return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slugsSignature, locale]);
+  }, [slugsSignature, locale, router, t.searchStatusUnavailable]);
 
   const updateUrlSlugs = useCallback(
     (nextSlugs: string[]) => {
@@ -126,14 +127,22 @@ function ComparePageContent() {
   );
 
   const handleAddProduct = useCallback(
-    (slug: string) => {
-      const normalized = slug.trim().toLowerCase();
+    (candidate: ModalCandidate) => {
+      const normalized = candidate.slug.trim().toLowerCase();
       if (!normalized || activeSlugs.includes(normalized) || activeSlugs.length >= MAX_COMPARE_ITEMS) {
         return;
       }
+      addTrayItem({
+        slug: normalized,
+        name: candidate.name,
+        imageUrl: candidate.primaryImageUrl,
+        categorySlug: candidate.categorySlug,
+        categoryName: candidate.categoryName,
+        priceEgp: candidate.minPrice,
+      });
       updateUrlSlugs([...activeSlugs, normalized]);
     },
-    [activeSlugs, updateUrlSlugs]
+    [activeSlugs, addTrayItem, updateUrlSlugs]
   );
 
   const handleClearAll = useCallback(() => {

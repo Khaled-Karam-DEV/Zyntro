@@ -129,6 +129,47 @@ void main() {
         CompareToggleResult.removed,
       );
       expect(state.compareItems, hasLength(3));
+
+      // Level 3 fallback slugs match their parent spec-template group
+      state.replaceCompareWith(const CompareTrayItem(
+        slug: 'galaxy-s26-5g',
+        name: 'Galaxy S26 5G',
+        categorySlug: '5g-flagships',
+        categoryName: '5G Flagships',
+      ));
+      expect(
+        state.addOrToggleCompare(const CompareTrayItem(
+          slug: 'iphone-16',
+          name: 'iPhone 16',
+          categorySlug: 'flagship-phones',
+          categoryName: 'Flagship Phones',
+        )),
+        CompareToggleResult.added,
+      );
+      expect(
+        state.addOrToggleCompare(const CompareTrayItem(
+          slug: 'lg-c4-65',
+          name: 'LG C4 65',
+          categorySlug: '65-inch-oled',
+          categoryName: '65-inch OLED',
+        )),
+        CompareToggleResult.conflict,
+      );
+      state.replaceCompareWith(const CompareTrayItem(
+        slug: 'lg-c4-65',
+        name: 'LG C4 65',
+        categorySlug: '65-inch-oled',
+        categoryName: '65-inch OLED',
+      ));
+      expect(
+        state.addOrToggleCompare(const CompareTrayItem(
+          slug: 'samsung-qn90d-65',
+          name: 'Samsung QN90D',
+          categorySlug: 'qled-tvs',
+          categoryName: 'QLED TVs',
+        )),
+        CompareToggleResult.added,
+      );
     });
   });
 
@@ -251,7 +292,11 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: ComparisonScreen(appState: state, apiClient: api),
+          home: ComparisonScreen(
+            appState: state,
+            apiClient: api,
+            initialSlugs: const ['iphone-16', 'galaxy-s26'],
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -269,6 +314,14 @@ void main() {
       expect(find.text('Screen Size'), findsOneWidget);
       expect(find.text('Stylus'), findsOneWidget);
       expect(find.text('Network'), findsNothing);
+
+      // Removing with a const initialSlugs list must not throw UnsupportedError
+      await tester.tap(find.byIcon(Icons.close_rounded).first);
+      await tester.pumpAndSettle();
+
+      // Locale toggle triggers reload without throwing
+      state.toggleLocale();
+      await tester.pumpAndSettle();
     });
   });
 }

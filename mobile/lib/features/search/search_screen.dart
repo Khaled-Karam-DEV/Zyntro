@@ -905,17 +905,10 @@ class _SearchScreenState extends State<SearchScreen> {
                         inCompare: widget.appState.isInCompare(product.slug),
                         onCompareTap: product.slug == null
                             ? null
-                            : () => handleCompareToggle(
+                            : () => handleProductCompareToggle(
                                   context,
                                   appState: widget.appState,
-                                  item: CompareTrayItem(
-                                    slug: product.slug!,
-                                    name: isAr ? product.titleAr : product.titleEn,
-                                    imageUrl: product.imageUrl,
-                                    categorySlug: product.categorySlug ?? '',
-                                    categoryName: product.categoryName ?? '',
-                                    priceEgp: product.priceEgp,
-                                  ),
+                                  product: product,
                                 ),
                         onAddToCart: () {
                           widget.appState.addToCart();
