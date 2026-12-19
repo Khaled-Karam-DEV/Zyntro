@@ -28,6 +28,7 @@ The authoritative engineering knowledge base lives in Obsidian at `C:\Users\pc\D
 4. **Implementation & Testing:** Reuse existing shared DRY helpers (`ProductProjectionSupport`, `SearchCriteriaSupport`, `SpecValidationService`, `CatalogValidationSupport`, `useCatalogSearch`, `ZyntroApiClient`), maintain bilingual EN/AR + Western digits (`0-9`) + `dir="ltr"` tech tokens, and verify with `mvn test`, `npm.cmd run lint`, `npm.cmd run build`, `flutter analyze`, and `flutter test`.
 5. **Mandatory Pre-Merge Audit Gate (STOP FOR APPROVAL):** Run the Two-Pass Practical Codebase Audit below before merging into `main`.
 6. **Merge & Push Gate (ALWAYS ASK FIRST):** **Always ask the user** before merging a phase branch into `main` or pushing any branch to `origin`.
+   - **Mandatory Pre-Commit / Pre-Push Secret & Artifact Gate:** Before **every** `git commit` or `git push`, verify zero sensitive files (`.env`, `.pem`, `.key`, `*credential*`, `*secret*`, `*.keystore`) or build noise (`tsconfig.tsbuildinfo`) are staged (`git diff --cached --name-only`), and scan staged diffs (`git diff --cached`) for secret/token patterns (`sk_`, `pk_`, `AKIA`, `ghp_`, `eyJ`, hardcoded passwords). Never push if anything sensitive matches.
 7. **Post-Phase Obsidian Knowledge Base Sync:** Whenever a phase finishes and merges, immediately:
    1. Update its `Phases\Phase XX - ....md` document.
    2. Update `CURRENT_STATE.md`.
