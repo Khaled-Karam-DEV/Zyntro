@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Banknote, CheckCircle2, MapPin, Store, Truck, AlertTriangle } from "lucide-react";
+import { Banknote, CheckCircle2, CreditCard, CalendarClock, MapPin, Store, Truck, AlertTriangle } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/Button";
@@ -14,11 +14,13 @@ import {
   ApiClientError,
   DeliveryBranch,
   FulfillmentType,
+  InstallmentPlanDto,
+  PaymentMethod,
   UserAddress,
   extractErrorMessage,
   zyntroApi,
 } from "@/lib/api";
-import { formatPrice } from "@/lib/format";
+import { formatNumber, formatPrice, sanitizeHref } from "@/lib/format";
 
 function createIdempotencyKey(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -39,6 +41,10 @@ export default function CheckoutPage() {
 
   const [branches, setBranches] = useState<DeliveryBranch[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("COD");
+  const [installmentPlans, setInstallmentPlans] = useState<InstallmentPlanDto[]>([]);
+  const [selectedPlanCode, setSelectedPlanCode] = useState<string | null>(null);
+  const [loadingPlans, setLoadingPlans] = useState(false);
   const [notes, setNotes] = useState("");
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,6 +86,40 @@ export default function CheckoutPage() {
       pickupBranchId: fulfillmentType === "STORE_PICKUP" ? selectedBranchId : null,
     });
   }, [authReady, user, fulfillmentType, activeZoneId, selectedBranchId, refreshCart]);
+
+  const grandTotal = cart?.grandTotal ?? 0;
+
+  useEffect(() => {
+    if (paymentMethod !== "INSTALLMENT" || grandTotal <= 0) {
+      return;
+    }
+    const controller = new AbortController();
+    setLoadingPlans(true);
+    zyntroApi
+      .calculateInstallments(grandTotal, locale, { signal: controller.signal })
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        const plans = res.data?.plans ?? [];
+        setInstallmentPlans(plans);
+        setSelectedPlanCode((prev) =>
+          prev && plans.some((p) => p.planCode === prev)
+            ? prev
+            : (plans[0]?.planCode ?? null)
+        );
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setInstallmentPlans([]);
+          setSelectedPlanCode(null);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoadingPlans(false);
+        }
+      });
+    return () => controller.abort();
+  }, [paymentMethod, grandTotal, locale]);
 
   if (!authReady) {
     return (
@@ -128,6 +168,10 @@ export default function CheckoutPage() {
       setError(locale === "ar" ? "يرجى اختيار فرع للاستلام." : "Please select a store pickup branch.");
       return;
     }
+    if (paymentMethod === "INSTALLMENT" && !selectedPlanCode) {
+      setError(t.checkoutSelectPlanError);
+      return;
+    }
 
     setPlacing(true);
     try {
@@ -136,10 +180,12 @@ export default function CheckoutPage() {
           fulfillmentType,
           addressId: fulfillmentType === "HOME_DELIVERY" ? selectedAddressId : null,
           pickupBranchId: fulfillmentType === "STORE_PICKUP" ? selectedBranchId : null,
-          paymentMethod: "COD",
+          paymentMethod,
+          installmentPlanCode: paymentMethod === "INSTALLMENT" ? selectedPlanCode : null,
           couponCode: cart.couponCode,
           expectedGrandTotal: cart.grandTotal,
           notes: notes.trim() || null,
+          clientPlatform: "WEB",
         },
         idempotencyKeyRef.current,
         locale
@@ -147,6 +193,18 @@ export default function CheckoutPage() {
       if (res.data) {
         idempotencyKeyRef.current = createIdempotencyKey();
         await refreshCart();
+        const rawCheckoutUrl = res.data.activePaymentSession?.checkoutUrl;
+        if (paymentMethod !== "COD" && rawCheckoutUrl) {
+          const safeUrl = sanitizeHref(rawCheckoutUrl, "");
+          if (safeUrl.startsWith("/payments/")) {
+            router.push(safeUrl);
+            return;
+          }
+          if (safeUrl.startsWith("https://") || (process.env.NODE_ENV !== "production" && safeUrl.startsWith("http://"))) {
+            window.location.assign(safeUrl);
+            return;
+          }
+        }
         router.push(`/account/orders/${encodeURIComponent(res.data.id)}?placed=1`);
       }
     } catch (err) {
@@ -331,16 +389,110 @@ export default function CheckoutPage() {
                 </section>
               )}
 
-              {/* Payment Method (COD) */}
-              <section className="rounded-[16px] bg-[var(--bg-surface)] p-5">
-                <h2 className="mb-3 text-base font-bold">{t.checkoutPaymentMethod}</h2>
-                <div className="flex items-start gap-3 rounded-[12px] bg-[var(--bg-raised)] p-4 ring-2 ring-[var(--accent)]">
-                  <Banknote className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent)]" />
-                  <div>
-                    <p className="text-sm font-semibold">{t.checkoutCodTitle}</p>
-                    <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{t.checkoutCodDesc}</p>
-                  </div>
+              {/* Payment Method (COD / Card / Installments) */}
+              <section className="space-y-3 rounded-[16px] bg-[var(--bg-surface)] p-5">
+                <h2 className="text-base font-bold">{t.checkoutPaymentMethod}</h2>
+
+                <div className="space-y-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod("COD")}
+                    className={`flex w-full items-start gap-3 rounded-[12px] p-4 text-start transition-colors cursor-pointer ${
+                      paymentMethod === "COD"
+                        ? "bg-[var(--bg-raised)] ring-2 ring-[var(--accent)]"
+                        : "bg-[var(--bg-canvas)]"
+                    }`}
+                  >
+                    <Banknote className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent)]" />
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold">{t.checkoutCodTitle}</p>
+                      <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{t.checkoutCodDesc}</p>
+                    </div>
+                    {paymentMethod === "COD" && (
+                      <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--accent)]" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod("CARD")}
+                    className={`flex w-full items-start gap-3 rounded-[12px] p-4 text-start transition-colors cursor-pointer ${
+                      paymentMethod === "CARD"
+                        ? "bg-[var(--bg-raised)] ring-2 ring-[var(--accent)]"
+                        : "bg-[var(--bg-canvas)]"
+                    }`}
+                  >
+                    <CreditCard className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent)]" />
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold">{t.checkoutCardTitle}</p>
+                      <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{t.checkoutCardDesc}</p>
+                    </div>
+                    {paymentMethod === "CARD" && (
+                      <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--accent)]" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod("INSTALLMENT")}
+                    className={`flex w-full items-start gap-3 rounded-[12px] p-4 text-start transition-colors cursor-pointer ${
+                      paymentMethod === "INSTALLMENT"
+                        ? "bg-[var(--bg-raised)] ring-2 ring-[var(--accent)]"
+                        : "bg-[var(--bg-canvas)]"
+                    }`}
+                  >
+                    <CalendarClock className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent)]" />
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold">{t.checkoutInstallmentTitle}</p>
+                      <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{t.checkoutInstallmentDesc}</p>
+                    </div>
+                    {paymentMethod === "INSTALLMENT" && (
+                      <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--accent)]" />
+                    )}
+                  </button>
                 </div>
+
+                {paymentMethod === "INSTALLMENT" && (
+                  <div className="rounded-[12px] bg-[var(--bg-raised)] p-4 space-y-2.5">
+                    <p className="text-xs font-bold text-[var(--text-primary)]">{t.checkoutSelectPlan}</p>
+                    {loadingPlans ? (
+                      <p className="text-xs text-[var(--text-secondary)]">...</p>
+                    ) : installmentPlans.length === 0 ? (
+                      <p className="text-xs text-[var(--negative)]">{t.checkoutNoEligiblePlans}</p>
+                    ) : (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 max-h-64 overflow-y-auto pe-1">
+                        {installmentPlans.map((plan) => {
+                          const active = plan.planCode === selectedPlanCode;
+                          return (
+                            <button
+                              key={plan.planCode}
+                              type="button"
+                              onClick={() => setSelectedPlanCode(plan.planCode)}
+                              className={`flex items-center justify-between gap-2 rounded-[10px] p-3 text-start text-xs cursor-pointer transition-colors ${
+                                active
+                                  ? "bg-[var(--bg-surface)] ring-2 ring-[var(--accent)]"
+                                  : "bg-[var(--bg-canvas)]"
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <p className="font-bold truncate">{plan.providerName}</p>
+                                <p className="font-mono-tabular text-[11px] text-[var(--text-muted)]" dir="ltr">
+                                  {plan.tenureMonths}m ·{" "}
+                                  {plan.zeroInterest
+                                    ? t.installmentZeroBadge
+                                    : `${formatNumber(plan.annualInterestRate, 1)}% APR`}
+                                </p>
+                              </div>
+                              <span className="font-mono-tabular shrink-0 font-bold text-[var(--accent)]" dir="ltr">
+                                {formatNumber(plan.monthlyAmount, 2)} {t.installmentPerMonth}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
               </section>
 
               {/* Notes */}

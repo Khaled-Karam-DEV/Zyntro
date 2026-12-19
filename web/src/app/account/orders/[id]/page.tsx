@@ -2,17 +2,19 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
-import { CheckCircle2, MapPin, Store, Clock } from "lucide-react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { CheckCircle2, CreditCard, MapPin, Store, Clock } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/Button";
 import { useApp } from "@/context/AppContext";
 import { OrderDetailDto, extractErrorMessage, zyntroApi } from "@/lib/api";
-import { formatPrice, sanitizeImageSrc } from "@/lib/format";
+import { formatNumber, formatPrice, sanitizeHref, sanitizeImageSrc } from "@/lib/format";
+import { useReservationCountdown } from "@/components/payment/useReservationCountdown";
 
 export default function OrderDetailPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const justPlaced = searchParams.get("placed") === "1";
   const { t, locale, user, authReady } = useApp();
@@ -20,8 +22,13 @@ export default function OrderDetailPage() {
   const [order, setOrder] = useState<OrderDetailDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  const countdown = useReservationCountdown(
+    order?.status === "AWAITING_PAYMENT" ? order.reservationExpiresAt : null
+  );
 
   useEffect(() => {
     if (!authReady || !user || !params?.id) return;
@@ -44,6 +51,32 @@ export default function OrderDetailPage() {
       setError(extractErrorMessage(err, "Unable to cancel order."));
     } finally {
       setCancelling(false);
+    }
+  };
+
+  const handlePayNow = async () => {
+    if (!order || paying) return;
+    setPaying(true);
+    setError(null);
+    try {
+      const res = await zyntroApi.payOrder(order.id, locale, "WEB");
+      const rawUrl = res.data?.activePaymentSession?.checkoutUrl;
+      if (rawUrl) {
+        const safeUrl = sanitizeHref(rawUrl, "");
+        if (safeUrl.startsWith("/payments/")) {
+          router.push(safeUrl);
+          return;
+        }
+        if (safeUrl.startsWith("https://") || (process.env.NODE_ENV !== "production" && safeUrl.startsWith("http://"))) {
+          window.location.assign(safeUrl);
+          return;
+        }
+      }
+      setError("Payment session URL is unavailable.");
+    } catch (err) {
+      setError(extractErrorMessage(err, "Unable to initiate payment."));
+    } finally {
+      setPaying(false);
     }
   };
 
@@ -89,10 +122,37 @@ export default function OrderDetailPage() {
                       {order.orderNumber}
                     </h1>
                   </div>
-                  <span className="rounded-full bg-[var(--accent)] px-3 py-1 text-xs font-bold text-white">
-                    {order.status.replace(/_/g, " ")}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-[var(--bg-raised)] px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
+                      {order.paymentMethod} · {order.paymentStatus.replace(/_/g, " ")}
+                    </span>
+                    <span className="rounded-full bg-[var(--accent)] px-3 py-1 text-xs font-bold text-white">
+                      {order.status.replace(/_/g, " ")}
+                    </span>
+                  </div>
                 </div>
+                {order.paymentProvider && (
+                  <p className="mt-2 text-xs text-[var(--text-muted)]">
+                    {t.orderPaymentProviderLabel}: <span dir="ltr">{order.paymentProvider}</span>
+                  </p>
+                )}
+                {order.status === "AWAITING_PAYMENT" && order.reservationExpiresAt && (
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-[var(--bg-raised)] p-3.5 text-xs">
+                    <div className="flex items-center gap-2">
+                      <Clock className="h-4 w-4 text-[var(--accent)]" />
+                      <span>{countdown.expired ? t.sandboxExpired : t.orderReservationExpiresIn}</span>
+                      <span className="font-mono-tabular font-bold" dir="ltr">
+                        {countdown.formatted}
+                      </span>
+                    </div>
+                    {!countdown.expired && (
+                      <Button size="sm" disabled={paying} onClick={() => void handlePayNow()}>
+                        <CreditCard className="h-3.5 w-3.5" />
+                        {t.orderPayNowBtn}
+                      </Button>
+                    )}
+                  </div>
+                )}
                 {order.estimatedDeliveryText && (
                   <p className="mt-3 text-xs text-[var(--text-secondary)]">{order.estimatedDeliveryText}</p>
                 )}
@@ -121,6 +181,11 @@ export default function OrderDetailPage() {
                           <p className="text-[11px] text-[var(--text-muted)]" dir="ltr">
                             SKU: {item.sku} · Qty: {item.quantity}
                           </p>
+                          {item.sellerName && (
+                            <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                              {t.sellerSoldBy}: {item.sellerName}
+                            </p>
+                          )}
                         </div>
                         <p className="font-mono-tabular shrink-0 text-sm font-bold" dir="ltr">
                           {formatPrice(item.lineTotal)} {t.currency}
@@ -213,6 +278,38 @@ export default function OrderDetailPage() {
                   </span>
                 </div>
               </section>
+
+              {order.installmentPlan && (
+                <section className="space-y-2 rounded-[16px] bg-[var(--bg-surface)] p-5 text-xs">
+                  <h2 className="text-sm font-bold">{t.orderInstallmentSummaryTitle}</h2>
+                  <div className="flex justify-between">
+                    <span className="text-[var(--text-secondary)]">
+                      {order.installmentPlan.providerName} ({order.installmentPlan.tenureMonths}m)
+                    </span>
+                    <span className="font-mono-tabular font-bold text-[var(--accent)]" dir="ltr">
+                      {formatNumber(order.installmentPlan.monthlyAmount, 2)} {t.installmentPerMonth}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-[var(--text-secondary)]">
+                    <span>{t.installmentDownPayment}</span>
+                    <span className="font-mono-tabular" dir="ltr">
+                      {formatNumber(order.installmentPlan.downPayment, 2)} {order.currency}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-[var(--text-secondary)]">
+                    <span>{t.installmentAdminFee}</span>
+                    <span className="font-mono-tabular" dir="ltr">
+                      {formatNumber(order.installmentPlan.adminFee, 2)} {order.currency}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-[var(--text-secondary)]">
+                    <span>{t.installmentTotalPayable}</span>
+                    <span className="font-mono-tabular font-semibold text-[var(--text-primary)]" dir="ltr">
+                      {formatNumber(order.installmentPlan.totalPayable, 2)} {order.currency}
+                    </span>
+                  </div>
+                </section>
+              )}
 
               {order.cancellable && (
                 <section className="space-y-2.5 rounded-[16px] bg-[var(--bg-surface)] p-5">
