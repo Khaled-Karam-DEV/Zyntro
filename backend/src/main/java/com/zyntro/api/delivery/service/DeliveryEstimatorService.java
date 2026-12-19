@@ -9,8 +9,10 @@ import com.zyntro.api.catalog.repository.CategoryRepository;
 import com.zyntro.api.common.exception.AppException;
 import com.zyntro.api.delivery.cache.DeliveryCacheService;
 import com.zyntro.api.delivery.domain.DeliveryZone;
+import com.zyntro.api.delivery.domain.FulfillmentType;
 import com.zyntro.api.delivery.domain.Governorate;
 import com.zyntro.api.delivery.domain.PickupStatus;
+import com.zyntro.api.delivery.domain.StoreBranch;
 import com.zyntro.api.delivery.dto.DeliveryDtos.DeliveryEstimateDto;
 import com.zyntro.api.delivery.dto.DeliveryDtos.DeliveryZoneDto;
 import com.zyntro.api.delivery.dto.DeliveryDtos.DeliveryZonesResponseDto;
@@ -103,6 +105,216 @@ public class DeliveryEstimatorService {
             ProductVariant variant,
             boolean heavyAppliance
     ) {
+    }
+
+    public record CartShippingItem(boolean heavyAppliance) {
+    }
+
+    public record CartDeliveryEstimate(
+            FulfillmentType fulfillmentType,
+            DeliveryZoneDto zone,
+            UUID pickupBranchId,
+            String pickupBranchCode,
+            String pickupBranchName,
+            String pickupBranchAddress,
+            boolean hasHeavyAppliance,
+            boolean deliveryAvailable,
+            String unavailableReason,
+            BigDecimal shippingFee,
+            boolean freeShipping,
+            BigDecimal amountForFreeShipping,
+            String estimatedWindowText,
+            LocalDate earliestDate,
+            LocalDate latestDate
+    ) {
+    }
+
+    @Transactional(readOnly = true)
+    public CartDeliveryEstimate estimateCartDelivery(
+            UUID zoneId,
+            UUID pickupBranchId,
+            FulfillmentType fulfillmentType,
+            List<CartShippingItem> items,
+            BigDecimal discountedSubtotal,
+            String rawLocale
+    ) {
+        String locale = CatalogValidationSupport.normalizeLocale(rawLocale);
+        boolean arabic = "ar".equals(locale);
+        FulfillmentType effectiveType = fulfillmentType == null ? FulfillmentType.HOME_DELIVERY : fulfillmentType;
+        boolean hasHeavy = items != null && items.stream().anyMatch(CartShippingItem::heavyAppliance);
+        BigDecimal safeSubtotal = scaleMoney(discountedSubtotal);
+
+        if (effectiveType == FulfillmentType.STORE_PICKUP) {
+            if (pickupBranchId == null) {
+                return new CartDeliveryEstimate(
+                        FulfillmentType.STORE_PICKUP,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        hasHeavy,
+                        true,
+                        null,
+                        ZERO_MONEY,
+                        true,
+                        ZERO_MONEY,
+                        arabic ? "جاهز للاستلام من الفرع (مجاناً)" : "Store Pickup (Free)",
+                        null,
+                        null
+                );
+            }
+            StoreBranch branch = storeBranchRepository.findById(pickupBranchId)
+                    .filter(StoreBranch::isActive)
+                    .orElseThrow(() -> new AppException(
+                            "PICKUP_BRANCH_NOT_FOUND",
+                            "Selected store pickup branch was not found.",
+                            HttpStatus.NOT_FOUND
+                    ));
+            boolean available = !hasHeavy || branch.isHeavyPickupEnabled();
+            String reason = available ? null : (arabic
+                    ? "هذا الفرع لا يدعم استلام الأجهزة الكبيرة. اختر فرعاً آخر."
+                    : "This branch does not support heavy appliance pickup. Please choose another branch.");
+            String branchName = arabic
+                    ? CatalogValidationSupport.fallbackText(branch.getNameAr(), branch.getNameEn())
+                    : branch.getNameEn();
+            String branchAddress = arabic
+                    ? CatalogValidationSupport.fallbackText(branch.getAddressAr(), branch.getAddressEn())
+                    : branch.getAddressEn();
+            return new CartDeliveryEstimate(
+                    FulfillmentType.STORE_PICKUP,
+                    null,
+                    branch.getId(),
+                    branch.getCode(),
+                    branchName,
+                    branchAddress,
+                    hasHeavy,
+                    available,
+                    reason,
+                    ZERO_MONEY,
+                    true,
+                    ZERO_MONEY,
+                    available
+                            ? (arabic ? "جاهز للاستلام خلال ساعتين إلى يومين عمل" : "Ready for pickup in 2 hours – 2 business days")
+                            : null,
+                    null,
+                    null
+            );
+        }
+
+        if (zoneId == null) {
+            return new CartDeliveryEstimate(
+                    FulfillmentType.HOME_DELIVERY,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    hasHeavy,
+                    false,
+                    arabic ? "اختر منطقة التوصيل لحساب رسوم الشحن." : "Select a delivery zone to calculate shipping.",
+                    null,
+                    false,
+                    null,
+                    null,
+                    null,
+                    null
+            );
+        }
+
+        DeliveryZone zoneEntity = deliveryZoneRepository.findActiveByIdWithGovernorate(zoneId)
+                .orElseThrow(() -> new AppException(
+                        "DELIVERY_ZONE_NOT_FOUND",
+                        "Selected delivery zone was not found.",
+                        HttpStatus.NOT_FOUND
+                ));
+        DeliveryZoneDto zone = toZoneDto(zoneEntity, arabic);
+
+        if (!zone.homeDeliverySupported()) {
+            return new CartDeliveryEstimate(
+                    FulfillmentType.HOME_DELIVERY, zone, null, null, null, null,
+                    hasHeavy, false,
+                    arabic
+                            ? "التوصيل المنزلي غير متاح لهذه المنطقة — يمكنك الاستلام من الفرع."
+                            : "Home delivery is not available to this area — Store Pickup is available.",
+                    null, false, null, null, null, null
+            );
+        }
+        if (hasHeavy && !zone.heavyDeliverySupported()) {
+            return new CartDeliveryEstimate(
+                    FulfillmentType.HOME_DELIVERY, zone, null, null, null, null,
+                    true, false,
+                    arabic
+                            ? "شحن الأجهزة الكبيرة غير متاح لهذه المنطقة — يمكنك الاستلام من الفرع."
+                            : "Heavy appliance delivery is not available to this remote area — Store Pickup is available.",
+                    null, false, null, null, null, null
+            );
+        }
+
+        BigDecimal baseFee = scaleMoney(zone.baseShippingFee());
+        BigDecimal heavySurcharge = hasHeavy ? scaleMoney(zone.heavyApplianceSurcharge()) : ZERO_MONEY;
+        BigDecimal threshold = zone.freeShippingThreshold() != null ? scaleMoney(zone.freeShippingThreshold()) : null;
+        BigDecimal shippingFee;
+        boolean freeShipping = false;
+        BigDecimal amountForFree = null;
+
+        if (hasHeavy) {
+            // Heavy-appliance surcharge is charged once per order when any cart item is heavy.
+            shippingFee = baseFee.add(heavySurcharge).setScale(2, RoundingMode.HALF_UP);
+        } else if (threshold != null && safeSubtotal.compareTo(threshold) >= 0) {
+            shippingFee = ZERO_MONEY;
+            freeShipping = true;
+            amountForFree = ZERO_MONEY;
+        } else {
+            shippingFee = baseFee;
+            if (threshold != null) {
+                amountForFree = threshold.subtract(safeSubtotal).max(ZERO_MONEY).setScale(2, RoundingMode.HALF_UP);
+            }
+        }
+
+        int extraDays = hasHeavy ? Math.max(0, zone.heavyExtraDays()) : 0;
+        EtaWindow eta = DeliveryCalendarSupport.computeEtaWindow(
+                deliveryClock,
+                zone.minEtaDays() + extraDays,
+                zone.maxEtaDays() + extraDays,
+                arabic
+        );
+        return new CartDeliveryEstimate(
+                FulfillmentType.HOME_DELIVERY,
+                zone,
+                null,
+                null,
+                null,
+                null,
+                hasHeavy,
+                true,
+                null,
+                shippingFee,
+                freeShipping,
+                amountForFree,
+                eta.formattedWindow(),
+                eta.earliestDate(),
+                eta.latestDate()
+        );
+    }
+
+    public boolean isHeavyAppliance(
+            ProductDocument product,
+            CategoryDocument leafCategory,
+            Map<String, CategoryDocument> categoryMap
+    ) {
+        return evaluateHeavyAppliance(product, leafCategory, categoryMap);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CachedBranch> listActiveBranches(String rawLocale) {
+        String locale = CatalogValidationSupport.normalizeLocale(rawLocale);
+        boolean arabic = "ar".equals(locale);
+        return deliveryCacheService.getOrLoad(
+                "branches:" + locale,
+                BRANCHES_TYPE,
+                () -> loadBranchesFromDb(arabic)
+        );
     }
 
     @Transactional(readOnly = true)
@@ -481,7 +693,7 @@ public class DeliveryEstimatorService {
         return new ResolvedProductVariant(product, selected, heavy);
     }
 
-    private boolean isHeavyAppliance(
+    private boolean evaluateHeavyAppliance(
             ProductDocument product,
             CategoryDocument leafCategory,
             Map<String, CategoryDocument> categoryMap

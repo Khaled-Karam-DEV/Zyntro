@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 
 class UserSession {
@@ -108,6 +109,39 @@ class AppState extends ChangeNotifier {
   Map<String, CompareCategoryGroup> _categoryCompareGroups = const {};
   DeliveryZoneSelection? _deliveryZone;
   UserSession? _session;
+  final Set<String> _wishlistProductIds = <String>{};
+  String? _guestCartToken;
+
+  String get guestCartToken {
+    return _guestCartToken ??= _generateUuidV4();
+  }
+
+  static String _generateUuidV4() {
+    final rng = Random.secure();
+    final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
+
+  Set<String> get wishlistProductIds => Set.unmodifiable(_wishlistProductIds);
+
+  bool isWishlisted(String productId) => _wishlistProductIds.contains(productId);
+
+  void setWishlistProductIds(Iterable<String> ids) {
+    _wishlistProductIds
+      ..clear()
+      ..addAll(ids);
+    notifyListeners();
+  }
+
+  void setCartCount(int count) {
+    final safe = count < 0 ? 0 : count;
+    if (_cartCount == safe) return;
+    _cartCount = safe;
+    notifyListeners();
+  }
 
   ThemeMode get themeMode => _themeMode;
   bool get isDark => _themeMode == ThemeMode.dark;

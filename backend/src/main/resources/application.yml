@@ -109,6 +109,18 @@ zyntro:
   delivery:
     cache:
       ttl-seconds: 1800
+  inventory:
+    lock-ttl-seconds: ${ZYNTRO_INVENTORY_LOCK_TTL_SECONDS:10}
+    bootstrap-enabled: ${ZYNTRO_INVENTORY_BOOTSTRAP_ENABLED:true}
+  cart:
+    user-ttl-days: ${ZYNTRO_CART_USER_TTL_DAYS:30}
+    guest-ttl-days: ${ZYNTRO_CART_GUEST_TTL_DAYS:14}
+    max-items: ${ZYNTRO_CART_MAX_ITEMS:25}
+    max-qty-per-sku: ${ZYNTRO_CART_MAX_QTY_PER_SKU:10}
+  checkout:
+    cod:
+      require-verified-phone: ${ZYNTRO_COD_REQUIRE_VERIFIED_PHONE:false}
+      max-order-total: ${ZYNTRO_COD_MAX_ORDER_TOTAL:150000.00}
   media:
     endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
     public-base-url: ${MINIO_PUBLIC_BASE_URL:http://localhost:9000}

@@ -716,6 +716,178 @@ export interface ProductComparisonResponse {
   resolvedRedirects: Record<string, string>;
 }
 
+export type FulfillmentType = "HOME_DELIVERY" | "STORE_PICKUP";
+export type PaymentMethod = "COD" | "CARD" | "INSTALLMENT";
+export type PaymentStatus = "PENDING" | "PAID" | "FAILED" | "REFUNDED";
+export type OrderStatus =
+  | "PENDING_CONFIRMATION"
+  | "CONFIRMED"
+  | "PROCESSING"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "CANCELLED";
+
+export interface CartItemDto {
+  productId: string;
+  productSlug: string;
+  sku: string;
+  title: string;
+  variantLabel: string | null;
+  imageUrl: string | null;
+  brandName: string;
+  brandSlug: string;
+  categorySlug: string;
+  unitPrice: number;
+  compareAtPrice: number | null;
+  quantity: number;
+  availableQty: number;
+  lineTotal: number;
+  inStock: boolean;
+  available: boolean;
+  heavyAppliance: boolean;
+}
+
+export interface CartWarningDto {
+  code: string;
+  sku: string | null;
+  message: string;
+}
+
+export interface CartPayload {
+  items: CartItemDto[];
+  itemCount: number;
+  totalQuantity: number;
+  subtotal: number;
+  couponCode: string | null;
+  couponDescription: string | null;
+  discountTotal: number;
+  fulfillmentType: FulfillmentType;
+  shippingFee: number;
+  freeShipping: boolean;
+  amountForFreeShipping: number | null;
+  grandTotal: number;
+  hasHeavyAppliance: boolean;
+  deliveryAvailable: boolean;
+  deliveryUnavailableReason: string | null;
+  estimatedDeliveryText: string | null;
+  warnings: CartWarningDto[];
+}
+
+export interface WishlistItemDto {
+  id: string;
+  productId: string;
+  productSlug: string;
+  sku: string;
+  title: string;
+  brandName: string;
+  imageUrl: string | null;
+  price: number;
+  compareAtPrice: number | null;
+  availableQty: number;
+  inStock: boolean;
+  addedAt: string;
+}
+
+export interface UserAddressRequest {
+  label: string;
+  recipientName: string;
+  phone: string;
+  governorate: string;
+  governorateCode?: string | null;
+  zoneId?: string | null;
+  city: string;
+  area?: string | null;
+  streetAddress: string;
+  buildingFloorApt?: string | null;
+  isDefault?: boolean;
+}
+
+export interface OrderItemDto {
+  id: string;
+  productId: string;
+  productSlug: string;
+  sku: string;
+  title: string;
+  variantLabel: string | null;
+  imageUrl: string | null;
+  unitPrice: number;
+  quantity: number;
+  lineTotal: number;
+  heavyAppliance: boolean;
+}
+
+export interface OrderStatusHistoryDto {
+  fromStatus: OrderStatus | null;
+  toStatus: OrderStatus;
+  note: string | null;
+  changedByRole: string | null;
+  createdAt: string;
+}
+
+export interface OrderSummaryDto {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus;
+  fulfillmentType: FulfillmentType;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  grandTotal: number;
+  currency: string;
+  itemCount: number;
+  firstItemTitle: string;
+  firstItemImage: string | null;
+  placedAt: string;
+}
+
+export interface OrderDetailDto {
+  id: string;
+  orderNumber: string;
+  userId: string;
+  status: OrderStatus;
+  fulfillmentType: FulfillmentType;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  subtotal: number;
+  discountTotal: number;
+  shippingFee: number;
+  grandTotal: number;
+  currency: string;
+  couponCode: string | null;
+  hasHeavyAppliance: boolean;
+  estimatedDeliveryText: string | null;
+  recipientName: string | null;
+  recipientPhone: string | null;
+  shippingGovernorateCode: string | null;
+  shippingGovernorate: string | null;
+  shippingZoneId: string | null;
+  shippingCity: string | null;
+  shippingArea: string | null;
+  shippingStreetAddress: string | null;
+  shippingBuildingApt: string | null;
+  pickupBranchId: string | null;
+  pickupBranchCode: string | null;
+  pickupBranchName: string | null;
+  pickupBranchAddress: string | null;
+  notes: string | null;
+  cancellationReason: string | null;
+  placedAt: string;
+  deliveredAt: string | null;
+  cancelledAt: string | null;
+  cancellable: boolean;
+  items: OrderItemDto[];
+  history: OrderStatusHistoryDto[];
+}
+
+export interface CheckoutPayload {
+  fulfillmentType: FulfillmentType;
+  addressId?: string | null;
+  pickupBranchId?: string | null;
+  paymentMethod: PaymentMethod;
+  couponCode?: string | null;
+  expectedGrandTotal: number;
+  notes?: string | null;
+}
+
 export interface UserAddress {
   id: string;
   label: string;
@@ -731,6 +903,23 @@ export interface UserAddress {
   latitude?: number | null;
   longitude?: number | null;
   isDefault: boolean;
+}
+
+export interface DeliveryBranch {
+  id: string;
+  code: string;
+  governorateCode: string;
+  governorateName: string;
+  region: string;
+  zoneId: string;
+  address: string;
+  name: string;
+  phone: string;
+  workingHours: string;
+  latitude: number;
+  longitude: number;
+  heavyPickupEnabled: boolean;
+  sortOrder: number;
 }
 
 export interface DeliveryZone {
@@ -1416,6 +1605,152 @@ export const zyntroApi = {
     request<UserAddress[]>("/api/v1/users/me/addresses", {
       signal: options?.signal,
     }),
+
+  createAddress: (body: UserAddressRequest) =>
+    request<UserAddress>("/api/v1/users/me/addresses", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  updateAddress: (id: string, body: UserAddressRequest) =>
+    request<UserAddress>(`/api/v1/users/me/addresses/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+
+  deleteAddress: (id: string) =>
+    request<null>(`/api/v1/users/me/addresses/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+
+  setDefaultAddress: (id: string) =>
+    request<UserAddress>(`/api/v1/users/me/addresses/${encodeURIComponent(id)}/default`, {
+      method: "PATCH",
+    }),
+
+  getCart: (
+    params: {
+      locale: string;
+      zoneId?: string | null;
+      pickupBranchId?: string | null;
+      fulfillmentType?: FulfillmentType;
+    },
+    options?: { signal?: AbortSignal }
+  ) => {
+    const qs = new URLSearchParams({ locale: params.locale });
+    if (params.zoneId) qs.set("zoneId", params.zoneId);
+    if (params.pickupBranchId) qs.set("pickupBranchId", params.pickupBranchId);
+    if (params.fulfillmentType) qs.set("fulfillmentType", params.fulfillmentType);
+    return request<CartPayload>(`/api/v1/cart?${qs.toString()}`, {
+      signal: options?.signal,
+    });
+  },
+
+  addCartItem: (sku: string, quantity: number, locale: string) =>
+    request<CartPayload>(`/api/v1/cart/items?locale=${encodeURIComponent(locale)}`, {
+      method: "POST",
+      body: JSON.stringify({ sku, quantity }),
+    }),
+
+  updateCartItem: (sku: string, quantity: number, locale: string) =>
+    request<CartPayload>(
+      `/api/v1/cart/items/${encodeURIComponent(sku)}?locale=${encodeURIComponent(locale)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ quantity }),
+      }
+    ),
+
+  removeCartItem: (sku: string, locale: string) =>
+    request<CartPayload>(
+      `/api/v1/cart/items/${encodeURIComponent(sku)}?locale=${encodeURIComponent(locale)}`,
+      {
+        method: "DELETE",
+      }
+    ),
+
+  clearCart: (locale: string) =>
+    request<CartPayload>(`/api/v1/cart?locale=${encodeURIComponent(locale)}`, {
+      method: "DELETE",
+    }),
+
+  applyCartCoupon: (code: string, locale: string) =>
+    request<CartPayload>(`/api/v1/cart/coupon?locale=${encodeURIComponent(locale)}`, {
+      method: "POST",
+      body: JSON.stringify({ code }),
+    }),
+
+  removeCartCoupon: (locale: string) =>
+    request<CartPayload>(`/api/v1/cart/coupon?locale=${encodeURIComponent(locale)}`, {
+      method: "DELETE",
+    }),
+
+  mergeGuestCart: (locale: string) =>
+    request<CartPayload>(`/api/v1/cart/merge?locale=${encodeURIComponent(locale)}`, {
+      method: "POST",
+    }),
+
+  listWishlist: (locale: string, options?: { signal?: AbortSignal }) =>
+    request<WishlistItemDto[]>(`/api/v1/wishlist?locale=${encodeURIComponent(locale)}`, {
+      signal: options?.signal,
+    }),
+
+  addWishlistItem: (productId: string, sku: string | null | undefined, locale: string) =>
+    request<WishlistItemDto>(
+      `/api/v1/wishlist/${encodeURIComponent(productId)}?locale=${encodeURIComponent(locale)}`,
+      {
+        method: "POST",
+        body: JSON.stringify({ sku: sku ?? null }),
+      }
+    ),
+
+  removeWishlistItem: (productId: string) =>
+    request<null>(`/api/v1/wishlist/${encodeURIComponent(productId)}`, {
+      method: "DELETE",
+    }),
+
+  moveWishlistToCart: (productId: string, locale: string) =>
+    request<CartPayload>(
+      `/api/v1/wishlist/${encodeURIComponent(productId)}/move-to-cart?locale=${encodeURIComponent(locale)}`,
+      {
+        method: "POST",
+      }
+    ),
+
+  checkoutOrder: (payload: CheckoutPayload, idempotencyKey: string, locale: string) =>
+    request<OrderDetailDto>(`/api/v1/orders/checkout?locale=${encodeURIComponent(locale)}`, {
+      method: "POST",
+      headers: { "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify(payload),
+    }),
+
+  listMyOrders: (page: number, size: number, locale: string, options?: { signal?: AbortSignal }) =>
+    request<PagedResponse<OrderSummaryDto>>(
+      `/api/v1/orders?page=${page}&size=${size}&locale=${encodeURIComponent(locale)}`,
+      { signal: options?.signal }
+    ),
+
+  getMyOrder: (id: string, locale: string, options?: { signal?: AbortSignal }) =>
+    request<OrderDetailDto>(
+      `/api/v1/orders/${encodeURIComponent(id)}?locale=${encodeURIComponent(locale)}`,
+      { signal: options?.signal }
+    ),
+
+  cancelMyOrder: (id: string, reason: string | undefined, locale: string) =>
+    request<OrderDetailDto>(
+      `/api/v1/orders/${encodeURIComponent(id)}/cancel?locale=${encodeURIComponent(locale)}`,
+      {
+        method: "POST",
+        body: JSON.stringify({ reason: reason ?? null }),
+      }
+    ),
+
+  getDeliveryBranches: (locale: string, options?: { signal?: AbortSignal }) => {
+    const qs = new URLSearchParams({ locale });
+    return request<DeliveryBranch[]>(`/api/v1/delivery/branches?${qs.toString()}`, {
+      signal: options?.signal,
+    });
+  },
 
   getDeliveryZones: (locale: string, options?: { signal?: AbortSignal }) => {
     const qs = new URLSearchParams({ locale });

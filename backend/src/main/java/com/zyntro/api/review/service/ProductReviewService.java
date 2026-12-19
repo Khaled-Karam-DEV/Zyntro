@@ -23,6 +23,7 @@ import com.zyntro.api.review.sync.ProductRatingSyncService;
 import com.zyntro.api.user.domain.User;
 import com.zyntro.api.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -54,6 +55,9 @@ public class ProductReviewService {
     private final ReviewRateLimiter reviewRateLimiter;
     private final ApplicationEventPublisher eventPublisher;
     private final ProductRatingSyncService ratingSyncService;
+
+    @Autowired(required = false)
+    private DeliveredPurchaseChecker deliveredPurchaseChecker;
 
     @Transactional(readOnly = true)
     public ProductReviewsPageDto listPublicReviews(
@@ -139,8 +143,9 @@ public class ProductReviewService {
         entity.setRating(request.rating().shortValue());
         entity.setTitle(request.title().trim());
         entity.setComment(request.comment().trim());
-        // Always default verifiedPurchase=false on customer submission until M-REV-ORDER lands in Phase 9/10.
-        entity.setVerifiedPurchase(false);
+        boolean verified = deliveredPurchaseChecker != null
+                && deliveredPurchaseChecker.hasDeliveredPurchase(userId, productUuid);
+        entity.setVerifiedPurchase(verified);
         entity.setStatus(ReviewStatus.PUBLISHED);
 
         ProductReview saved;

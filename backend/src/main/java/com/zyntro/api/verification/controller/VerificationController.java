@@ -3,7 +3,10 @@ package com.zyntro.api.verification.controller;
 import com.zyntro.api.auth.controller.AuthCookieHelper;
 import com.zyntro.api.auth.dto.AuthResponse;
 import com.zyntro.api.auth.security.ZyntroPrincipal;
+import com.zyntro.api.cart.controller.CartCookieHelper;
+import com.zyntro.api.cart.service.CartService;
 import com.zyntro.api.common.api.ApiResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.zyntro.api.user.dto.UserProfileDto;
 import com.zyntro.api.verification.dto.ForgotPasswordRequest;
 import com.zyntro.api.verification.dto.ResendEmailRequest;
@@ -36,6 +39,11 @@ public class VerificationController {
     private final PhoneOtpService phoneOtpService;
     private final AuthCookieHelper cookieHelper;
     private final VerificationRateLimiter rateLimiter;
+
+    @Autowired(required = false)
+    private CartService cartService;
+    @Autowired(required = false)
+    private CartCookieHelper cartCookieHelper;
 
     // --- Public Email & Password Reset Endpoints ---
 
@@ -87,9 +95,21 @@ public class VerificationController {
     public ApiResponse<AuthResponse> verifyLoginOtp(
             @Valid @RequestBody VerifyOtpRequest request,
             @RequestHeader(value = "X-Auth-Mode", required = false) String authMode,
+            HttpServletRequest httpRequest,
             HttpServletResponse response
     ) {
         AuthResponse auth = phoneOtpService.verifyPhoneLoginOtp(request.phone(), request.code());
+        if (cartService != null && cartCookieHelper != null && auth != null && auth.user() != null) {
+            String guestToken = cartCookieHelper.resolveGuestToken(httpRequest);
+            if (guestToken != null) {
+                try {
+                    cartService.mergeGuestCartIntoUser(guestToken, auth.user().id(), "en");
+                    cartCookieHelper.clearGuestCookie(response);
+                } catch (RuntimeException ignored) {
+                    // Never block OTP login if Redis cart merge temporarily fails.
+                }
+            }
+        }
         cookieHelper.maybeAttachCookies(authMode, response, auth);
         return ApiResponse.ok(auth);
     }

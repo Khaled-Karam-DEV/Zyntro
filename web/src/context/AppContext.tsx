@@ -28,7 +28,9 @@ interface AppContextValue {
   toggleLocale: () => void;
   t: Dictionary;
   cartCount: number;
+  setCartCount: (count: number) => void;
   addToCart: (title: string) => void;
+  showToast: (message: string) => void;
   toastMessage: string | null;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
@@ -183,20 +185,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [theme]
   );
 
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+    if (toastTimerRef.current !== null) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage(null);
+      toastTimerRef.current = null;
+    }, 2600);
+  }, []);
+
   const addToCart = useCallback(
     (title: string) => {
-      setCartCount((c) => c + 1);
       const label = dictionary[locale].addedToast;
-      setToastMessage(`${label}: ${title}`);
-      if (toastTimerRef.current !== null) {
-        clearTimeout(toastTimerRef.current);
-      }
-      toastTimerRef.current = setTimeout(() => {
-        setToastMessage(null);
-        toastTimerRef.current = null;
-      }, 2400);
+      showToast(`${label}: ${title}`);
     },
-    [locale]
+    [locale, showToast]
   );
 
   const setSession = useCallback((nextUser: UserSummary | null) => {
@@ -215,7 +220,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       toggleLocale: () => setLocale((prev) => (prev === "en" ? "ar" : "en")),
       t: dictionary[locale],
       cartCount,
+      setCartCount,
       addToCart,
+      showToast,
       toastMessage,
       searchQuery,
       setSearchQuery,
@@ -225,7 +232,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setSession,
       clearSession,
     }),
-    [theme, toggleTheme, locale, cartCount, addToCart, toastMessage, searchQuery, megaMenuNodes, user, authReady, setSession, clearSession]
+    [theme, toggleTheme, locale, cartCount, addToCart, showToast, toastMessage, searchQuery, megaMenuNodes, user, authReady, setSession, clearSession]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

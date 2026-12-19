@@ -61,6 +61,12 @@ public class SecurityConfig {
                                 "/api/v1/search/**"
                         ).permitAll()
                         .requestMatchers(
+                                "/api/v1/cart",
+                                "/api/v1/cart/items",
+                                "/api/v1/cart/items/**",
+                                "/api/v1/cart/coupon"
+                        ).permitAll()
+                        .requestMatchers(
                                 "/api/v1/health",
                                 "/actuator/health",
                                 "/api/v1/auth/register",
@@ -90,7 +96,15 @@ public class SecurityConfig {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(corsProperties.allowedOrigins());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Auth-Mode", "X-Requested-With"));
+        config.setAllowedHeaders(List.of(
+                "Authorization",
+                "Content-Type",
+                "X-Auth-Mode",
+                "X-Requested-With",
+                "Idempotency-Key",
+                "X-Guest-Cart-Token"
+        ));
+        config.setExposedHeaders(List.of("X-Guest-Cart-Token"));
         config.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

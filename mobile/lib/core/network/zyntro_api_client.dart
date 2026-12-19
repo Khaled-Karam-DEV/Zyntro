@@ -1135,22 +1135,42 @@ class UserAddressModel {
   const UserAddressModel({
     required this.id,
     required this.label,
+    this.recipientName,
+    this.phone,
     required this.governorate,
     this.governorateCode,
     this.zoneId,
     required this.city,
     this.area,
+    this.streetAddress,
     required this.isDefault,
   });
 
   final String id;
   final String label;
+  final String? recipientName;
+  final String? phone;
   final String governorate;
   final String? governorateCode;
   final String? zoneId;
   final String city;
   final String? area;
+  final String? streetAddress;
   final bool isDefault;
+
+  factory UserAddressModel.fromJson(Map<String, dynamic> j) => UserAddressModel(
+        id: (j['id'] as String?) ?? '',
+        label: (j['label'] as String?) ?? '',
+        recipientName: j['recipientName'] as String?,
+        phone: j['phone'] as String?,
+        governorate: (j['governorate'] as String?) ?? '',
+        governorateCode: j['governorateCode'] as String?,
+        zoneId: j['zoneId'] as String?,
+        city: (j['city'] as String?) ?? '',
+        area: j['area'] as String?,
+        streetAddress: j['streetAddress'] as String?,
+        isDefault: j['isDefault'] as bool? ?? false,
+      );
 }
 
 class DeliveryZoneModel {
@@ -1501,6 +1521,58 @@ class ZyntroApiClient {
         response = await _client
             .post(uri, headers: headers, body: encoded)
             .timeout(const Duration(seconds: 15));
+      }
+    } on TimeoutException {
+      throw ApiException('NETWORK_TIMEOUT', 'Request timed out. Please try again.');
+    } on SocketException {
+      throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
+    } on http.ClientException {
+      throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
+    }
+    return _decodeEnvelope(response);
+  }
+
+  Future<Map<String, dynamic>> sendCommerceRequest(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    String? token,
+    Map<String, String>? extraHeaders,
+  }) async {
+    final uri = Uri.parse('$baseUrl$path');
+    final headers = <String, String>{
+      if (body != null) 'Content-Type': 'application/json',
+      'Authorization': ?(token != null ? 'Bearer $token' : null),
+      ...?extraHeaders,
+    };
+    final encoded = body != null ? jsonEncode(body) : null;
+    final http.Response response;
+    try {
+      switch (method.toUpperCase()) {
+        case 'POST':
+          response = await _client
+              .post(uri, headers: headers, body: encoded)
+              .timeout(const Duration(seconds: 15));
+          break;
+        case 'PUT':
+          response = await _client
+              .put(uri, headers: headers, body: encoded)
+              .timeout(const Duration(seconds: 15));
+          break;
+        case 'PATCH':
+          response = await _client
+              .patch(uri, headers: headers, body: encoded)
+              .timeout(const Duration(seconds: 15));
+          break;
+        case 'DELETE':
+          response = await _client
+              .delete(uri, headers: headers)
+              .timeout(const Duration(seconds: 15));
+          break;
+        default:
+          response = await _client
+              .get(uri, headers: headers)
+              .timeout(const Duration(seconds: 15));
       }
     } on TimeoutException {
       throw ApiException('NETWORK_TIMEOUT', 'Request timed out. Please try again.');

@@ -7,9 +7,12 @@ import com.zyntro.api.auth.dto.RegisterRequest;
 import com.zyntro.api.auth.security.JwtAuthenticationFilter;
 import com.zyntro.api.auth.security.ZyntroPrincipal;
 import com.zyntro.api.auth.service.AuthService;
+import com.zyntro.api.cart.controller.CartCookieHelper;
+import com.zyntro.api.cart.service.CartService;
 import com.zyntro.api.common.api.ApiResponse;
 import com.zyntro.api.common.exception.AppException;
 import com.zyntro.api.verification.ratelimit.VerificationRateLimiter;
+import org.springframework.beans.factory.annotation.Autowired;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -32,6 +35,11 @@ public class AuthController {
     private final AuthCookieHelper cookieHelper;
     private final VerificationRateLimiter rateLimiter;
 
+    @Autowired(required = false)
+    private CartService cartService;
+    @Autowired(required = false)
+    private CartCookieHelper cartCookieHelper;
+
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<AuthResponse> register(
@@ -42,6 +50,7 @@ public class AuthController {
     ) {
         rateLimiter.checkIpLimit("register", extractClientIp(httpRequest));
         AuthResponse auth = authService.register(request);
+        mergeGuestCartIfPresent(httpRequest, response, auth);
         cookieHelper.maybeAttachCookies(authMode, response, auth);
         return ApiResponse.ok(auth, "Account registered successfully. Please check your email to verify your account.");
     }
@@ -54,6 +63,7 @@ public class AuthController {
             HttpServletResponse response
     ) {
         AuthResponse auth = authService.login(request, extractClientIp(httpRequest));
+        mergeGuestCartIfPresent(httpRequest, response, auth);
         cookieHelper.maybeAttachCookies(authMode, response, auth);
         return ApiResponse.ok(auth);
     }
@@ -100,6 +110,21 @@ public class AuthController {
         authService.logoutAll(principal);
         cookieHelper.clearCookies(response);
         return ApiResponse.ok(null, "All sessions revoked.");
+    }
+
+    private void mergeGuestCartIfPresent(HttpServletRequest request, HttpServletResponse response, AuthResponse auth) {
+        if (cartService == null || cartCookieHelper == null || auth == null || auth.user() == null) {
+            return;
+        }
+        String guestToken = cartCookieHelper.resolveGuestToken(request);
+        if (guestToken != null) {
+            try {
+                cartService.mergeGuestCartIntoUser(guestToken, auth.user().id(), "en");
+                cartCookieHelper.clearGuestCookie(response);
+            } catch (RuntimeException ignored) {
+                // Never block authentication if Redis cart merge temporarily fails.
+            }
+        }
     }
 
     private String extractClientIp(HttpServletRequest request) {

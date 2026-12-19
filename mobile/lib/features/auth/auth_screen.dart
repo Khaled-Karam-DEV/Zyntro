@@ -1,8 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../core/network/zyntro_api_client.dart';
+import '../../core/network/zyntro_commerce_api.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/zyntro_theme.dart';
+import '../account/address_book_screen.dart';
+import '../orders/orders_screen.dart';
+import '../wishlist/wishlist_screen.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, required this.appState, this.apiClient});
@@ -67,6 +71,9 @@ class _AuthScreenState extends State<AuthScreen> {
       final session = await _api.loginWithEmail(_emailCtrl.text, _passwordCtrl.text);
       if (!mounted) return;
       widget.appState.setSession(session);
+      try {
+        await _api.mergeGuestCart(widget.appState);
+      } catch (_) {}
     } on ApiException catch (ex) {
       if (!mounted) return;
       setState(() {
@@ -133,6 +140,9 @@ class _AuthScreenState extends State<AuthScreen> {
       final session = await _api.verifyLoginOtp(_phoneCtrl.text, _otpCtrl.text);
       if (!mounted) return;
       widget.appState.setSession(session);
+      try {
+        await _api.mergeGuestCart(widget.appState);
+      } catch (_) {}
     } catch (ex) {
       if (!mounted) return;
       setState(() => _error = _friendlyError(ex));
@@ -211,6 +221,56 @@ class _AuthScreenState extends State<AuthScreen> {
                     ],
                   ),
                   const SizedBox(height: 18),
+                  Material(
+                    color: Colors.transparent,
+                    child: Column(
+                      children: [
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.inventory_2_outlined, color: ZyntroColors.primary),
+                          title: Text(isAr ? 'طلباتي' : 'My Orders'),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => OrdersScreen(
+                                appState: widget.appState,
+                                apiClient: widget.apiClient,
+                              ),
+                            ),
+                          ),
+                        ),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.favorite_border_rounded, color: ZyntroColors.primary),
+                          title: Text(isAr ? 'المفضلة' : 'Wishlist'),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => WishlistScreen(
+                                appState: widget.appState,
+                                apiClient: widget.apiClient,
+                              ),
+                            ),
+                          ),
+                        ),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.location_on_outlined, color: ZyntroColors.primary),
+                          title: Text(isAr ? 'العناوين المحفوظة' : 'Saved Addresses'),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => AddressBookScreen(
+                                appState: widget.appState,
+                                apiClient: widget.apiClient,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton(

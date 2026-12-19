@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Heart, Scale, ShieldCheck, Star } from "lucide-react";
 import { ProductItem } from "@/data/catalog";
 import { useApp } from "@/context/AppContext";
+import { useCart } from "@/context/CartContext";
+import { useWishlist } from "@/context/WishlistContext";
 import { useCompare } from "@/context/CompareContext";
 import { TechIllustration } from "@/components/ui/TechIllustration";
 import { Button } from "@/components/ui/Button";
@@ -40,8 +42,11 @@ function computeSavingsBadgeLabel(
 
 export function ProductCard({ product }: { product: ProductItem }) {
   const { t, locale, addToCart } = useApp();
+  const { addProductToCartBySlug } = useCart();
+  const { isWishlisted, toggleWishlist } = useWishlist();
   const { isInCompare, toggleItem } = useCompare();
-  const [liked, setLiked] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const liked = isWishlisted(product.id);
   const inCompare = isInCompare(product.slug);
   const [imgFailed, setImgFailed] = useState(false);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
@@ -77,7 +82,7 @@ export function ProductCard({ product }: { product: ProductItem }) {
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            setLiked((prev) => !prev);
+            void toggleWishlist(product.id);
           }}
           aria-label={t.ariaWishlist}
           className="absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
@@ -263,12 +268,24 @@ export function ProductCard({ product }: { product: ProductItem }) {
         </div>
 
         <Button
-          onClick={() => addToCart(title)}
-          disabled={!inStock}
+          onClick={async () => {
+            if (adding || !inStock) return;
+            if (product.slug) {
+              setAdding(true);
+              try {
+                await addProductToCartBySlug(product.slug, `${t.addedToast}: ${title}`);
+              } finally {
+                setAdding(false);
+              }
+            } else {
+              addToCart(title);
+            }
+          }}
+          disabled={!inStock || adding}
           className="w-full"
           size="md"
         >
-          {inStock ? t.addToCart : t.outOfStock}
+          {!inStock ? t.outOfStock : adding ? "..." : t.addToCart}
         </Button>
       </div>
     </article>

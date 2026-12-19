@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../core/network/zyntro_api_client.dart';
+import '../../core/network/zyntro_commerce_api.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/zyntro_theme.dart';
 import '../../data/mock_catalog.dart';
@@ -594,16 +595,24 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                 shape: const StadiumBorder(),
                               ),
                               onPressed: variant.inStock
-                                  ? () {
-                                      widget.appState.addToCart();
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            isAr ? 'تمت الإضافة إلى السلة' : 'Added to cart',
+                                  ? () async {
+                                      try {
+                                        await _api.addCartItem(widget.appState, variant.sku);
+                                        if (!context.mounted) return;
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              isAr ? 'تمت الإضافة إلى السلة' : 'Added to cart',
+                                            ),
+                                            duration: const Duration(seconds: 1),
                                           ),
-                                          duration: const Duration(seconds: 1),
-                                        ),
-                                      );
+                                        );
+                                      } on ApiException catch (e) {
+                                        if (!context.mounted) return;
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text(e.message)),
+                                        );
+                                      }
                                     }
                                   : null,
                               icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),

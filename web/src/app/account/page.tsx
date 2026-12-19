@@ -2,8 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ShieldCheck, ShieldAlert, LogOut, Smartphone, Layers } from "lucide-react";
+import { ShieldCheck, ShieldAlert, LogOut, Smartphone, Layers, Package, Heart } from "lucide-react";
 import { AuthShell, inputClassName } from "@/components/auth/AuthShell";
+import { AddressBookSection } from "@/components/account/AddressBookSection";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { useApp } from "@/context/AppContext";
@@ -142,6 +143,23 @@ export default function AccountPage() {
             )}
           </form>
         )}
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <Link href="/account/orders" className="block">
+            <Button variant="secondary" className="w-full">
+              <Package className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.5} />
+              <span>My Orders</span>
+            </Button>
+          </Link>
+          <Link href="/wishlist" className="block">
+            <Button variant="secondary" className="w-full">
+              <Heart className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.5} />
+              <span>Wishlist</span>
+            </Button>
+          </Link>
+        </div>
+
+        <AddressBookSection />
 
         {(user.role === "CATALOG_MANAGER" || user.role === "SUPER_ADMIN") && (
           <Link href="/admin/catalog" className="block">

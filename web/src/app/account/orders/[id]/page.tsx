@@ -1,0 +1,242 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams, useSearchParams } from "next/navigation";
+import { CheckCircle2, MapPin, Store, Clock } from "lucide-react";
+import { Navbar } from "@/components/layout/Navbar";
+import { Footer } from "@/components/layout/Footer";
+import { Button } from "@/components/ui/Button";
+import { useApp } from "@/context/AppContext";
+import { OrderDetailDto, extractErrorMessage, zyntroApi } from "@/lib/api";
+import { formatPrice, sanitizeImageSrc } from "@/lib/format";
+
+export default function OrderDetailPage() {
+  const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
+  const justPlaced = searchParams.get("placed") === "1";
+  const { t, locale, user, authReady } = useApp();
+
+  const [order, setOrder] = useState<OrderDetailDto | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [cancelling, setCancelling] = useState(false);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authReady || !user || !params?.id) return;
+    setLoading(true);
+    zyntroApi
+      .getMyOrder(params.id, locale)
+      .then((res) => setOrder(res.data ?? null))
+      .catch((err) => setError(extractErrorMessage(err, "Order not found.")))
+      .finally(() => setLoading(false));
+  }, [authReady, user, params?.id, locale]);
+
+  const handleCancel = async () => {
+    if (!order || !window.confirm(t.orderCancelConfirm)) return;
+    setCancelling(true);
+    setError(null);
+    try {
+      const res = await zyntroApi.cancelMyOrder(order.id, reason.trim() || undefined, locale);
+      if (res.data) setOrder(res.data);
+    } catch (err) {
+      setError(extractErrorMessage(err, "Unable to cancel order."));
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <Navbar />
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
+        <div className="mb-4 flex items-center justify-between">
+          <Link href="/account/orders" className="text-xs font-semibold text-[var(--accent)] hover:underline">
+            ← {t.ordersTitle}
+          </Link>
+        </div>
+
+        {justPlaced && (
+          <div className="mb-5 flex items-center gap-2.5 rounded-[14px] bg-[var(--bg-surface)] p-4 text-sm text-[var(--positive)]">
+            <CheckCircle2 className="h-5 w-5 shrink-0" />
+            <span>
+              {locale === "ar"
+                ? "تم استلام طلبك بنجاح بالدفع عند الاستلام!"
+                : "Your Cash on Delivery order has been placed successfully!"}
+            </span>
+          </div>
+        )}
+
+        {error && (
+          <div className="mb-4 rounded-[12px] bg-[var(--bg-surface)] px-4 py-3 text-sm text-[var(--negative)]">
+            {error}
+          </div>
+        )}
+
+        {loading ? (
+          <div className="rounded-[16px] bg-[var(--bg-surface)] p-10 text-center text-sm text-[var(--text-secondary)]">
+            ...
+          </div>
+        ) : !order ? null : (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <div className="space-y-5 lg:col-span-2">
+              <section className="rounded-[16px] bg-[var(--bg-surface)] p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs text-[var(--text-muted)]">{t.orderNumberLabel}</p>
+                    <h1 className="font-mono-tabular text-xl font-bold" dir="ltr">
+                      {order.orderNumber}
+                    </h1>
+                  </div>
+                  <span className="rounded-full bg-[var(--accent)] px-3 py-1 text-xs font-bold text-white">
+                    {order.status.replace(/_/g, " ")}
+                  </span>
+                </div>
+                {order.estimatedDeliveryText && (
+                  <p className="mt-3 text-xs text-[var(--text-secondary)]">{order.estimatedDeliveryText}</p>
+                )}
+              </section>
+
+              <section className="rounded-[16px] bg-[var(--bg-surface)] p-5">
+                <h2 className="mb-3 text-base font-bold">{t.orderItemsTitle}</h2>
+                <div className="space-y-3">
+                  {order.items.map((item) => {
+                    const img = sanitizeImageSrc(item.imageUrl, "");
+                    return (
+                      <div key={item.id} className="flex items-center gap-3 rounded-[12px] bg-[var(--bg-raised)] p-3">
+                        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[10px] bg-[var(--bg-surface)] p-1">
+                          {img && <img src={img} alt={item.title} className="h-full w-full object-contain" />}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <Link
+                            href={`/products/${encodeURIComponent(item.productSlug)}`}
+                            className="text-sm font-semibold hover:text-[var(--accent)]"
+                          >
+                            {item.title}
+                          </Link>
+                          {item.variantLabel && (
+                            <p className="text-xs text-[var(--text-secondary)]">{item.variantLabel}</p>
+                          )}
+                          <p className="text-[11px] text-[var(--text-muted)]" dir="ltr">
+                            SKU: {item.sku} · Qty: {item.quantity}
+                          </p>
+                        </div>
+                        <p className="font-mono-tabular shrink-0 text-sm font-bold" dir="ltr">
+                          {formatPrice(item.lineTotal)} {t.currency}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="rounded-[16px] bg-[var(--bg-surface)] p-5">
+                <h2 className="mb-3 inline-flex items-center gap-2 text-base font-bold">
+                  <Clock className="h-4 w-4 text-[var(--accent)]" />
+                  {t.orderTimelineTitle}
+                </h2>
+                <div className="space-y-2.5">
+                  {order.history.map((h, i) => (
+                    <div key={`${h.toStatus}-${i}`} className="rounded-[10px] bg-[var(--bg-raised)] p-3 text-xs">
+                      <p className="font-bold">{h.toStatus.replace(/_/g, " ")}</p>
+                      {h.note && <p className="mt-0.5 text-[var(--text-secondary)]">{h.note}</p>}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+
+            <aside className="h-fit space-y-4">
+              <section className="rounded-[16px] bg-[var(--bg-surface)] p-5 text-sm">
+                <h2 className="mb-3 inline-flex items-center gap-2 font-bold">
+                  {order.fulfillmentType === "HOME_DELIVERY" ? (
+                    <>
+                      <MapPin className="h-4 w-4 text-[var(--accent)]" />
+                      {t.orderShippingDetails}
+                    </>
+                  ) : (
+                    <>
+                      <Store className="h-4 w-4 text-[var(--accent)]" />
+                      {t.orderPickupDetails}
+                    </>
+                  )}
+                </h2>
+                {order.fulfillmentType === "HOME_DELIVERY" ? (
+                  <div className="space-y-1 text-xs text-[var(--text-secondary)]">
+                    <p className="font-semibold text-[var(--text-primary)]">{order.recipientName}</p>
+                    <p dir="ltr">{order.recipientPhone}</p>
+                    <p>
+                      {order.shippingGovernorate}
+                      {order.shippingArea ? `, ${order.shippingArea}` : ""}
+                    </p>
+                    <p>
+                      {order.shippingStreetAddress}
+                      {order.shippingBuildingApt ? ` (${order.shippingBuildingApt})` : ""}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-1 text-xs text-[var(--text-secondary)]">
+                    <p className="font-semibold text-[var(--text-primary)]">{order.pickupBranchName}</p>
+                    <p>{order.pickupBranchAddress}</p>
+                  </div>
+                )}
+              </section>
+
+              <section className="space-y-2 rounded-[16px] bg-[var(--bg-surface)] p-5 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-[var(--text-secondary)]">{t.cartSubtotal}</span>
+                  <span className="font-mono-tabular" dir="ltr">
+                    {formatPrice(order.subtotal)} {t.currency}
+                  </span>
+                </div>
+                {order.discountTotal > 0 && (
+                  <div className="flex justify-between text-[var(--positive)]">
+                    <span>{t.cartDiscount}</span>
+                    <span className="font-mono-tabular" dir="ltr">
+                      -{formatPrice(order.discountTotal)} {t.currency}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span className="text-[var(--text-secondary)]">{t.cartShipping}</span>
+                  <span className="font-mono-tabular" dir="ltr">
+                    {order.shippingFee === 0
+                      ? t.freeDeliveryBadge
+                      : `${formatPrice(order.shippingFee)} ${t.currency}`}
+                  </span>
+                </div>
+                <div className="flex justify-between border-t border-[var(--border-hairline)] pt-2.5 font-bold">
+                  <span>{t.cartTotal}</span>
+                  <span className="font-mono-tabular" dir="ltr">
+                    {formatPrice(order.grandTotal)} {t.currency}
+                  </span>
+                </div>
+              </section>
+
+              {order.cancellable && (
+                <section className="space-y-2.5 rounded-[16px] bg-[var(--bg-surface)] p-5">
+                  <input
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    placeholder={t.orderCancelReasonPlaceholder}
+                    className="h-9 w-full rounded-[10px] bg-[var(--bg-raised)] px-3 text-xs focus:outline-none"
+                  />
+                  <Button
+                    variant="secondary"
+                    className="w-full text-[var(--negative)]"
+                    disabled={cancelling}
+                    onClick={() => void handleCancel()}
+                  >
+                    {t.orderCancelAction}
+                  </Button>
+                </section>
+              )}
+            </aside>
+          </div>
+        )}
+      </main>
+      <Footer />
+    </div>
+  );
+}

@@ -6,7 +6,9 @@ import com.zyntro.api.delivery.dto.DeliveryDtos.DeliveryZonesResponseDto;
 import com.zyntro.api.delivery.dto.DeliveryDtos.NearestZoneDto;
 import com.zyntro.api.delivery.dto.DeliveryDtos.PickupStoresResponseDto;
 import com.zyntro.api.delivery.service.DeliveryEstimatorService;
+import com.zyntro.api.delivery.service.DeliveryEstimatorService.CachedBranch;
 import lombok.RequiredArgsConstructor;
+import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -20,6 +22,13 @@ import java.util.UUID;
 public class DeliveryController {
 
     private final DeliveryEstimatorService deliveryEstimatorService;
+
+    @GetMapping("/branches")
+    public ApiResponse<List<CachedBranch>> listBranches(
+            @RequestParam(defaultValue = "en") String locale
+    ) {
+        return ApiResponse.ok(deliveryEstimatorService.listActiveBranches(locale));
+    }
 
     @GetMapping("/zones")
     public ApiResponse<DeliveryZonesResponseDto> getZones(

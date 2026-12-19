@@ -28,6 +28,8 @@ import { Button } from "@/components/ui/Button";
 import { ProductDetailSkeleton, ReviewsSkeleton } from "@/components/ui/Skeleton";
 import { TechIllustration } from "@/components/ui/TechIllustration";
 import { useApp } from "@/context/AppContext";
+import { useCart } from "@/context/CartContext";
+import { useWishlist } from "@/context/WishlistContext";
 import { useCompare } from "@/context/CompareContext";
 import { useDelivery } from "@/context/DeliveryContext";
 import { ProductDeliverySection } from "@/components/delivery/ProductDeliverySection";
@@ -92,7 +94,9 @@ export default function ProductDetailPage() {
   const params = useParams<{ slug: string }>();
   const rawSlug = params?.slug ?? "";
   const router = useRouter();
-  const { locale, t, addToCart, user } = useApp();
+  const { locale, t, user } = useApp();
+  const { addSkuToCart } = useCart();
+  const { isWishlisted, toggleWishlist } = useWishlist();
   const { isInCompare, toggleItem } = useCompare();
   const { selectedLabel, openPicker } = useDelivery();
 
@@ -106,7 +110,6 @@ export default function ProductDetailPage() {
   const [loadedImgSrc, setLoadedImgSrc] = useState<string | null>(null);
   const mainImgRef = useRef<HTMLImageElement | null>(null);
 
-  const [liked, setLiked] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<PdpSectionId>("overview");
   const programmaticScrollUntilRef = useRef<number>(0);
@@ -130,7 +133,6 @@ export default function ProductDetailPage() {
 
   useEffect(() => {
     setBrokenKeys({});
-    setLiked(false);
     setReviewsPage(null);
     setReviewPage(0);
     setReviewError(null);
@@ -371,11 +373,10 @@ export default function ProductDetailPage() {
 
   const handleAddSelectedToCart = () => {
     if (!detail || !selectedVariant?.inStock) return;
-    addToCart(
-      selectedVariant.label
-        ? `${detail.name} — ${selectedVariant.label}`
-        : detail.name
-    );
+    const label = selectedVariant.label
+      ? `${detail.name} — ${selectedVariant.label}`
+      : detail.name;
+    void addSkuToCart(selectedVariant.sku, 1, `${t.addedToast}: ${label}`);
   };
 
   const handleSubmitReview = async (e: React.FormEvent) => {
@@ -579,14 +580,17 @@ export default function ProductDetailPage() {
 
                       <button
                         type="button"
-                        onClick={() => setLiked((prev) => !prev)}
+                        onClick={() => {
+                          if (!detail) return;
+                          void toggleWishlist(detail.id, selectedVariant?.sku);
+                        }}
                         aria-label={t.ariaWishlist}
-                        aria-pressed={liked}
+                        aria-pressed={detail ? isWishlisted(detail.id) : false}
                         className="absolute end-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--text-muted)] shadow-sm hover:text-[var(--text-primary)] cursor-pointer transition-colors"
                       >
                         <Heart
                           className={`h-4 w-4 ${
-                            liked ? "fill-[var(--accent)] text-[var(--accent)]" : ""
+                            detail && isWishlisted(detail.id) ? "fill-[var(--accent)] text-[var(--accent)]" : ""
                           }`}
                           strokeWidth={1.75}
                         />

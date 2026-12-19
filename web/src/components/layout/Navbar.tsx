@@ -14,9 +14,11 @@ import {
   ChevronDown,
   ChevronRight,
   MapPin,
+  Heart,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { useDelivery } from "@/context/DeliveryContext";
+import { useWishlist } from "@/context/WishlistContext";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { SearchBar } from "@/components/search/SearchBar";
 
@@ -33,6 +35,7 @@ export function Navbar() {
     user,
   } = useApp();
   const { selectedLabel, openPicker } = useDelivery();
+  const { items: wishlistItems } = useWishlist();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [megaMenuOpen, setMegaMenuOpen] = useState(false);
 
@@ -212,7 +215,20 @@ export function Navbar() {
             </Link>
 
             <Link
-              href="/#trending"
+              href="/wishlist"
+              aria-label={t.navWishlist}
+              className="hidden sm:inline-flex h-9 items-center gap-1 rounded-[8px] bg-[var(--bg-raised)] hover:opacity-85 px-2.5 text-sm font-medium text-[var(--text-primary)] transition-opacity"
+            >
+              <Heart className="h-4 w-4 text-[var(--text-secondary)]" strokeWidth={1.5} />
+              {wishlistItems.length > 0 && (
+                <span className="font-mono-tabular text-xs font-medium text-[var(--text-primary)]">
+                  {wishlistItems.length}
+                </span>
+              )}
+            </Link>
+
+            <Link
+              href="/cart"
               aria-label={t.ariaCart}
               className="inline-flex h-9 items-center gap-1.5 rounded-[8px] bg-[var(--bg-raised)] hover:opacity-85 px-2.5 sm:px-3 text-sm font-medium text-[var(--text-primary)] transition-opacity"
             >

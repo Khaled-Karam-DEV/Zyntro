@@ -17,6 +17,7 @@ import com.zyntro.api.catalog.service.CatalogCategoryService;
 import com.zyntro.api.catalog.service.SpecValidationService;
 import com.zyntro.api.common.api.PagedResponse;
 import com.zyntro.api.common.exception.AppException;
+import com.zyntro.api.inventory.sync.InventorySyncService;
 import com.zyntro.api.media.service.MediaStorageService;
 import com.zyntro.api.media.service.ReferencedMediaKeyProvider;
 import com.zyntro.api.product.domain.ProductDocument;
@@ -102,6 +103,9 @@ public class ProductService {
     private final ReferencedMediaKeyProvider referencedMediaKeyProvider;
     private final MongoTemplate mongoTemplate;
     private final ApplicationEventPublisher eventPublisher;
+
+    @Autowired(required = false)
+    private InventorySyncService inventorySyncService;
 
     public ProductService(
             ProductRepository productRepository,
@@ -368,6 +372,9 @@ public class ProductService {
                 .build();
 
         ProductDocument saved = productRepository.save(doc);
+        if (inventorySyncService != null) {
+            inventorySyncService.syncFromProductDocument(saved);
+        }
         refreshAffectedProductCounts(Set.of(category.getId()), Set.of(brand.getId()));
         cacheService.evictAll();
         if (saved.getStatus() == ProductStatus.PUBLISHED) {
@@ -434,6 +441,9 @@ public class ProductService {
         existing.setUpdatedAt(Instant.now());
 
         ProductDocument saved = productRepository.save(existing);
+        if (inventorySyncService != null) {
+            inventorySyncService.syncFromProductDocument(saved);
+        }
 
         Set<String> removedKeys = new HashSet<>(previousKeys);
         removedKeys.removeAll(galleryKeys);
@@ -494,6 +504,9 @@ public class ProductService {
 
         Set<String> mediaKeys = extractMediaKeys(existing);
         productRepository.delete(existing);
+        if (inventorySyncService != null) {
+            inventorySyncService.deactivateForDeletedProduct(existing.getId());
+        }
         cleanupUnreferencedUploadKeys(mediaKeys);
         publishDeletedProductEvent(existing.getId());
         refreshAffectedProductCounts(Set.of(existing.getCategoryId()), Set.of(existing.getBrandId()));

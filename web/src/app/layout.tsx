@@ -4,6 +4,8 @@ import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
 import { CompareProvider } from "@/context/CompareContext";
 import { DeliveryProvider } from "@/context/DeliveryContext";
+import { CartProvider } from "@/context/CartContext";
+import { WishlistProvider } from "@/context/WishlistContext";
 import { CompareTray } from "@/components/compare/CompareTray";
 import { LocationPickerModal } from "@/components/delivery/LocationPickerModal";
 import { ToastBanner } from "@/components/ui/ToastBanner";
@@ -34,12 +36,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="antialiased">
         <AppProvider>
           <DeliveryProvider>
-            <CompareProvider>
-              {children}
-              <CompareTray />
-              <LocationPickerModal />
-              <ToastBanner />
-            </CompareProvider>
+            <CartProvider>
+              <WishlistProvider>
+                <CompareProvider>
+                  {children}
+                  <CompareTray />
+                  <LocationPickerModal />
+                  <ToastBanner />
+                </CompareProvider>
+              </WishlistProvider>
+            </CartProvider>
           </DeliveryProvider>
         </AppProvider>
       </body>

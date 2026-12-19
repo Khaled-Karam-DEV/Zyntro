@@ -3,6 +3,7 @@ import 'core/network/zyntro_api_client.dart';
 import 'core/state/app_state.dart';
 import 'core/theme/zyntro_theme.dart';
 import 'features/auth/auth_screen.dart';
+import 'features/cart/cart_screen.dart';
 import 'features/categories/categories_screen.dart';
 import 'features/comparison/presentation/comparison_screen.dart';
 import 'features/home/home_screen.dart';
@@ -202,29 +203,9 @@ class _ZyntroShellState extends State<_ZyntroShell> {
                 apiClient: widget.apiClient,
               )
             : const SizedBox.shrink(),
-        Center(
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(24, 24, 24, 100),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.shopping_bag_rounded, size: 52, color: ZyntroColors.primary),
-                const SizedBox(height: 12),
-                Text(
-                  isAr
-                      ? 'لديك ${widget.appState.cartCount} منتجات في السلة'
-                      : '${widget.appState.cartCount} items in your cart',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 12),
-                ElevatedButton(
-                  onPressed: () => widget.appState.setNavIndex(0),
-                  child: Text(isAr ? 'متابعة التسوق' : 'Continue Shopping'),
-                ),
-              ],
-            ),
-          ),
-        ),
+        _visitedTabs.contains(2)
+            ? CartScreen(appState: widget.appState, apiClient: widget.apiClient)
+            : const SizedBox.shrink(),
         _visitedTabs.contains(3)
             ? AuthScreen(appState: widget.appState, apiClient: widget.apiClient)
             : const SizedBox.shrink(),
