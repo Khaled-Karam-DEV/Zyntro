@@ -101,6 +101,9 @@ public class PaymobPaymentGatewayProvider implements PaymentGatewayProvider {
         }
 
         String txnId = text(obj, "id");
+        if (isBlank(txnId)) {
+            throw new AppException("INVALID_WEBHOOK_PAYLOAD", "Paymob webhook missing transaction id.", HttpStatus.BAD_REQUEST);
+        }
         String eventId = "paymob_" + txnId + "_" + text(obj, "success");
         long amountCents = obj.path("amount_cents").asLong(0L);
         String currency = text(obj, "currency");

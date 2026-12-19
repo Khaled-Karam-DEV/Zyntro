@@ -100,6 +100,19 @@ function PaymentResultContent() {
     );
   }
 
+  if (authReady && !user) {
+    return (
+      <div className="rounded-[18px] bg-[var(--bg-surface)] p-8 text-center space-y-4">
+        <p className="text-sm text-[var(--text-secondary)]">
+          {locale === "ar" ? "سجّل الدخول لعرض حالة الدفع." : "Please sign in to view your payment status."}
+        </p>
+        <Link href="/login" className="inline-block">
+          <Button size="lg">{t.loginRegister}</Button>
+        </Link>
+      </div>
+    );
+  }
+
   if (loading) {
     return (
       <div className="rounded-[18px] bg-[var(--bg-surface)] p-10 text-center space-y-3">

@@ -44,6 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -255,6 +256,77 @@ class PaymentWebhookServiceTest {
         assertEquals(PaymentTransactionStatus.SUCCEEDED, txn.getStatus());
         verify(invRepo).finalizeReservedQty("SKU-1", 2);
         verify(eventPublisher).publishEvent(any(OrderPaidEvent.class));
+    }
+
+    @Test
+    void webhookRefetchesOrderInsideSkuLockWhenExpiredConcurrently() {
+        UUID orderId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        PaymentTransaction txn = buildTxn(orderId, userId, "sbx_sess_race", 50000L);
+        Order awaiting = buildOrder(orderId, userId, OrderStatus.AWAITING_PAYMENT, new BigDecimal("500.00"));
+        Order expiredInsideLock = buildOrder(orderId, userId, OrderStatus.PAYMENT_EXPIRED, new BigDecimal("500.00"));
+        OrderItem item = buildItem(orderId, "SKU-RACE", 1);
+
+        when(txnRepo.findByProviderSessionId("sbx_sess_race")).thenReturn(Optional.of(txn));
+        // First read sees AWAITING_PAYMENT; re-read inside SKU lock sees PAYMENT_EXPIRED
+        when(orderRepo.findById(orderId))
+                .thenReturn(Optional.of(awaiting))
+                .thenReturn(Optional.of(expiredInsideLock));
+        when(itemRepo.findByOrderId(orderId)).thenReturn(List.of(item));
+        when(invRepo.decrementAvailableQty("SKU-RACE", 1)).thenReturn(1);
+        when(userRepo.findById(userId)).thenReturn(Optional.of(buildUser(userId)));
+
+        SignedSandboxWebhook signed = sandboxProvider.buildSignedWebhook(txn, true, null);
+        WebhookAckDto ack = service.processWebhook(
+                "sandbox",
+                signed.rawBody(),
+                Map.of(
+                        SandboxPaymentGatewayProvider.SIGNATURE_HEADER, signed.signatureHex(),
+                        SandboxPaymentGatewayProvider.TIMESTAMP_HEADER, signed.timestampEpochSeconds()
+                ),
+                Map.of(),
+                "127.0.0.1"
+        );
+
+        assertEquals("LATE_PAID_CONFIRMED", ack.outcome());
+        verify(invRepo, never()).finalizeReservedQty(any(), anyInt());
+        verify(invRepo).decrementAvailableQty("SKU-RACE", 1);
+    }
+
+    @Test
+    void paymobBlankTransactionIdIsRejectedWith400() throws Exception {
+        String body = """
+                {
+                  "obj": {
+                    "id": "",
+                    "amount_cents": 50000,
+                    "created_at": "2026-12-20T00:00:00Z",
+                    "currency": "EGP",
+                    "error_occured": false,
+                    "has_parent_transaction": false,
+                    "integration_id": 12345,
+                    "is_3d_secure": true,
+                    "is_auth": false,
+                    "is_capture": false,
+                    "is_refunded": false,
+                    "is_standalone_payment": true,
+                    "is_voided": false,
+                    "order": { "id": 999, "merchant_order_id": "pm_int_test" },
+                    "owner": 1,
+                    "pending": false,
+                    "source_data": { "pan": "2346", "sub_type": "MasterCard", "type": "card" },
+                    "success": true
+                  }
+                }
+                """;
+        var obj = objectMapper.readTree(body).get("obj");
+        String canonical = PaymobPaymentGatewayProvider.buildPaymobCanonicalString(obj);
+        String validHmac = PaymobPaymentGatewayProvider.computeHmacSha512Hex(TEST_PAYMOB_KEY, canonical);
+
+        AppException ex = assertThrows(AppException.class,
+                () -> paymobProvider.verifyAndParseWebhook(body, Map.of(), Map.of("hmac", validHmac)));
+        assertEquals("INVALID_WEBHOOK_PAYLOAD", ex.getErrorCode());
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
     }
 
     @Test

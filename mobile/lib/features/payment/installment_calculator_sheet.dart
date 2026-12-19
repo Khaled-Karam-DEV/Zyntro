@@ -32,7 +32,7 @@ class ProductInstallmentStrip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: cs.primaryContainer.withValues(alpha: 0.45),
+          color: cs.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(ZyntroRadii.card),
         ),
         child: Row(

@@ -4,6 +4,8 @@ import com.zyntro.api.catalog.dto.CatalogValidationSupport;
 import com.zyntro.api.common.api.PagedResponse;
 import com.zyntro.api.common.exception.AppException;
 import com.zyntro.api.coupon.service.CouponService;
+import com.zyntro.api.inventory.lock.SkuLockService;
+import com.zyntro.api.inventory.lock.SkuLockService.LockHandle;
 import com.zyntro.api.inventory.repository.SkuInventoryRepository;
 import com.zyntro.api.inventory.sync.SkuInventoryChangedEvent;
 import com.zyntro.api.order.domain.Order;
@@ -35,6 +37,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -56,6 +59,7 @@ public class OrderService {
     private final OrderItemRepository orderItemRepository;
     private final OrderStatusHistoryRepository historyRepository;
     private final SkuInventoryRepository skuInventoryRepository;
+    private final SkuLockService skuLockService;
     private final CouponService couponService;
     private final PaymentTransactionRepository paymentTransactionRepository;
     private final PaymentGatewayRegistry paymentGatewayRegistry;
@@ -169,71 +173,97 @@ public class OrderService {
             String actorRole,
             boolean arabic
     ) {
-        OrderStatus previous = order.getStatus();
-        String safeReason = (reason == null || reason.isBlank()) ? "Cancelled by " + actorRole.toLowerCase() : reason.trim();
-        if (safeReason.length() > 300) {
-            safeReason = safeReason.substring(0, 300);
-        }
+        List<OrderItem> initialItems = orderItemRepository.findByOrderId(order.getId()).stream()
+                .sorted(Comparator.comparing(OrderItem::getSku))
+                .toList();
+        List<String> sortedSkus = initialItems.stream().map(OrderItem::getSku).toList();
 
-        order.setStatus(OrderStatus.CANCELLED);
-        order.setCancellationReason(safeReason);
-        order.setCancelledAt(Instant.now());
-
-        boolean wasAwaitingPayment = previous == OrderStatus.AWAITING_PAYMENT;
-        boolean wasPaidOutOfStock = previous == OrderStatus.PAID_OUT_OF_STOCK;
-        boolean wasPaidOnline = order.getPaymentMethod() != PaymentMethod.COD
-                && order.getPaymentStatus() == PaymentStatus.PAID;
-
-        String refundNote = null;
-        if (wasAwaitingPayment) {
-            order.setPaymentStatus(PaymentStatus.EXPIRED);
-            List<PaymentTransaction> openTxns = paymentTransactionRepository.findByOrderIdAndStatus(
-                    order.getId(), PaymentTransactionStatus.INITIATED
-            );
-            Instant now = Instant.now();
-            for (PaymentTransaction txn : openTxns) {
-                txn.setStatus(PaymentTransactionStatus.EXPIRED);
-                txn.setCompletedAt(now);
+        try (LockHandle ignored = skuLockService.acquireSortedLocks(sortedSkus)) {
+            Order fresh = orderRepository.findById(order.getId())
+                    .orElseThrow(() -> new AppException("ORDER_NOT_FOUND", "Order not found.", HttpStatus.NOT_FOUND));
+            OrderStatus previous = fresh.getStatus();
+            if (previous == OrderStatus.CANCELLED) {
+                return toDetail(fresh, arabic);
             }
-            if (!openTxns.isEmpty()) {
-                paymentTransactionRepository.saveAll(openTxns);
+            if (previous == OrderStatus.PAYMENT_EXPIRED
+                    || previous == OrderStatus.DELIVERED
+                    || ("CUSTOMER".equals(actorRole)
+                    && previous != OrderStatus.AWAITING_PAYMENT
+                    && previous != OrderStatus.PENDING_CONFIRMATION
+                    && previous != OrderStatus.CONFIRMED)) {
+                throw new AppException(
+                        "ORDER_CANNOT_BE_CANCELLED",
+                        arabic
+                                ? "لا يمكن إلغاء الطلب بعد تحديث حالته."
+                                : "This order can no longer be cancelled after its status changed.",
+                        HttpStatus.CONFLICT
+                );
             }
-        } else if (wasPaidOnline) {
-            PaymentTransaction latestTxn = paymentTransactionRepository
-                    .findTopByOrderIdOrderByCreatedAtDesc(order.getId()).orElse(null);
-            if (latestTxn != null) {
-                PaymentGatewayProvider gateway = paymentGatewayRegistry.requireProvider(latestTxn.getProvider());
-                RefundResult refund = gateway.refund(latestTxn, order.getGrandTotal(), safeReason);
-                order.setPaymentStatus(refund.refundedImmediately() ? PaymentStatus.REFUNDED : PaymentStatus.REFUND_REQUIRED);
-                if (refund.refundedImmediately()) {
-                    latestTxn.setStatus(PaymentTransactionStatus.REFUNDED);
-                    paymentTransactionRepository.save(latestTxn);
-                }
-                refundNote = refund.message();
-            } else {
-                order.setPaymentStatus(PaymentStatus.REFUND_REQUIRED);
-                refundNote = "No gateway transaction found; marked REFUND_REQUIRED.";
+
+            String safeReason = (reason == null || reason.isBlank()) ? "Cancelled by " + actorRole.toLowerCase() : reason.trim();
+            if (safeReason.length() > 300) {
+                safeReason = safeReason.substring(0, 300);
             }
-        }
 
-        Order saved = orderRepository.save(order);
+            fresh.setStatus(OrderStatus.CANCELLED);
+            fresh.setCancellationReason(safeReason);
+            fresh.setCancelledAt(Instant.now());
 
-        List<OrderItem> items = orderItemRepository.findByOrderId(saved.getId());
-        Set<UUID> touchedProductIds = new HashSet<>();
-        for (OrderItem item : items) {
+            boolean wasAwaitingPayment = previous == OrderStatus.AWAITING_PAYMENT;
+            boolean wasPaidOutOfStock = previous == OrderStatus.PAID_OUT_OF_STOCK;
+            boolean wasPaidOnline = fresh.getPaymentMethod() != PaymentMethod.COD
+                    && fresh.getPaymentStatus() == PaymentStatus.PAID;
+
+            String refundNote = null;
             if (wasAwaitingPayment) {
-                skuInventoryRepository.releaseReservedQty(item.getSku(), item.getQuantity());
-            } else if (!wasPaidOutOfStock) {
-                skuInventoryRepository.incrementAvailableQty(item.getSku(), item.getQuantity());
+                fresh.setPaymentStatus(PaymentStatus.EXPIRED);
+                List<PaymentTransaction> openTxns = paymentTransactionRepository.findByOrderIdAndStatus(
+                        fresh.getId(), PaymentTransactionStatus.INITIATED
+                );
+                Instant now = Instant.now();
+                for (PaymentTransaction txn : openTxns) {
+                    txn.setStatus(PaymentTransactionStatus.EXPIRED);
+                    txn.setCompletedAt(now);
+                }
+                if (!openTxns.isEmpty()) {
+                    paymentTransactionRepository.saveAll(openTxns);
+                }
+            } else if (wasPaidOnline) {
+                PaymentTransaction latestTxn = paymentTransactionRepository
+                        .findTopByOrderIdOrderByCreatedAtDesc(fresh.getId()).orElse(null);
+                if (latestTxn != null) {
+                    PaymentGatewayProvider gateway = paymentGatewayRegistry.requireProvider(latestTxn.getProvider());
+                    RefundResult refund = gateway.refund(latestTxn, fresh.getGrandTotal(), safeReason);
+                    fresh.setPaymentStatus(refund.refundedImmediately() ? PaymentStatus.REFUNDED : PaymentStatus.REFUND_REQUIRED);
+                    if (refund.refundedImmediately()) {
+                        latestTxn.setStatus(PaymentTransactionStatus.REFUNDED);
+                        paymentTransactionRepository.save(latestTxn);
+                    }
+                    refundNote = refund.message();
+                } else {
+                    fresh.setPaymentStatus(PaymentStatus.REFUND_REQUIRED);
+                    refundNote = "No gateway transaction found; marked REFUND_REQUIRED.";
+                }
             }
-            touchedProductIds.add(item.getProductId());
-        }
-        couponService.releaseRedemptionsForOrder(saved.getId());
 
-        String historyNote = refundNote != null ? safeReason + " | " + refundNote : safeReason;
-        recordHistory(saved.getId(), previous, OrderStatus.CANCELLED, historyNote, actorId, actorRole);
-        eventPublisher.publishEvent(new SkuInventoryChangedEvent(touchedProductIds));
-        return toDetail(saved, arabic);
+            Order saved = orderRepository.save(fresh);
+
+            Set<UUID> touchedProductIds = new HashSet<>();
+            for (OrderItem item : initialItems) {
+                if (wasAwaitingPayment) {
+                    skuInventoryRepository.releaseReservedQty(item.getSku(), item.getQuantity());
+                } else if (!wasPaidOutOfStock) {
+                    skuInventoryRepository.incrementAvailableQty(item.getSku(), item.getQuantity());
+                }
+                touchedProductIds.add(item.getProductId());
+            }
+            couponService.releaseRedemptionsForOrder(saved.getId());
+
+            String historyNote = refundNote != null ? safeReason + " | " + refundNote : safeReason;
+            recordHistory(saved.getId(), previous, OrderStatus.CANCELLED, historyNote, actorId, actorRole);
+            eventPublisher.publishEvent(new SkuInventoryChangedEvent(touchedProductIds));
+            return toDetail(saved, arabic);
+        }
     }
 
     private OrderStatusHistory recordHistory(

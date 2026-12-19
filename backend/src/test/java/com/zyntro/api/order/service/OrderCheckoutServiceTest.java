@@ -190,8 +190,11 @@ class OrderCheckoutServiceTest {
         PaymentGatewayRegistry registry = mock(PaymentGatewayRegistry.class);
         when(txnRepo.findTopByOrderIdOrderByCreatedAtDesc(any())).thenReturn(Optional.empty());
 
+        SkuLockService lockService = mock(SkuLockService.class);
+        when(lockService.acquireSortedLocks(any())).thenReturn(() -> {});
+
         OrderService orderService = new OrderService(
-                orderRepo, itemRepo, historyRepo, inventoryRepo, couponService, txnRepo, registry, publisher
+                orderRepo, itemRepo, historyRepo, inventoryRepo, lockService, couponService, txnRepo, registry, publisher
         );
 
         UUID userId = UUID.randomUUID();
@@ -216,6 +219,7 @@ class OrderCheckoutServiceTest {
         item.setTitleAr("سماعة");
 
         when(orderRepo.findByIdAndUserId(orderId, userId)).thenReturn(Optional.of(order));
+        when(orderRepo.findById(orderId)).thenReturn(Optional.of(order));
         when(orderRepo.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
         when(itemRepo.findByOrderId(orderId)).thenReturn(List.of(item));
         when(historyRepo.findByOrderIdOrderByCreatedAtAsc(orderId)).thenReturn(List.of());
@@ -225,5 +229,39 @@ class OrderCheckoutServiceTest {
         assertEquals(OrderStatus.CANCELLED, result.status());
         verify(inventoryRepo).incrementAvailableQty("SKU-RESTORE", 2);
         verify(couponService).releaseRedemptionsForOrder(orderId);
+    }
+
+    @Test
+    void adminCannotForceConfirmAwaitingOrExpiredOrders() {
+        OrderRepository orderRepo = mock(OrderRepository.class);
+        OrderService orderService = new OrderService(
+                orderRepo,
+                mock(OrderItemRepository.class),
+                mock(OrderStatusHistoryRepository.class),
+                mock(SkuInventoryRepository.class),
+                mock(SkuLockService.class),
+                mock(CouponService.class),
+                mock(PaymentTransactionRepository.class),
+                mock(PaymentGatewayRegistry.class),
+                mock(ApplicationEventPublisher.class)
+        );
+        UUID orderId = UUID.randomUUID();
+        Order awaiting = new Order();
+        awaiting.setId(orderId);
+        awaiting.setStatus(OrderStatus.AWAITING_PAYMENT);
+        when(orderRepo.findById(orderId)).thenReturn(Optional.of(awaiting));
+
+        AppException ex1 = assertThrows(AppException.class,
+                () -> orderService.updateOrderStatusAdmin(orderId, OrderStatus.CONFIRMED, "manual", UUID.randomUUID(), "SUPER_ADMIN", "en"));
+        assertEquals("INVALID_ORDER_TRANSITION", ex1.getErrorCode());
+
+        Order expired = new Order();
+        expired.setId(orderId);
+        expired.setStatus(OrderStatus.PAYMENT_EXPIRED);
+        when(orderRepo.findById(orderId)).thenReturn(Optional.of(expired));
+
+        AppException ex2 = assertThrows(AppException.class,
+                () -> orderService.updateOrderStatusAdmin(orderId, OrderStatus.CONFIRMED, "manual", UUID.randomUUID(), "SUPER_ADMIN", "en"));
+        assertEquals("INVALID_ORDER_TRANSITION", ex2.getErrorCode());
     }
 }

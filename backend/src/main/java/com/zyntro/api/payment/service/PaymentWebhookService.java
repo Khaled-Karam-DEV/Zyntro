@@ -164,33 +164,40 @@ public class PaymentWebhookService {
         List<String> sortedSkus = items.stream().map(OrderItem::getSku).toList();
 
         try (LockHandle ignored = skuLockService.acquireSortedLocks(sortedSkus)) {
-            if (current == OrderStatus.AWAITING_PAYMENT) {
+            Order fresh = orderRepository.findById(order.getId()).orElse(order);
+            OrderStatus lockedStatus = fresh.getStatus();
+            if (lockedStatus == OrderStatus.CONFIRMED || lockedStatus == OrderStatus.PROCESSING
+                    || lockedStatus == OrderStatus.SHIPPED || lockedStatus == OrderStatus.DELIVERED) {
+                return "ALREADY_PROCESSED";
+            }
+
+            if (lockedStatus == OrderStatus.AWAITING_PAYMENT) {
                 Set<UUID> productIds = new HashSet<>();
                 for (OrderItem item : items) {
                     skuInventoryRepository.finalizeReservedQty(item.getSku(), item.getQuantity());
                     productIds.add(item.getProductId());
                 }
-                order.setStatus(OrderStatus.CONFIRMED);
-                order.setPaymentStatus(PaymentStatus.PAID);
-                order.setPaidAt(now);
-                orderRepository.save(order);
-                recordHistory(order.getId(), current, OrderStatus.CONFIRMED,
+                fresh.setStatus(OrderStatus.CONFIRMED);
+                fresh.setPaymentStatus(PaymentStatus.PAID);
+                fresh.setPaidAt(now);
+                orderRepository.save(fresh);
+                recordHistory(fresh.getId(), lockedStatus, OrderStatus.CONFIRMED,
                         "Payment verified via " + provider.providerCode().name() + ".", provider.providerCode().name());
-                publishPaidEvent(order, items, false);
+                publishPaidEvent(fresh, items, false);
                 eventPublisher.publishEvent(new SkuInventoryChangedEvent(productIds));
                 return "PROCESSED";
             }
 
-            if (current == OrderStatus.PAYMENT_EXPIRED) {
-                return handleLatePaidAfterExpiry(provider, order, txn, items, now);
+            if (lockedStatus == OrderStatus.PAYMENT_EXPIRED) {
+                return handleLatePaidAfterExpiry(provider, fresh, txn, items, now);
             }
 
-            if (current == OrderStatus.CANCELLED) {
-                RefundResult refund = provider.refund(txn, order.getGrandTotal(), "Order cancelled before payment settlement.");
-                order.setPaymentStatus(refund.refundedImmediately() ? PaymentStatus.REFUNDED : PaymentStatus.REFUND_REQUIRED);
-                order.setPaidAt(now);
-                orderRepository.save(order);
-                recordHistory(order.getId(), current, current,
+            if (lockedStatus == OrderStatus.CANCELLED) {
+                RefundResult refund = provider.refund(txn, fresh.getGrandTotal(), "Order cancelled before payment settlement.");
+                fresh.setPaymentStatus(refund.refundedImmediately() ? PaymentStatus.REFUNDED : PaymentStatus.REFUND_REQUIRED);
+                fresh.setPaidAt(now);
+                orderRepository.save(fresh);
+                recordHistory(fresh.getId(), lockedStatus, lockedStatus,
                         "Late payment received on cancelled order. " + refund.message(), provider.providerCode().name());
                 return refund.refundedImmediately() ? "REFUNDED_CANCELLED_ORDER" : "REFUND_REQUIRED_CANCELLED_ORDER";
             }

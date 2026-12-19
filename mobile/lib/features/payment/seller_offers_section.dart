@@ -217,7 +217,7 @@ class _SellerOffersSectionState extends State<SellerOffersSection> {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: cs.primaryContainer.withValues(alpha: 0.6),
+                                color: cs.surfaceContainerHighest,
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(

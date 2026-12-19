@@ -205,15 +205,14 @@ class _SandboxPaymentScreenState extends State<SandboxPaymentScreen> {
                                         vertical: 4,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: ZyntroColors.primary
-                                            .withValues(alpha: 0.12),
+                                        color: ZyntroColors.primary,
                                         borderRadius: BorderRadius.circular(99),
                                       ),
                                       child: Text(
                                         _formatRemaining(),
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w800,
-                                          color: ZyntroColors.primary,
+                                          color: Colors.white,
                                           fontFeatures: [
                                             FontFeature.tabularFigures(),
                                           ],

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ShieldCheck, XCircle, Clock, CreditCard } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
@@ -79,7 +80,16 @@ export default function SandboxPaymentPage() {
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <Navbar />
       <main className="mx-auto w-full max-w-lg flex-1 px-4 py-10 sm:px-6">
-        {loading ? (
+        {authReady && !user ? (
+          <div className="rounded-[18px] bg-[var(--bg-surface)] p-8 text-center space-y-4">
+            <p className="text-sm text-[var(--text-secondary)]">
+              {locale === "ar" ? "سجّل الدخول لعرض جلسة الدفع." : "Please sign in to view your payment session."}
+            </p>
+            <Link href="/login" className="inline-block">
+              <Button size="lg">{t.loginRegister}</Button>
+            </Link>
+          </div>
+        ) : loading ? (
           <div className="rounded-[18px] bg-[var(--bg-surface)] p-10 text-center text-sm text-[var(--text-secondary)]">
             ...
           </div>
