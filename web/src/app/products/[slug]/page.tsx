@@ -33,6 +33,8 @@ import { useWishlist } from "@/context/WishlistContext";
 import { useCompare } from "@/context/CompareContext";
 import { useDelivery } from "@/context/DeliveryContext";
 import { ProductDeliverySection } from "@/components/delivery/ProductDeliverySection";
+import { ProductInstallmentStrip } from "@/components/payment/ProductInstallmentStrip";
+import { SellerOffersSection } from "@/components/payment/SellerOffersSection";
 import { categorySlugToIllustrationKind } from "@/data/catalog";
 import {
   extractErrorMessage,
@@ -692,6 +694,11 @@ export default function ProductDetailPage() {
                     )}
                   </div>
 
+                  <ProductInstallmentStrip
+                    productSlug={detail.canonicalSlug}
+                    sku={selectedVariant?.sku ?? null}
+                  />
+
                   <hr className="border-0 border-t border-[var(--border-hairline)]" />
 
                   {/* Full-width Rounded-Full Primary CTA */}
@@ -969,6 +976,13 @@ export default function ProductDetailPage() {
                 <ProductDeliverySection
                   productSlug={detail.canonicalSlug}
                   sku={selectedVariant?.sku ?? null}
+                />
+
+                {/* Verified Partner Seller Offers (M-INSTALLMENTS-PDP) */}
+                <SellerOffersSection
+                  productSlug={detail.canonicalSlug}
+                  sku={selectedVariant?.sku ?? null}
+                  productTitle={detail.name}
                 />
 
                 {/* Customer Reviews Section */}

@@ -718,14 +718,23 @@ export interface ProductComparisonResponse {
 
 export type FulfillmentType = "HOME_DELIVERY" | "STORE_PICKUP";
 export type PaymentMethod = "COD" | "CARD" | "INSTALLMENT";
-export type PaymentStatus = "PENDING" | "PAID" | "FAILED" | "REFUNDED";
+export type PaymentStatus =
+  | "PENDING"
+  | "PAID"
+  | "FAILED"
+  | "EXPIRED"
+  | "REFUND_REQUIRED"
+  | "REFUNDED";
 export type OrderStatus =
+  | "AWAITING_PAYMENT"
   | "PENDING_CONFIRMATION"
   | "CONFIRMED"
   | "PROCESSING"
   | "SHIPPED"
   | "DELIVERED"
-  | "CANCELLED";
+  | "CANCELLED"
+  | "PAYMENT_EXPIRED"
+  | "PAID_OUT_OF_STOCK";
 
 export interface CartItemDto {
   productId: string;
@@ -745,6 +754,8 @@ export interface CartItemDto {
   inStock: boolean;
   available: boolean;
   heavyAppliance: boolean;
+  sellerName?: string | null;
+  fulfilledByZyntro?: boolean;
 }
 
 export interface CartWarningDto {
@@ -814,6 +825,8 @@ export interface OrderItemDto {
   quantity: number;
   lineTotal: number;
   heavyAppliance: boolean;
+  sellerName?: string | null;
+  fulfilledByZyntro?: boolean;
 }
 
 export interface OrderStatusHistoryDto {
@@ -874,8 +887,135 @@ export interface OrderDetailDto {
   deliveredAt: string | null;
   cancelledAt: string | null;
   cancellable: boolean;
+  reservationExpiresAt?: string | null;
+  paidAt?: string | null;
+  paymentProvider?: string | null;
+  installmentPlan?: OrderInstallmentSnapshotDto | null;
+  activePaymentSession?: ActivePaymentSessionDto | null;
   items: OrderItemDto[];
   history: OrderStatusHistoryDto[];
+}
+
+export interface InstallmentPlanDto {
+  planCode: string;
+  providerCode: string;
+  providerName: string;
+  providerType: "BANK" | "BNPL";
+  tenureMonths: number;
+  zeroInterest: boolean;
+  featured: boolean;
+  annualInterestRate: number;
+  adminFeePct: number;
+  downPaymentPct: number;
+  downPayment: number;
+  financedPrincipal: number;
+  adminFee: number;
+  interestTotal: number;
+  monthlyAmount: number;
+  totalPayable: number;
+  minAmount: number;
+  maxAmount: number;
+}
+
+export interface InstallmentCalculationResponseDto {
+  principalAmount: number;
+  currency: string;
+  eligible: boolean;
+  lowestMonthlyAmount: number | null;
+  lowestZeroInterestMonthlyAmount: number | null;
+  maxZeroInterestMonths: number | null;
+  availableTenures: number[];
+  plans: InstallmentPlanDto[];
+}
+
+export interface ProductSellerOfferDto {
+  id: string;
+  offerSku: string;
+  baseSku: string;
+  sellerCode: string;
+  sellerName: string;
+  sellerRating: number;
+  sellerReviewCount: number;
+  price: number;
+  availableQty: number;
+  inStock: boolean;
+  warrantyMonths: number;
+  fulfilledByZyntro: boolean;
+}
+
+export interface ProductSellerOffersResponseDto {
+  productId: string;
+  productSlug: string;
+  baseSku: string;
+  currency: string;
+  offerCount: number;
+  lowestOfferPrice: number | null;
+  offers: ProductSellerOfferDto[];
+}
+
+export interface OrderInstallmentSnapshotDto {
+  planCode: string;
+  providerCode: string;
+  providerName: string;
+  providerType: "BANK" | "BNPL";
+  tenureMonths: number;
+  annualInterestRate: number;
+  downPayment: number;
+  adminFee: number;
+  interestTotal: number;
+  monthlyAmount: number;
+  totalPayable: number;
+}
+
+export interface ActivePaymentSessionDto {
+  transactionId: string;
+  provider: string;
+  sessionId: string;
+  checkoutUrl: string;
+  amount: number;
+  currency: string;
+  status: string;
+  expiresAt: string;
+}
+
+export interface OrderPaymentStatusDto {
+  orderId: string;
+  orderNumber: string;
+  orderStatus: OrderStatus;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  paymentProvider: string | null;
+  grandTotal: number;
+  currency: string;
+  reservationExpiresAt: string | null;
+  paidAt: string | null;
+  canRetryPayment: boolean;
+  latestFailureMessage: string | null;
+  installmentPlan: OrderInstallmentSnapshotDto | null;
+}
+
+export interface SandboxSessionDetailDto {
+  sessionId: string;
+  orderId: string;
+  orderNumber: string;
+  paymentMethod: PaymentMethod;
+  installmentProviderName: string | null;
+  tenureMonths: number | null;
+  monthlyAmount: number | null;
+  amount: number;
+  currency: string;
+  status: string;
+  expiresAt: string;
+  returnUrl: string;
+}
+
+export interface SandboxCompleteResponseDto {
+  sessionId: string;
+  orderId: string;
+  transactionStatus: string;
+  orderStatus: OrderStatus;
+  paymentStatus: PaymentStatus;
+  returnUrl: string;
 }
 
 export interface CheckoutPayload {
@@ -883,9 +1023,11 @@ export interface CheckoutPayload {
   addressId?: string | null;
   pickupBranchId?: string | null;
   paymentMethod: PaymentMethod;
+  installmentPlanCode?: string | null;
   couponCode?: string | null;
   expectedGrandTotal: number;
   notes?: string | null;
+  clientPlatform?: "WEB" | "MOBILE";
 }
 
 export interface UserAddress {
@@ -1835,4 +1977,86 @@ export const zyntroApi = {
       signal: options?.signal,
     });
   },
+
+  getProductInstallments: (
+    slug: string,
+    sku: string | null | undefined,
+    locale: string,
+    options?: { signal?: AbortSignal }
+  ) => {
+    const qs = new URLSearchParams({ locale });
+    if (sku) qs.set("sku", sku);
+    return request<InstallmentCalculationResponseDto>(
+      `/api/v1/products/${encodeURIComponent(slug)}/installments?${qs.toString()}`,
+      { signal: options?.signal }
+    );
+  },
+
+  calculateInstallments: (
+    amount: number,
+    locale: string,
+    options?: { signal?: AbortSignal }
+  ) => {
+    const qs = new URLSearchParams({ amount: amount.toFixed(2), locale });
+    return request<InstallmentCalculationResponseDto>(
+      `/api/v1/payments/installments/calculate?${qs.toString()}`,
+      { signal: options?.signal }
+    );
+  },
+
+  getProductOffers: (
+    slug: string,
+    sku: string | null | undefined,
+    locale: string,
+    options?: { signal?: AbortSignal }
+  ) => {
+    const qs = new URLSearchParams({ locale });
+    if (sku) qs.set("sku", sku);
+    return request<ProductSellerOffersResponseDto>(
+      `/api/v1/products/${encodeURIComponent(slug)}/offers?${qs.toString()}`,
+      { signal: options?.signal }
+    );
+  },
+
+  payOrder: (id: string, locale: string, clientPlatform: "WEB" | "MOBILE" = "WEB") =>
+    request<OrderDetailDto>(
+      `/api/v1/orders/${encodeURIComponent(id)}/pay?locale=${encodeURIComponent(locale)}`,
+      {
+        method: "POST",
+        body: JSON.stringify({ clientPlatform }),
+      }
+    ),
+
+  getOrderPaymentStatus: (
+    id: string,
+    locale: string,
+    options?: { signal?: AbortSignal }
+  ) =>
+    request<OrderPaymentStatusDto>(
+      `/api/v1/orders/${encodeURIComponent(id)}/payment-status?locale=${encodeURIComponent(locale)}`,
+      { signal: options?.signal }
+    ),
+
+  getSandboxSession: (
+    sessionId: string,
+    locale: string,
+    options?: { signal?: AbortSignal }
+  ) =>
+    request<SandboxSessionDetailDto>(
+      `/api/v1/payments/sandbox/sessions/${encodeURIComponent(sessionId)}?locale=${encodeURIComponent(locale)}`,
+      { signal: options?.signal }
+    ),
+
+  completeSandboxSession: (
+    sessionId: string,
+    outcome: "SUCCESS" | "FAILED",
+    failureReason?: string | null
+  ) =>
+    request<SandboxCompleteResponseDto>(
+      `/api/v1/payments/sandbox/sessions/${encodeURIComponent(sessionId)}/complete`,
+      {
+        method: "POST",
+        body: JSON.stringify({ outcome, failureReason: failureReason ?? null }),
+      }
+    ),
 };

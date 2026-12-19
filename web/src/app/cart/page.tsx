@@ -131,6 +131,18 @@ export default function CartPage() {
                       <p className="mt-1 text-[11px] text-[var(--text-muted)]" dir="ltr">
                         SKU: {item.sku}
                       </p>
+                      {item.sellerName && (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="rounded-full bg-[var(--bg-raised)] px-2.5 py-0.5 font-medium text-[var(--text-primary)]">
+                            {t.sellerSoldBy}: {item.sellerName}
+                          </span>
+                          {item.fulfilledByZyntro && (
+                            <span className="rounded-full bg-[var(--bg-raised)] px-2.5 py-0.5 font-medium text-[var(--accent)]">
+                              {t.sellerFulfilledByZyntro}
+                            </span>
+                          )}
+                        </div>
+                      )}
                       {!item.available && (
                         <p className="mt-1 text-xs font-medium text-[var(--negative)]">
                           {item.inStock
