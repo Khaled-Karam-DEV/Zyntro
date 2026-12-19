@@ -11,7 +11,7 @@ import { useApp } from "@/context/AppContext";
 import { ApiClientError, extractErrorMessage, zyntroApi } from "@/lib/api";
 
 export default function AccountPage() {
-  const { user, setSession, clearSession } = useApp();
+  const { t, user, setSession, clearSession } = useApp();
   const [phone, setPhone] = useState(user?.phone ?? "");
   const [code, setCode] = useState("");
   const [otpSent, setOtpSent] = useState(false);
@@ -148,13 +148,13 @@ export default function AccountPage() {
           <Link href="/account/orders" className="block">
             <Button variant="secondary" className="w-full">
               <Package className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.5} />
-              <span>My Orders</span>
+              <span>{t.ordersTitle}</span>
             </Button>
           </Link>
           <Link href="/wishlist" className="block">
             <Button variant="secondary" className="w-full">
               <Heart className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.5} />
-              <span>Wishlist</span>
+              <span>{t.wishlistTitle}</span>
             </Button>
           </Link>
         </div>

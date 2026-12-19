@@ -12,7 +12,7 @@ interface CartContextValue {
   loading: boolean;
   mutating: boolean;
   error: string | null;
-  refreshCart: (opts?: { fulfillmentType?: FulfillmentType; pickupBranchId?: string | null }) => Promise<CartPayload | null>;
+  refreshCart: (opts?: { fulfillmentType?: FulfillmentType; pickupBranchId?: string | null; zoneId?: string | null }) => Promise<CartPayload | null>;
   addSkuToCart: (sku: string, quantity: number, labelForToast?: string) => Promise<boolean>;
   addProductToCartBySlug: (slug: string, labelForToast: string) => Promise<boolean>;
   updateQuantity: (sku: string, quantity: number) => Promise<boolean>;
@@ -52,13 +52,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   );
 
   const refreshCart = useCallback(
-    async (opts?: { fulfillmentType?: FulfillmentType; pickupBranchId?: string | null }) => {
+    async (opts?: { fulfillmentType?: FulfillmentType; pickupBranchId?: string | null; zoneId?: string | null }) => {
       const seq = ++reqSeqRef.current;
       setLoading(true);
       try {
         const res = await zyntroApi.getCart({
           locale,
-          zoneId: selectedZone?.id ?? null,
+          zoneId: opts?.zoneId !== undefined ? opts.zoneId : (selectedZone?.id ?? null),
           fulfillmentType: opts?.fulfillmentType ?? "HOME_DELIVERY",
           pickupBranchId: opts?.pickupBranchId ?? null,
         });
@@ -121,7 +121,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setMutating(true);
       setError(null);
       try {
-        const res = await zyntroApi.addCartItem(sku, quantity, locale);
+        const res = await zyntroApi.addCartItem(sku, quantity, locale, selectedZone?.id ?? null);
         if (res.data) {
           applyCartState(res.data);
           notifyOtherTabs();
@@ -140,7 +140,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setMutating(false);
       }
     },
-    [locale, applyCartState, notifyOtherTabs, showToast]
+    [locale, selectedZone?.id, applyCartState, notifyOtherTabs, showToast]
   );
 
   const addProductToCartBySlug = useCallback(
@@ -179,7 +179,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setMutating(true);
       setError(null);
       try {
-        const res = await zyntroApi.updateCartItem(sku, quantity, locale);
+        const res = await zyntroApi.updateCartItem(sku, quantity, locale, selectedZone?.id ?? null);
         if (res.data) {
           applyCartState(res.data);
           notifyOtherTabs();
@@ -194,7 +194,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setMutating(false);
       }
     },
-    [locale, applyCartState, notifyOtherTabs]
+    [locale, selectedZone?.id, applyCartState, notifyOtherTabs]
   );
 
   const removeItem = useCallback(
@@ -203,7 +203,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setMutating(true);
       setError(null);
       try {
-        const res = await zyntroApi.removeCartItem(sku, locale);
+        const res = await zyntroApi.removeCartItem(sku, locale, selectedZone?.id ?? null);
         if (res.data) {
           applyCartState(res.data);
           notifyOtherTabs();
@@ -217,7 +217,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setMutating(false);
       }
     },
-    [locale, applyCartState, notifyOtherTabs]
+    [locale, selectedZone?.id, applyCartState, notifyOtherTabs]
   );
 
   const clearCart = useCallback(async () => {
@@ -242,7 +242,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setMutating(true);
       setError(null);
       try {
-        const res = await zyntroApi.applyCartCoupon(code, locale);
+        const res = await zyntroApi.applyCartCoupon(code, locale, selectedZone?.id ?? null);
         if (res.data) {
           applyCartState(res.data);
           notifyOtherTabs();
@@ -256,14 +256,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setMutating(false);
       }
     },
-    [locale, applyCartState, notifyOtherTabs]
+    [locale, selectedZone?.id, applyCartState, notifyOtherTabs]
   );
 
   const removeCoupon = useCallback(async () => {
     ++reqSeqRef.current;
     setMutating(true);
     try {
-      const res = await zyntroApi.removeCartCoupon(locale);
+      const res = await zyntroApi.removeCartCoupon(locale, selectedZone?.id ?? null);
       if (res.data) {
         applyCartState(res.data);
         notifyOtherTabs();
@@ -275,7 +275,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setMutating(false);
     }
-  }, [locale, applyCartState, notifyOtherTabs]);
+  }, [locale, selectedZone?.id, applyCartState, notifyOtherTabs]);
 
   const value = useMemo<CartContextValue>(
     () => ({

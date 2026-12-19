@@ -115,6 +115,11 @@ public class CartService {
 
     @Transactional(readOnly = true)
     public CartDto addItem(UUID userId, String guestToken, String rawSku, int quantity, String rawLocale) {
+        return addItem(userId, guestToken, rawSku, quantity, rawLocale, null);
+    }
+
+    @Transactional(readOnly = true)
+    public CartDto addItem(UUID userId, String guestToken, String rawSku, int quantity, String rawLocale, UUID zoneId) {
         String sku = InventorySyncService.normalizeSku(rawSku);
         validateQuantity(quantity);
 
@@ -161,11 +166,16 @@ public class CartService {
 
         StoredCart updated = new StoredCart(items, cart.couponCode());
         saveCart(userId, guestToken, updated);
-        return hydrate(updated, userId, rawLocale, null, null, FulfillmentType.HOME_DELIVERY).cartDto();
+        return hydrate(updated, userId, rawLocale, zoneId, null, FulfillmentType.HOME_DELIVERY).cartDto();
     }
 
     @Transactional(readOnly = true)
     public CartDto updateItemQuantity(UUID userId, String guestToken, String rawSku, int quantity, String rawLocale) {
+        return updateItemQuantity(userId, guestToken, rawSku, quantity, rawLocale, null);
+    }
+
+    @Transactional(readOnly = true)
+    public CartDto updateItemQuantity(UUID userId, String guestToken, String rawSku, int quantity, String rawLocale, UUID zoneId) {
         String sku = InventorySyncService.normalizeSku(rawSku);
         validateQuantity(quantity);
 
@@ -186,11 +196,16 @@ public class CartService {
         items.set(idx, new StoredCartItem(sku, quantity, items.get(idx).addedAt()));
         StoredCart updated = new StoredCart(items, cart.couponCode());
         saveCart(userId, guestToken, updated);
-        return hydrate(updated, userId, rawLocale, null, null, FulfillmentType.HOME_DELIVERY).cartDto();
+        return hydrate(updated, userId, rawLocale, zoneId, null, FulfillmentType.HOME_DELIVERY).cartDto();
     }
 
     @Transactional(readOnly = true)
     public CartDto removeItem(UUID userId, String guestToken, String rawSku, String rawLocale) {
+        return removeItem(userId, guestToken, rawSku, rawLocale, null);
+    }
+
+    @Transactional(readOnly = true)
+    public CartDto removeItem(UUID userId, String guestToken, String rawSku, String rawLocale, UUID zoneId) {
         String sku = InventorySyncService.normalizeSku(rawSku);
         StoredCart cart = loadCart(userId, guestToken);
         List<StoredCartItem> items = cart.items().stream()
@@ -198,7 +213,7 @@ public class CartService {
                 .toList();
         StoredCart updated = new StoredCart(items, items.isEmpty() ? null : cart.couponCode());
         saveCart(userId, guestToken, updated);
-        return hydrate(updated, userId, rawLocale, null, null, FulfillmentType.HOME_DELIVERY).cartDto();
+        return hydrate(updated, userId, rawLocale, zoneId, null, FulfillmentType.HOME_DELIVERY).cartDto();
     }
 
     public CartDto clearCart(UUID userId, String guestToken, String rawLocale) {
@@ -212,6 +227,11 @@ public class CartService {
 
     @Transactional(readOnly = true)
     public CartDto applyCoupon(UUID userId, String guestToken, String rawCode, String rawLocale) {
+        return applyCoupon(userId, guestToken, rawCode, rawLocale, null);
+    }
+
+    @Transactional(readOnly = true)
+    public CartDto applyCoupon(UUID userId, String guestToken, String rawCode, String rawLocale, UUID zoneId) {
         String locale = CatalogValidationSupport.normalizeLocale(rawLocale);
         boolean arabic = "ar".equals(locale);
         String normalizedCode = CouponService.normalizeCode(rawCode);
@@ -223,7 +243,7 @@ public class CartService {
             throw new AppException("CART_EMPTY", arabic ? "أضف منتجات أولاً قبل تطبيق كود الخصم." : "Add items to your cart before applying a promo code.", HttpStatus.BAD_REQUEST);
         }
         StoredCart candidate = new StoredCart(cart.items(), normalizedCode);
-        HydratedCart hydrated = hydrate(candidate, userId, rawLocale, null, null, FulfillmentType.HOME_DELIVERY);
+        HydratedCart hydrated = hydrate(candidate, userId, rawLocale, zoneId, null, FulfillmentType.HOME_DELIVERY);
         if (hydrated.couponEvaluation() == null || !hydrated.couponEvaluation().valid()) {
             String errCode = hydrated.couponEvaluation() != null ? hydrated.couponEvaluation().errorCode() : "INVALID_COUPON";
             String msg = hydrated.couponEvaluation() != null ? hydrated.couponEvaluation().message() : "Invalid promo code.";
@@ -235,10 +255,15 @@ public class CartService {
 
     @Transactional(readOnly = true)
     public CartDto removeCoupon(UUID userId, String guestToken, String rawLocale) {
+        return removeCoupon(userId, guestToken, rawLocale, null);
+    }
+
+    @Transactional(readOnly = true)
+    public CartDto removeCoupon(UUID userId, String guestToken, String rawLocale, UUID zoneId) {
         StoredCart cart = loadCart(userId, guestToken);
         StoredCart updated = new StoredCart(cart.items(), null);
         saveCart(userId, guestToken, updated);
-        return hydrate(updated, userId, rawLocale, null, null, FulfillmentType.HOME_DELIVERY).cartDto();
+        return hydrate(updated, userId, rawLocale, zoneId, null, FulfillmentType.HOME_DELIVERY).cartDto();
     }
 
     @Transactional(readOnly = true)
@@ -329,20 +354,8 @@ public class CartService {
             }
         }
 
-        Map<String, CategoryDocument> categoryMap = new HashMap<>();
-        if (!categoryIds.isEmpty()) {
-            categoryRepository.findAllById(categoryIds).forEach(c -> {
-                categoryMap.put(c.getId(), c);
-                if (c.getAncestors() != null) {
-                    categoryIds.addAll(c.getAncestors());
-                }
-            });
-            Set<String> missingAncestors = new HashSet<>(categoryIds);
-            missingAncestors.removeAll(categoryMap.keySet());
-            if (!missingAncestors.isEmpty()) {
-                categoryRepository.findAllById(missingAncestors).forEach(c -> categoryMap.put(c.getId(), c));
-            }
-        }
+        Map<String, CategoryDocument> categoryMap =
+                ProductProjectionSupport.loadCategoryMapWithAncestors(categoryRepository, categoryIds);
         Map<String, BrandDocument> brandMap = new HashMap<>();
         if (!brandIds.isEmpty()) {
             brandRepository.findAllById(brandIds).forEach(b -> brandMap.put(b.getId(), b));

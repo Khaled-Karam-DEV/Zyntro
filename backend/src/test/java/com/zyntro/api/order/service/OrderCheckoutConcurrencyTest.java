@@ -121,7 +121,7 @@ class OrderCheckoutConcurrencyTest {
 
         when(cartService.hydrateForCheckout(any(), anyString(), any(), any(), any(), any())).thenReturn(hydrated);
         when(orderRepo.findByUserIdAndIdempotencyKey(any(), anyString())).thenReturn(Optional.empty());
-        when(orderRepo.save(any(Order.class))).thenAnswer(inv -> {
+        when(orderRepo.saveAndFlush(any(Order.class))).thenAnswer(inv -> {
             Order o = inv.getArgument(0);
             o.setId(UUID.randomUUID());
             return o;

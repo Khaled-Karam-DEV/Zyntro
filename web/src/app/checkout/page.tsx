@@ -62,20 +62,24 @@ export default function CheckoutPage() {
       .then((res) => {
         const list = res.data ?? [];
         setBranches(list);
-        if (list.length > 0 && !selectedBranchId) {
-          setSelectedBranchId(list[0].id);
+        if (list.length > 0) {
+          setSelectedBranchId((prev) => prev ?? list[0].id);
         }
       })
       .catch(() => {});
-  }, [authReady, user, locale]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [authReady, user, locale]);
+
+  const selectedAddress = addresses.find((a) => a.id === selectedAddressId) ?? null;
+  const activeZoneId = fulfillmentType === "HOME_DELIVERY" ? (selectedAddress?.zoneId ?? null) : null;
 
   useEffect(() => {
     if (!authReady || !user) return;
     void refreshCart({
       fulfillmentType,
+      zoneId: activeZoneId,
       pickupBranchId: fulfillmentType === "STORE_PICKUP" ? selectedBranchId : null,
     });
-  }, [authReady, user, fulfillmentType, selectedBranchId, refreshCart]);
+  }, [authReady, user, fulfillmentType, activeZoneId, selectedBranchId, refreshCart]);
 
   if (!authReady) {
     return (
@@ -151,6 +155,7 @@ export default function CheckoutPage() {
         idempotencyKeyRef.current = createIdempotencyKey();
         await refreshCart({
           fulfillmentType,
+          zoneId: activeZoneId,
           pickupBranchId: fulfillmentType === "STORE_PICKUP" ? selectedBranchId : null,
         });
       } else {

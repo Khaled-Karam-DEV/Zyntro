@@ -134,18 +134,22 @@ public class InventorySyncService {
         rows.forEach(r -> bySku.put(normalizeSku(r.getSku()), r));
 
         boolean modified = false;
+        boolean anyInStock = false;
         for (ProductVariant variant : product.getVariants()) {
-            if (variant.getSku() == null) {
-                continue;
+            if (variant.getSku() != null) {
+                SkuInventory row = bySku.get(normalizeSku(variant.getSku()));
+                if (row != null && variant.getStockQuantity() != row.getAvailableQty()) {
+                    variant.setStockQuantity(row.getAvailableQty());
+                    modified = true;
+                }
             }
-            SkuInventory row = bySku.get(normalizeSku(variant.getSku()));
-            if (row == null) {
-                continue;
+            if (variant.isActive() && variant.getStockQuantity() > 0) {
+                anyInStock = true;
             }
-            if (variant.getStockQuantity() != row.getAvailableQty()) {
-                variant.setStockQuantity(row.getAvailableQty());
-                modified = true;
-            }
+        }
+        if (product.isInStock() != anyInStock) {
+            product.setInStock(anyInStock);
+            modified = true;
         }
         if (modified) {
             productRepository.save(product);

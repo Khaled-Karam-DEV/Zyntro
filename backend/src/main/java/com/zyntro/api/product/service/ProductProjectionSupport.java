@@ -3,6 +3,7 @@ package com.zyntro.api.product.service;
 import com.zyntro.api.catalog.domain.BrandDocument;
 import com.zyntro.api.catalog.domain.CategoryDocument;
 import com.zyntro.api.catalog.dto.CatalogValidationSupport;
+import com.zyntro.api.catalog.repository.CategoryRepository;
 import com.zyntro.api.media.service.MediaStorageService;
 import com.zyntro.api.product.domain.ProductDocument;
 import com.zyntro.api.product.domain.ProductMediaItem;
@@ -12,9 +13,13 @@ import com.zyntro.api.product.dto.ProductCardDto;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Shared pure projection helpers for product visibility, pricing metadata, media URLs,
@@ -32,6 +37,29 @@ public final class ProductProjectionSupport {
             BigDecimal compareAtPrice,
             Integer discountPercent
     ) {
+    }
+
+    public static Map<String, CategoryDocument> loadCategoryMapWithAncestors(
+            CategoryRepository categoryRepository,
+            Collection<String> seedCategoryIds
+    ) {
+        Map<String, CategoryDocument> categoryMap = new HashMap<>();
+        if (seedCategoryIds == null || seedCategoryIds.isEmpty()) {
+            return categoryMap;
+        }
+        Set<String> allIds = new HashSet<>(seedCategoryIds);
+        categoryRepository.findAllById(allIds).forEach(c -> {
+            categoryMap.put(c.getId(), c);
+            if (c.getAncestors() != null) {
+                allIds.addAll(c.getAncestors());
+            }
+        });
+        Set<String> missingAncestors = new HashSet<>(allIds);
+        missingAncestors.removeAll(categoryMap.keySet());
+        if (!missingAncestors.isEmpty()) {
+            categoryRepository.findAllById(missingAncestors).forEach(c -> categoryMap.put(c.getId(), c));
+        }
+        return categoryMap;
     }
 
     public static boolean isCategoryHierarchyActive(

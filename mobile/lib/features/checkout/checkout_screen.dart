@@ -67,9 +67,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           : addrs.firstWhere((a) => a.isDefault, orElse: () => addrs.first);
       _selectedAddressId ??= defAddr?.id;
       _selectedBranchId ??= branches.isNotEmpty ? branches.first.id : null;
+      final selectedAddr = _selectedAddressId == null
+          ? defAddr
+          : addrs.firstWhere(
+              (a) => a.id == _selectedAddressId,
+              orElse: () => defAddr ?? addrs.first,
+            );
       final cart = await _api.fetchCart(
         widget.appState,
-        zoneId: _fulfillmentType == 'HOME_DELIVERY' ? defAddr?.zoneId : null,
+        zoneId: _fulfillmentType == 'HOME_DELIVERY' ? selectedAddr?.zoneId : null,
         pickupBranchId: _fulfillmentType == 'STORE_PICKUP' ? _selectedBranchId : null,
         fulfillmentType: _fulfillmentType,
       );

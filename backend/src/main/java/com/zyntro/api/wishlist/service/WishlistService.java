@@ -82,18 +82,8 @@ public class WishlistService {
             brandRepository.findAllById(brandIds).forEach(b -> brandMap.put(b.getId(), b));
         }
 
-        Map<String, CategoryDocument> categoryMap = new HashMap<>();
-        if (!categoryIds.isEmpty()) {
-            categoryRepository.findAllById(categoryIds).forEach(c -> {
-                categoryMap.put(c.getId(), c);
-                if (c.getAncestors() != null) categoryIds.addAll(c.getAncestors());
-            });
-            Set<String> missing = new HashSet<>(categoryIds);
-            missing.removeAll(categoryMap.keySet());
-            if (!missing.isEmpty()) {
-                categoryRepository.findAllById(missing).forEach(c -> categoryMap.put(c.getId(), c));
-            }
-        }
+        Map<String, CategoryDocument> categoryMap =
+                ProductProjectionSupport.loadCategoryMapWithAncestors(categoryRepository, categoryIds);
 
         Map<String, SkuInventory> inventoryBySku = new HashMap<>();
         if (!candidateSkus.isEmpty()) {

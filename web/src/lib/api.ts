@@ -1646,44 +1646,59 @@ export const zyntroApi = {
     });
   },
 
-  addCartItem: (sku: string, quantity: number, locale: string) =>
-    request<CartPayload>(`/api/v1/cart/items?locale=${encodeURIComponent(locale)}`, {
+  addCartItem: (sku: string, quantity: number, locale: string, zoneId?: string | null) => {
+    const qs = new URLSearchParams({ locale });
+    if (zoneId) qs.set("zoneId", zoneId);
+    return request<CartPayload>(`/api/v1/cart/items?${qs.toString()}`, {
       method: "POST",
       body: JSON.stringify({ sku, quantity }),
-    }),
+    });
+  },
 
-  updateCartItem: (sku: string, quantity: number, locale: string) =>
-    request<CartPayload>(
-      `/api/v1/cart/items/${encodeURIComponent(sku)}?locale=${encodeURIComponent(locale)}`,
+  updateCartItem: (sku: string, quantity: number, locale: string, zoneId?: string | null) => {
+    const qs = new URLSearchParams({ locale });
+    if (zoneId) qs.set("zoneId", zoneId);
+    return request<CartPayload>(
+      `/api/v1/cart/items/${encodeURIComponent(sku)}?${qs.toString()}`,
       {
         method: "PATCH",
         body: JSON.stringify({ quantity }),
       }
-    ),
+    );
+  },
 
-  removeCartItem: (sku: string, locale: string) =>
-    request<CartPayload>(
-      `/api/v1/cart/items/${encodeURIComponent(sku)}?locale=${encodeURIComponent(locale)}`,
+  removeCartItem: (sku: string, locale: string, zoneId?: string | null) => {
+    const qs = new URLSearchParams({ locale });
+    if (zoneId) qs.set("zoneId", zoneId);
+    return request<CartPayload>(
+      `/api/v1/cart/items/${encodeURIComponent(sku)}?${qs.toString()}`,
       {
         method: "DELETE",
       }
-    ),
+    );
+  },
 
   clearCart: (locale: string) =>
     request<CartPayload>(`/api/v1/cart?locale=${encodeURIComponent(locale)}`, {
       method: "DELETE",
     }),
 
-  applyCartCoupon: (code: string, locale: string) =>
-    request<CartPayload>(`/api/v1/cart/coupon?locale=${encodeURIComponent(locale)}`, {
+  applyCartCoupon: (code: string, locale: string, zoneId?: string | null) => {
+    const qs = new URLSearchParams({ locale });
+    if (zoneId) qs.set("zoneId", zoneId);
+    return request<CartPayload>(`/api/v1/cart/coupon?${qs.toString()}`, {
       method: "POST",
       body: JSON.stringify({ code }),
-    }),
+    });
+  },
 
-  removeCartCoupon: (locale: string) =>
-    request<CartPayload>(`/api/v1/cart/coupon?locale=${encodeURIComponent(locale)}`, {
+  removeCartCoupon: (locale: string, zoneId?: string | null) => {
+    const qs = new URLSearchParams({ locale });
+    if (zoneId) qs.set("zoneId", zoneId);
+    return request<CartPayload>(`/api/v1/cart/coupon?${qs.toString()}`, {
       method: "DELETE",
-    }),
+    });
+  },
 
   mergeGuestCart: (locale: string) =>
     request<CartPayload>(`/api/v1/cart/merge?locale=${encodeURIComponent(locale)}`, {

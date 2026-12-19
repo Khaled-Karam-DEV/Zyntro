@@ -12,6 +12,7 @@ import com.zyntro.api.order.service.OrderCheckoutService;
 import com.zyntro.api.order.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -41,12 +42,18 @@ public class OrderController {
             @RequestParam(defaultValue = "en") String locale,
             @Valid @RequestBody CheckoutRequest request
     ) {
-        CheckoutResult result = checkoutService.checkoutCod(principal.userId(), idempotencyKey, request, locale);
-        HttpStatus status = result.replayed() ? HttpStatus.OK : HttpStatus.CREATED;
-        String message = result.replayed()
-                ? "Order already placed for this request."
-                : "Order placed successfully via Cash on Delivery.";
-        return ResponseEntity.status(status).body(ApiResponse.ok(result.order(), message));
+        try {
+            CheckoutResult result = checkoutService.checkoutCod(principal.userId(), idempotencyKey, request, locale);
+            HttpStatus status = result.replayed() ? HttpStatus.OK : HttpStatus.CREATED;
+            String message = result.replayed()
+                    ? "Order already placed for this request."
+                    : "Order placed successfully via Cash on Delivery.";
+            return ResponseEntity.status(status).body(ApiResponse.ok(result.order(), message));
+        } catch (DataIntegrityViolationException ex) {
+            return checkoutService.findReplayOrder(principal.userId(), idempotencyKey, locale)
+                    .map(replayed -> ResponseEntity.ok(ApiResponse.ok(replayed, "Order already placed for this request.")))
+                    .orElseThrow(() -> ex);
+        }
     }
 
     @GetMapping

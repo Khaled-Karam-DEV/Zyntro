@@ -271,6 +271,34 @@ class OrderDetailModel {
 }
 
 extension ZyntroCommerceApi on ZyntroApiClient {
+  Future<Map<String, dynamic>> _sendCartRequest(
+    AppState appState,
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) {
+    return appState.session != null
+        ? runWithRefresh(
+            appState,
+            (t) => sendCommerceRequest(method, path, body: body, token: t),
+          )
+        : sendCommerceRequest(
+            method,
+            path,
+            body: body,
+            extraHeaders: {'X-Guest-Cart-Token': appState.guestCartToken},
+          );
+  }
+
+  String _cartZoneQuery(AppState appState, {String? zoneIdOverride}) {
+    final locale = Uri.encodeQueryComponent(appState.locale.languageCode);
+    final zoneId = zoneIdOverride ?? appState.deliveryZone?.zoneId;
+    if (zoneId != null && zoneId.isNotEmpty) {
+      return 'locale=$locale&zoneId=${Uri.encodeQueryComponent(zoneId)}';
+    }
+    return 'locale=$locale';
+  }
+
   Future<CartPayloadModel> fetchCart(
     AppState appState, {
     String? zoneId,
@@ -285,30 +313,15 @@ extension ZyntroCommerceApi on ZyntroApiClient {
       if (pickupBranchId != null && pickupBranchId.isNotEmpty)
         'pickupBranchId=${Uri.encodeQueryComponent(pickupBranchId)}',
     ].join('&');
-    final Map<String, dynamic> res = appState.session != null
-        ? await runWithRefresh(appState, (t) => sendCommerceRequest('GET', '/api/v1/cart?$qs', token: t))
-        : await sendCommerceRequest(
-            'GET',
-            '/api/v1/cart?$qs',
-            extraHeaders: {'X-Guest-Cart-Token': appState.guestCartToken},
-          );
+    final res = await _sendCartRequest(appState, 'GET', '/api/v1/cart?$qs');
     final payload = CartPayloadModel.fromJson(res['data'] as Map<String, dynamic>);
     appState.setCartCount(payload.totalQuantity);
     return payload;
   }
 
   Future<CartPayloadModel> addCartItem(AppState appState, String sku, {int quantity = 1}) async {
-    final locale = appState.locale.languageCode;
-    final path = '/api/v1/cart/items?locale=$locale';
-    final body = {'sku': sku, 'quantity': quantity};
-    final res = appState.session != null
-        ? await runWithRefresh(appState, (t) => sendCommerceRequest('POST', path, body: body, token: t))
-        : await sendCommerceRequest(
-            'POST',
-            path,
-            body: body,
-            extraHeaders: {'X-Guest-Cart-Token': appState.guestCartToken},
-          );
+    final path = '/api/v1/cart/items?${_cartZoneQuery(appState)}';
+    final res = await _sendCartRequest(appState, 'POST', path, body: {'sku': sku, 'quantity': quantity});
     final payload = CartPayloadModel.fromJson(res['data'] as Map<String, dynamic>);
     appState.setCartCount(payload.totalQuantity);
     appState.bumpCartRevision();
@@ -316,17 +329,8 @@ extension ZyntroCommerceApi on ZyntroApiClient {
   }
 
   Future<CartPayloadModel> updateCartItem(AppState appState, String sku, int quantity) async {
-    final locale = appState.locale.languageCode;
-    final path = '/api/v1/cart/items/${Uri.encodeComponent(sku)}?locale=$locale';
-    final body = {'quantity': quantity};
-    final res = appState.session != null
-        ? await runWithRefresh(appState, (t) => sendCommerceRequest('PATCH', path, body: body, token: t))
-        : await sendCommerceRequest(
-            'PATCH',
-            path,
-            body: body,
-            extraHeaders: {'X-Guest-Cart-Token': appState.guestCartToken},
-          );
+    final path = '/api/v1/cart/items/${Uri.encodeComponent(sku)}?${_cartZoneQuery(appState)}';
+    final res = await _sendCartRequest(appState, 'PATCH', path, body: {'quantity': quantity});
     final payload = CartPayloadModel.fromJson(res['data'] as Map<String, dynamic>);
     appState.setCartCount(payload.totalQuantity);
     appState.bumpCartRevision();
@@ -334,15 +338,8 @@ extension ZyntroCommerceApi on ZyntroApiClient {
   }
 
   Future<CartPayloadModel> removeCartItem(AppState appState, String sku) async {
-    final locale = appState.locale.languageCode;
-    final path = '/api/v1/cart/items/${Uri.encodeComponent(sku)}?locale=$locale';
-    final res = appState.session != null
-        ? await runWithRefresh(appState, (t) => sendCommerceRequest('DELETE', path, token: t))
-        : await sendCommerceRequest(
-            'DELETE',
-            path,
-            extraHeaders: {'X-Guest-Cart-Token': appState.guestCartToken},
-          );
+    final path = '/api/v1/cart/items/${Uri.encodeComponent(sku)}?${_cartZoneQuery(appState)}';
+    final res = await _sendCartRequest(appState, 'DELETE', path);
     final payload = CartPayloadModel.fromJson(res['data'] as Map<String, dynamic>);
     appState.setCartCount(payload.totalQuantity);
     appState.bumpCartRevision();
@@ -350,17 +347,8 @@ extension ZyntroCommerceApi on ZyntroApiClient {
   }
 
   Future<CartPayloadModel> applyCartCoupon(AppState appState, String code) async {
-    final locale = appState.locale.languageCode;
-    final path = '/api/v1/cart/coupon?locale=$locale';
-    final body = {'code': code};
-    final res = appState.session != null
-        ? await runWithRefresh(appState, (t) => sendCommerceRequest('POST', path, body: body, token: t))
-        : await sendCommerceRequest(
-            'POST',
-            path,
-            body: body,
-            extraHeaders: {'X-Guest-Cart-Token': appState.guestCartToken},
-          );
+    final path = '/api/v1/cart/coupon?${_cartZoneQuery(appState)}';
+    final res = await _sendCartRequest(appState, 'POST', path, body: {'code': code});
     final payload = CartPayloadModel.fromJson(res['data'] as Map<String, dynamic>);
     appState.setCartCount(payload.totalQuantity);
     appState.bumpCartRevision();
@@ -368,15 +356,8 @@ extension ZyntroCommerceApi on ZyntroApiClient {
   }
 
   Future<CartPayloadModel> removeCartCoupon(AppState appState) async {
-    final locale = appState.locale.languageCode;
-    final path = '/api/v1/cart/coupon?locale=$locale';
-    final res = appState.session != null
-        ? await runWithRefresh(appState, (t) => sendCommerceRequest('DELETE', path, token: t))
-        : await sendCommerceRequest(
-            'DELETE',
-            path,
-            extraHeaders: {'X-Guest-Cart-Token': appState.guestCartToken},
-          );
+    final path = '/api/v1/cart/coupon?${_cartZoneQuery(appState)}';
+    final res = await _sendCartRequest(appState, 'DELETE', path);
     final payload = CartPayloadModel.fromJson(res['data'] as Map<String, dynamic>);
     appState.setCartCount(payload.totalQuantity);
     appState.bumpCartRevision();

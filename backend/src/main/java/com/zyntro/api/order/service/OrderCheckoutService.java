@@ -45,6 +45,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -268,7 +269,7 @@ public class OrderCheckoutService {
                 order.setPickupBranchAddress(delivery.pickupBranchAddress());
             }
 
-            Order savedOrder = orderRepository.save(order);
+            Order savedOrder = orderRepository.saveAndFlush(order);
 
             List<OrderItem> savedItems = new ArrayList<>(sortedLines.size());
             int totalQty = 0;
@@ -333,6 +334,16 @@ public class OrderCheckoutService {
         }
     }
 
+    @Transactional(readOnly = true)
+    public Optional<OrderDetailDto> findReplayOrder(UUID userId, String rawIdempotencyKey, String rawLocale) {
+        if (userId == null || rawIdempotencyKey == null || rawIdempotencyKey.isBlank()) {
+            return Optional.empty();
+        }
+        boolean arabic = "ar".equalsIgnoreCase(rawLocale);
+        return orderRepository.findByUserIdAndIdempotencyKey(userId, rawIdempotencyKey.trim())
+                .map(existing -> loadDetail(existing, arabic));
+    }
+
     private OrderDetailDto loadDetail(Order order, boolean arabic) {
         List<OrderItem> items = orderItemRepository.findByOrderId(order.getId());
         List<OrderStatusHistory> history = historyRepository.findByOrderIdOrderByCreatedAtAsc(order.getId());
@@ -350,10 +361,16 @@ public class OrderCheckoutService {
         return raw.trim();
     }
 
-    private static String generateOrderNumber() {
+    private String generateOrderNumber() {
         int year = Year.now().getValue();
-        int num = 100000 + RANDOM.nextInt(900000);
-        return "ZYN-" + year + "-" + num;
+        for (int attempt = 0; attempt < 5; attempt++) {
+            int num = 100000 + RANDOM.nextInt(900000);
+            String candidate = "ZYN-" + year + "-" + num;
+            if (!orderRepository.existsByOrderNumber(candidate)) {
+                return candidate;
+            }
+        }
+        return "ZYN-" + year + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT);
     }
 
     private static String cleanOptional(String raw) {

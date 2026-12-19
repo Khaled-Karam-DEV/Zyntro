@@ -61,13 +61,14 @@ public class CartController {
             @AuthenticationPrincipal ZyntroPrincipal principal,
             @Valid @RequestBody AddCartItemRequest body,
             @RequestParam(defaultValue = "en") String locale,
+            @RequestParam(required = false) UUID zoneId,
             HttpServletRequest request,
             HttpServletResponse response
     ) {
         UUID userId = principal != null ? principal.userId() : null;
         guardAnonymousCartMutation(userId, request);
         String guestToken = userId == null ? cartCookieHelper.getOrCreateGuestToken(request, response) : null;
-        return ApiResponse.ok(cartService.addItem(userId, guestToken, body.sku(), body.quantity(), locale));
+        return ApiResponse.ok(cartService.addItem(userId, guestToken, body.sku(), body.quantity(), locale, zoneId));
     }
 
     @PatchMapping("/items/{sku}")
@@ -76,12 +77,13 @@ public class CartController {
             @PathVariable String sku,
             @Valid @RequestBody UpdateCartItemRequest body,
             @RequestParam(defaultValue = "en") String locale,
+            @RequestParam(required = false) UUID zoneId,
             HttpServletRequest request
     ) {
         UUID userId = principal != null ? principal.userId() : null;
         guardAnonymousCartMutation(userId, request);
         String guestToken = userId == null ? cartCookieHelper.resolveGuestToken(request) : null;
-        return ApiResponse.ok(cartService.updateItemQuantity(userId, guestToken, sku, body.quantity(), locale));
+        return ApiResponse.ok(cartService.updateItemQuantity(userId, guestToken, sku, body.quantity(), locale, zoneId));
     }
 
     @DeleteMapping("/items/{sku}")
@@ -89,12 +91,13 @@ public class CartController {
             @AuthenticationPrincipal ZyntroPrincipal principal,
             @PathVariable String sku,
             @RequestParam(defaultValue = "en") String locale,
+            @RequestParam(required = false) UUID zoneId,
             HttpServletRequest request
     ) {
         UUID userId = principal != null ? principal.userId() : null;
         guardAnonymousCartMutation(userId, request);
         String guestToken = userId == null ? cartCookieHelper.resolveGuestToken(request) : null;
-        return ApiResponse.ok(cartService.removeItem(userId, guestToken, sku, locale));
+        return ApiResponse.ok(cartService.removeItem(userId, guestToken, sku, locale, zoneId));
     }
 
     @DeleteMapping
@@ -114,24 +117,26 @@ public class CartController {
             @AuthenticationPrincipal ZyntroPrincipal principal,
             @Valid @RequestBody ApplyCouponRequest body,
             @RequestParam(defaultValue = "en") String locale,
+            @RequestParam(required = false) UUID zoneId,
             HttpServletRequest request
     ) {
         UUID userId = principal != null ? principal.userId() : null;
         guardAnonymousCartMutation(userId, request);
         String guestToken = userId == null ? cartCookieHelper.resolveGuestToken(request) : null;
-        return ApiResponse.ok(cartService.applyCoupon(userId, guestToken, body.code(), locale));
+        return ApiResponse.ok(cartService.applyCoupon(userId, guestToken, body.code(), locale, zoneId));
     }
 
     @DeleteMapping("/coupon")
     public ApiResponse<CartDto> removeCoupon(
             @AuthenticationPrincipal ZyntroPrincipal principal,
             @RequestParam(defaultValue = "en") String locale,
+            @RequestParam(required = false) UUID zoneId,
             HttpServletRequest request
     ) {
         UUID userId = principal != null ? principal.userId() : null;
         guardAnonymousCartMutation(userId, request);
         String guestToken = userId == null ? cartCookieHelper.resolveGuestToken(request) : null;
-        return ApiResponse.ok(cartService.removeCoupon(userId, guestToken, locale));
+        return ApiResponse.ok(cartService.removeCoupon(userId, guestToken, locale, zoneId));
     }
 
     private void guardAnonymousCartMutation(UUID userId, HttpServletRequest request) {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { MapPin, Plus, Trash2, Check } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useApp } from "@/context/AppContext";
@@ -32,23 +32,26 @@ export function AddressBookSection({ onAddressesChanged, defaultOpenForm = false
   const [streetAddress, setStreetAddress] = useState("");
   const [buildingFloorApt, setBuildingFloorApt] = useState("");
 
+  const onAddressesChangedRef = useRef(onAddressesChanged);
+  onAddressesChangedRef.current = onAddressesChanged;
+
   useEffect(() => {
     Promise.all([zyntroApi.listAddresses(), zyntroApi.getDeliveryZones(locale)])
       .then(([addrRes, zoneRes]) => {
         const list = addrRes.data ?? [];
         setAddresses(list);
-        onAddressesChanged?.(list);
+        onAddressesChangedRef.current?.(list);
         const govList = zoneRes.data?.governorates ?? [];
         setGovs(govList);
-        if (govList.length > 0 && !selectedGovCode) {
-          setSelectedGovCode(govList[0].code);
+        if (govList.length > 0) {
+          setSelectedGovCode((prev) => prev || govList[0].code);
           if (govList[0].zones.length > 0) {
-            setSelectedZoneId(govList[0].zones[0].id);
+            setSelectedZoneId((prev) => prev || govList[0].zones[0].id);
           }
         }
       })
       .catch(() => {});
-  }, [locale]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [locale]);
 
   const currentGov = govs.find((g) => g.code === selectedGovCode) ?? govs[0];
   const currentZones = currentGov?.zones ?? [];
