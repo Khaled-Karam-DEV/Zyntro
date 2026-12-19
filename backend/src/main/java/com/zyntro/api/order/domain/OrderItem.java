@@ -68,4 +68,16 @@ public class OrderItem {
 
     @Column(name = "heavy_appliance", nullable = false)
     private boolean heavyAppliance = false;
+
+    @Column(name = "seller_code", length = 40)
+    private String sellerCode;
+
+    @Column(name = "seller_name_en", length = 120)
+    private String sellerNameEn;
+
+    @Column(name = "seller_name_ar", length = 120)
+    private String sellerNameAr;
+
+    @Column(name = "fulfilled_by_zyntro", nullable = false)
+    private boolean fulfilledByZyntro = true;
 }

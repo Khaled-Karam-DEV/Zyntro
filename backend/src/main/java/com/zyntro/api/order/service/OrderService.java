@@ -18,6 +18,13 @@ import com.zyntro.api.order.event.OrderEvents.OrderDeliveredEvent;
 import com.zyntro.api.order.repository.OrderItemRepository;
 import com.zyntro.api.order.repository.OrderRepository;
 import com.zyntro.api.order.repository.OrderStatusHistoryRepository;
+import com.zyntro.api.payment.domain.PaymentTransaction;
+import com.zyntro.api.payment.domain.PaymentTransactionStatus;
+import com.zyntro.api.payment.dto.PaymentDtos.ActivePaymentSessionDto;
+import com.zyntro.api.payment.gateway.PaymentGatewayProvider;
+import com.zyntro.api.payment.gateway.PaymentGatewayProvider.RefundResult;
+import com.zyntro.api.payment.gateway.PaymentGatewayRegistry;
+import com.zyntro.api.payment.repository.PaymentTransactionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -50,6 +57,8 @@ public class OrderService {
     private final OrderStatusHistoryRepository historyRepository;
     private final SkuInventoryRepository skuInventoryRepository;
     private final CouponService couponService;
+    private final PaymentTransactionRepository paymentTransactionRepository;
+    private final PaymentGatewayRegistry paymentGatewayRegistry;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
@@ -74,7 +83,9 @@ public class OrderService {
         boolean arabic = "ar".equals(CatalogValidationSupport.normalizeLocale(rawLocale));
         Order order = orderRepository.findByIdAndUserId(orderId, userId)
                 .orElseThrow(() -> new AppException("ORDER_NOT_FOUND", "Order not found.", HttpStatus.NOT_FOUND));
-        if (order.getStatus() != OrderStatus.PENDING_CONFIRMATION && order.getStatus() != OrderStatus.CONFIRMED) {
+        if (order.getStatus() != OrderStatus.AWAITING_PAYMENT
+                && order.getStatus() != OrderStatus.PENDING_CONFIRMATION
+                && order.getStatus() != OrderStatus.CONFIRMED) {
             throw new AppException(
                     "ORDER_CANNOT_BE_CANCELLED",
                     arabic
@@ -167,17 +178,60 @@ public class OrderService {
         order.setStatus(OrderStatus.CANCELLED);
         order.setCancellationReason(safeReason);
         order.setCancelledAt(Instant.now());
+
+        boolean wasAwaitingPayment = previous == OrderStatus.AWAITING_PAYMENT;
+        boolean wasPaidOutOfStock = previous == OrderStatus.PAID_OUT_OF_STOCK;
+        boolean wasPaidOnline = order.getPaymentMethod() != PaymentMethod.COD
+                && order.getPaymentStatus() == PaymentStatus.PAID;
+
+        String refundNote = null;
+        if (wasAwaitingPayment) {
+            order.setPaymentStatus(PaymentStatus.EXPIRED);
+            List<PaymentTransaction> openTxns = paymentTransactionRepository.findByOrderIdAndStatus(
+                    order.getId(), PaymentTransactionStatus.INITIATED
+            );
+            Instant now = Instant.now();
+            for (PaymentTransaction txn : openTxns) {
+                txn.setStatus(PaymentTransactionStatus.EXPIRED);
+                txn.setCompletedAt(now);
+            }
+            if (!openTxns.isEmpty()) {
+                paymentTransactionRepository.saveAll(openTxns);
+            }
+        } else if (wasPaidOnline) {
+            PaymentTransaction latestTxn = paymentTransactionRepository
+                    .findTopByOrderIdOrderByCreatedAtDesc(order.getId()).orElse(null);
+            if (latestTxn != null) {
+                PaymentGatewayProvider gateway = paymentGatewayRegistry.requireProvider(latestTxn.getProvider());
+                RefundResult refund = gateway.refund(latestTxn, order.getGrandTotal(), safeReason);
+                order.setPaymentStatus(refund.refundedImmediately() ? PaymentStatus.REFUNDED : PaymentStatus.REFUND_REQUIRED);
+                if (refund.refundedImmediately()) {
+                    latestTxn.setStatus(PaymentTransactionStatus.REFUNDED);
+                    paymentTransactionRepository.save(latestTxn);
+                }
+                refundNote = refund.message();
+            } else {
+                order.setPaymentStatus(PaymentStatus.REFUND_REQUIRED);
+                refundNote = "No gateway transaction found; marked REFUND_REQUIRED.";
+            }
+        }
+
         Order saved = orderRepository.save(order);
 
         List<OrderItem> items = orderItemRepository.findByOrderId(saved.getId());
         Set<UUID> touchedProductIds = new HashSet<>();
         for (OrderItem item : items) {
-            skuInventoryRepository.incrementAvailableQty(item.getSku(), item.getQuantity());
+            if (wasAwaitingPayment) {
+                skuInventoryRepository.releaseReservedQty(item.getSku(), item.getQuantity());
+            } else if (!wasPaidOutOfStock) {
+                skuInventoryRepository.incrementAvailableQty(item.getSku(), item.getQuantity());
+            }
             touchedProductIds.add(item.getProductId());
         }
         couponService.releaseRedemptionsForOrder(saved.getId());
 
-        recordHistory(saved.getId(), previous, OrderStatus.CANCELLED, safeReason, actorId, actorRole);
+        String historyNote = refundNote != null ? safeReason + " | " + refundNote : safeReason;
+        recordHistory(saved.getId(), previous, OrderStatus.CANCELLED, historyNote, actorId, actorRole);
         eventPublisher.publishEvent(new SkuInventoryChangedEvent(touchedProductIds));
         return toDetail(saved, arabic);
     }
@@ -232,7 +286,11 @@ public class OrderService {
     private OrderDetailDto toDetail(Order order, boolean arabic) {
         List<OrderItem> items = orderItemRepository.findByOrderId(order.getId());
         List<OrderStatusHistory> history = historyRepository.findByOrderIdOrderByCreatedAtAsc(order.getId());
-        return OrderDetailDto.from(order, items, history, arabic);
+        ActivePaymentSessionDto session = paymentTransactionRepository
+                .findTopByOrderIdOrderByCreatedAtDesc(order.getId())
+                .map(ActivePaymentSessionDto::fromTransaction)
+                .orElse(null);
+        return OrderDetailDto.from(order, items, history, session, arabic);
     }
 
     private static int clampPage(int page) {
@@ -245,12 +303,15 @@ public class OrderService {
 
     private static Map<OrderStatus, Set<OrderStatus>> buildTransitions() {
         Map<OrderStatus, Set<OrderStatus>> map = new EnumMap<>(OrderStatus.class);
+        map.put(OrderStatus.AWAITING_PAYMENT, EnumSet.of(OrderStatus.CONFIRMED, OrderStatus.PAYMENT_EXPIRED, OrderStatus.CANCELLED));
         map.put(OrderStatus.PENDING_CONFIRMATION, EnumSet.of(OrderStatus.CONFIRMED, OrderStatus.CANCELLED));
         map.put(OrderStatus.CONFIRMED, EnumSet.of(OrderStatus.PROCESSING, OrderStatus.CANCELLED));
         map.put(OrderStatus.PROCESSING, EnumSet.of(OrderStatus.SHIPPED, OrderStatus.DELIVERED, OrderStatus.CANCELLED));
         map.put(OrderStatus.SHIPPED, EnumSet.of(OrderStatus.DELIVERED, OrderStatus.CANCELLED));
         map.put(OrderStatus.DELIVERED, Set.of());
         map.put(OrderStatus.CANCELLED, Set.of());
+        map.put(OrderStatus.PAYMENT_EXPIRED, EnumSet.of(OrderStatus.CONFIRMED, OrderStatus.PAID_OUT_OF_STOCK));
+        map.put(OrderStatus.PAID_OUT_OF_STOCK, EnumSet.of(OrderStatus.CANCELLED));
         return map;
     }
 }

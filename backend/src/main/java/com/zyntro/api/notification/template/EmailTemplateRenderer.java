@@ -137,6 +137,97 @@ public class EmailTemplateRenderer {
         );
     }
 
+    public EmailMessage renderOrderPaidConfirmation(
+            String toEmail,
+            String fullName,
+            String orderNumber,
+            String totalFormatted,
+            int totalItems,
+            String paymentMethodLabel
+    ) {
+        String safeName = escape(fullName);
+        String safeOrderNumber = escape(orderNumber);
+        String safeTotal = escape(totalFormatted);
+        String safeMethod = escape(paymentMethodLabel);
+        String subject = "ZYNTRO Payment Confirmed: " + orderNumber;
+
+        String bodyHtml = """
+                <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#334155;">
+                  Hi <strong>%s</strong>, your payment has been verified and your ZYNTRO order is now confirmed for fulfillment.
+                </p>
+                <div style="margin:20px 0;padding:16px 20px;background-color:#F8FAFC;border-radius:12px;border:1px solid #E2E8F0;">
+                  <p style="margin:0 0 8px;font-size:13px;color:#64748B;">Order Number</p>
+                  <p style="margin:0 0 14px;font-size:18px;font-weight:700;color:#0F172A;direction:ltr;">%s</p>
+                  <p style="margin:0 0 4px;font-size:13px;color:#64748B;">Payment Method: <strong>%s</strong></p>
+                  <p style="margin:0 0 4px;font-size:13px;color:#64748B;">Items: <strong>%d</strong></p>
+                  <p style="margin:0;font-size:15px;font-weight:700;color:#2563EB;">Total Paid: %s</p>
+                </div>
+                <p style="margin:0;font-size:13px;line-height:1.6;color:#64748B;">
+                  Track your order status anytime from My Orders.
+                </p>
+                """.formatted(safeName, safeOrderNumber, safeMethod, totalItems, safeTotal);
+
+        String plainText = """
+                Hi %s,
+
+                Your payment has been verified and your ZYNTRO order is confirmed.
+                Order Number: %s
+                Payment Method: %s
+                Items: %d
+                Total Paid: %s
+
+                Track your order anytime from My Orders.
+                """.formatted(fullName, orderNumber, paymentMethodLabel, totalItems, totalFormatted);
+
+        return new EmailMessage(
+                toEmail,
+                subject,
+                renderLayout("Payment Confirmed", bodyHtml),
+                plainText
+        );
+    }
+
+    public EmailMessage renderOrderOutOfStockRefund(
+            String toEmail,
+            String fullName,
+            String orderNumber,
+            String totalFormatted,
+            boolean refundedAutomatically
+    ) {
+        String safeName = escape(fullName);
+        String safeOrderNumber = escape(orderNumber);
+        String safeTotal = escape(totalFormatted);
+        String refundLine = refundedAutomatically
+                ? "Your payment has been refunded automatically."
+                : "Our support team has flagged your payment for immediate full refund.";
+        String subject = "ZYNTRO Update — Refund Initiated for " + orderNumber;
+
+        String bodyHtml = """
+                <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#334155;">
+                  Hi <strong>%s</strong>, your payment for order <strong style="direction:ltr;">%s</strong> arrived after the reservation expired, and one or more items sold out in the meantime.
+                </p>
+                <div style="margin:20px 0;padding:16px 20px;background-color:#FEF2F2;border-radius:12px;border:1px solid #FECACA;">
+                  <p style="margin:0 0 6px;font-size:14px;font-weight:700;color:#991B1B;">Amount: %s</p>
+                  <p style="margin:0;font-size:13px;color:#7F1D1D;">%s</p>
+                </div>
+                """.formatted(safeName, safeOrderNumber, safeTotal, escape(refundLine));
+
+        String plainText = """
+                Hi %s,
+
+                Your payment for order %s arrived after the reservation expired and an item sold out.
+                Amount: %s
+                %s
+                """.formatted(fullName, orderNumber, totalFormatted, refundLine);
+
+        return new EmailMessage(
+                toEmail,
+                subject,
+                renderLayout("Refund Initiated", bodyHtml),
+                plainText
+        );
+    }
+
     private String renderLayout(String heading, String innerHtml) {
         return """
                 <!DOCTYPE html>

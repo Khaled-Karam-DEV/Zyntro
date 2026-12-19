@@ -7,6 +7,8 @@ import com.zyntro.api.order.domain.OrderStatus;
 import com.zyntro.api.order.domain.OrderStatusHistory;
 import com.zyntro.api.order.domain.PaymentMethod;
 import com.zyntro.api.order.domain.PaymentStatus;
+import com.zyntro.api.payment.dto.PaymentDtos.ActivePaymentSessionDto;
+import com.zyntro.api.payment.dto.PaymentDtos.OrderInstallmentSnapshotDto;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -26,10 +28,23 @@ public final class OrderDtos {
             UUID addressId,
             UUID pickupBranchId,
             @NotNull PaymentMethod paymentMethod,
+            @Size(max = 64) String installmentPlanCode,
             @Size(max = 50) String couponCode,
             @NotNull @DecimalMin("0.00") BigDecimal expectedGrandTotal,
-            @Size(max = 500) String notes
+            @Size(max = 500) String notes,
+            @Size(max = 16) String clientPlatform
     ) {
+        public CheckoutRequest(
+                FulfillmentType fulfillmentType,
+                UUID addressId,
+                UUID pickupBranchId,
+                PaymentMethod paymentMethod,
+                String couponCode,
+                BigDecimal expectedGrandTotal,
+                String notes
+        ) {
+            this(fulfillmentType, addressId, pickupBranchId, paymentMethod, null, couponCode, expectedGrandTotal, notes, "WEB");
+        }
     }
 
     public record CancelOrderRequest(
@@ -54,7 +69,9 @@ public final class OrderDtos {
             BigDecimal unitPrice,
             int quantity,
             BigDecimal lineTotal,
-            boolean heavyAppliance
+            boolean heavyAppliance,
+            String sellerName,
+            boolean fulfilledByZyntro
     ) {
         public static OrderItemDto from(OrderItem item, boolean arabic) {
             String title = arabic && item.getTitleAr() != null && !item.getTitleAr().isBlank()
@@ -63,6 +80,12 @@ public final class OrderDtos {
             String variant = arabic && item.getVariantLabelAr() != null && !item.getVariantLabelAr().isBlank()
                     ? item.getVariantLabelAr()
                     : item.getVariantLabelEn();
+            String sellerName = null;
+            if (item.getSellerCode() != null && !item.getSellerCode().isBlank()) {
+                sellerName = arabic && item.getSellerNameAr() != null && !item.getSellerNameAr().isBlank()
+                        ? item.getSellerNameAr()
+                        : item.getSellerNameEn();
+            }
             return new OrderItemDto(
                     item.getId(),
                     item.getProductId(),
@@ -74,7 +97,9 @@ public final class OrderDtos {
                     item.getUnitPrice(),
                     item.getQuantity(),
                     item.getLineTotal(),
-                    item.isHeavyAppliance()
+                    item.isHeavyAppliance(),
+                    sellerName,
+                    item.isFulfilledByZyntro()
             );
         }
     }
@@ -148,6 +173,11 @@ public final class OrderDtos {
             Instant deliveredAt,
             Instant cancelledAt,
             boolean cancellable,
+            Instant reservationExpiresAt,
+            Instant paidAt,
+            String paymentProvider,
+            OrderInstallmentSnapshotDto installmentPlan,
+            ActivePaymentSessionDto activePaymentSession,
             List<OrderItemDto> items,
             List<OrderStatusHistoryDto> history
     ) {
@@ -157,7 +187,18 @@ public final class OrderDtos {
                 List<OrderStatusHistory> history,
                 boolean arabic
         ) {
-            boolean cancellable = o.getStatus() == OrderStatus.PENDING_CONFIRMATION
+            return from(o, items, history, null, arabic);
+        }
+
+        public static OrderDetailDto from(
+                Order o,
+                List<OrderItem> items,
+                List<OrderStatusHistory> history,
+                ActivePaymentSessionDto activePaymentSession,
+                boolean arabic
+        ) {
+            boolean cancellable = o.getStatus() == OrderStatus.AWAITING_PAYMENT
+                    || o.getStatus() == OrderStatus.PENDING_CONFIRMATION
                     || o.getStatus() == OrderStatus.CONFIRMED;
             return new OrderDetailDto(
                     o.getId(),
@@ -194,6 +235,11 @@ public final class OrderDtos {
                     o.getDeliveredAt(),
                     o.getCancelledAt(),
                     cancellable,
+                    o.getReservationExpiresAt(),
+                    o.getPaidAt(),
+                    o.getPaymentProvider(),
+                    OrderInstallmentSnapshotDto.fromOrder(o),
+                    activePaymentSession,
                     items.stream().map(i -> OrderItemDto.from(i, arabic)).toList(),
                     history.stream().map(OrderStatusHistoryDto::from).toList()
             );

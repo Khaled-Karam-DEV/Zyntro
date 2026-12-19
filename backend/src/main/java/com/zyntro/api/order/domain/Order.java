@@ -137,6 +137,48 @@ public class Order {
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
 
+    @Column(name = "reservation_expires_at")
+    private Instant reservationExpiresAt;
+
+    @Column(name = "paid_at")
+    private Instant paidAt;
+
+    @Column(name = "payment_provider", length = 32)
+    private String paymentProvider;
+
+    @Column(name = "installment_plan_code", length = 64)
+    private String installmentPlanCode;
+
+    @Column(name = "installment_provider_code", length = 32)
+    private String installmentProviderCode;
+
+    @Column(name = "installment_provider_name", length = 120)
+    private String installmentProviderName;
+
+    @Column(name = "installment_provider_type", length = 16)
+    private String installmentProviderType;
+
+    @Column(name = "installment_tenure_months")
+    private Integer installmentTenureMonths;
+
+    @Column(name = "installment_annual_rate", precision = 6, scale = 3)
+    private BigDecimal installmentAnnualRate;
+
+    @Column(name = "installment_down_payment", precision = 12, scale = 2)
+    private BigDecimal installmentDownPayment;
+
+    @Column(name = "installment_admin_fee", precision = 12, scale = 2)
+    private BigDecimal installmentAdminFee;
+
+    @Column(name = "installment_interest_total", precision = 12, scale = 2)
+    private BigDecimal installmentInterestTotal;
+
+    @Column(name = "installment_monthly_amount", precision = 12, scale = 2)
+    private BigDecimal installmentMonthlyAmount;
+
+    @Column(name = "installment_total_payable", precision = 12, scale = 2)
+    private BigDecimal installmentTotalPayable;
+
     @Version
     @Column(nullable = false)
     private long version;

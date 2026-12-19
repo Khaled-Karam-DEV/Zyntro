@@ -24,6 +24,11 @@ import com.zyntro.api.order.dto.OrderDtos.CheckoutResult;
 import com.zyntro.api.order.repository.OrderItemRepository;
 import com.zyntro.api.order.repository.OrderRepository;
 import com.zyntro.api.order.repository.OrderStatusHistoryRepository;
+import com.zyntro.api.payment.config.PaymentProperties;
+import com.zyntro.api.payment.gateway.PaymentGatewayRegistry;
+import com.zyntro.api.payment.repository.PaymentTransactionRepository;
+import com.zyntro.api.payment.service.InstallmentCalculatorService;
+import com.zyntro.api.payment.service.PaymentSessionService;
 import com.zyntro.api.product.domain.ProductDocument;
 import com.zyntro.api.product.domain.ProductVariant;
 import com.zyntro.api.user.domain.User;
@@ -63,10 +68,16 @@ class OrderCheckoutServiceTest {
         UserRepository userRepo = mock(UserRepository.class);
         ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
 
+        PaymentProperties paymentProps = new PaymentProperties("sandbox", true, "", 15, 300, true, 60000, 1800, true, null);
+        InstallmentCalculatorService installmentService = mock(InstallmentCalculatorService.class);
+        PaymentSessionService sessionService = mock(PaymentSessionService.class);
+        when(sessionService.findLatestSessionDto(any())).thenReturn(Optional.empty());
+
         OrderCheckoutService service = new OrderCheckoutService(
                 cartService, lockService, inventoryRepo, couponService,
                 orderRepo, itemRepo, historyRepo, addressRepo, userRepo,
                 new CheckoutProperties(new CheckoutProperties.Cod(false, new BigDecimal("150000.00"))),
+                paymentProps, installmentService, sessionService,
                 publisher
         );
 
@@ -111,10 +122,16 @@ class OrderCheckoutServiceTest {
         UserRepository userRepo = mock(UserRepository.class);
         ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
 
+        PaymentProperties paymentProps = new PaymentProperties("sandbox", true, "", 15, 300, true, 60000, 1800, true, null);
+        InstallmentCalculatorService installmentService = mock(InstallmentCalculatorService.class);
+        PaymentSessionService sessionService = mock(PaymentSessionService.class);
+        when(sessionService.findLatestSessionDto(any())).thenReturn(Optional.empty());
+
         OrderCheckoutService service = new OrderCheckoutService(
                 cartService, lockService, inventoryRepo, couponService,
                 orderRepo, itemRepo, historyRepo, addressRepo, userRepo,
                 new CheckoutProperties(new CheckoutProperties.Cod(false, new BigDecimal("150000.00"))),
+                paymentProps, installmentService, sessionService,
                 publisher
         );
 
@@ -169,8 +186,12 @@ class OrderCheckoutServiceTest {
         CouponService couponService = mock(CouponService.class);
         ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
 
+        PaymentTransactionRepository txnRepo = mock(PaymentTransactionRepository.class);
+        PaymentGatewayRegistry registry = mock(PaymentGatewayRegistry.class);
+        when(txnRepo.findTopByOrderIdOrderByCreatedAtDesc(any())).thenReturn(Optional.empty());
+
         OrderService orderService = new OrderService(
-                orderRepo, itemRepo, historyRepo, inventoryRepo, couponService, publisher
+                orderRepo, itemRepo, historyRepo, inventoryRepo, couponService, txnRepo, registry, publisher
         );
 
         UUID userId = UUID.randomUUID();

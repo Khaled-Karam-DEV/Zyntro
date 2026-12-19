@@ -21,6 +21,9 @@ import com.zyntro.api.order.dto.OrderDtos.CheckoutRequest;
 import com.zyntro.api.order.repository.OrderItemRepository;
 import com.zyntro.api.order.repository.OrderRepository;
 import com.zyntro.api.order.repository.OrderStatusHistoryRepository;
+import com.zyntro.api.payment.config.PaymentProperties;
+import com.zyntro.api.payment.service.InstallmentCalculatorService;
+import com.zyntro.api.payment.service.PaymentSessionService;
 import com.zyntro.api.product.domain.ProductDocument;
 import com.zyntro.api.product.domain.ProductVariant;
 import com.zyntro.api.user.domain.Address;
@@ -68,10 +71,14 @@ class OrderCheckoutConcurrencyTest {
                 new CheckoutProperties.Cod(false, new BigDecimal("150000.00"))
         );
 
+        PaymentProperties paymentProps = new PaymentProperties("sandbox", true, "", 15, 300, true, 60000, 1800, true, null);
         OrderCheckoutService service = new OrderCheckoutService(
                 cartService, lockService, inventoryRepo, couponService,
                 orderRepo, orderItemRepo, historyRepo, addressRepo,
-                userRepo, props, publisher
+                userRepo, props, paymentProps,
+                mock(InstallmentCalculatorService.class),
+                mock(PaymentSessionService.class),
+                publisher
         );
 
         // Simulate atomic PostgreSQL conditional UPDATE (available_qty = 1)

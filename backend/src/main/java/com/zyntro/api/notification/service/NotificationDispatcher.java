@@ -65,6 +65,39 @@ public class NotificationDispatcher {
     }
 
     @Async("notificationExecutor")
+    public CompletableFuture<Boolean> sendOrderPaidEmailAsync(
+            String toEmail,
+            String fullName,
+            String orderNumber,
+            String totalFormatted,
+            int totalItems,
+            String paymentMethodLabel
+    ) {
+        EmailMessage email = emailTemplateRenderer.renderOrderPaidConfirmation(
+                toEmail, fullName, orderNumber, totalFormatted, totalItems, paymentMethodLabel
+        );
+        return CompletableFuture.completedFuture(
+                retryExecutor.executeWithRetry("send-order-paid:" + orderNumber, () -> emailSender.send(email))
+        );
+    }
+
+    @Async("notificationExecutor")
+    public CompletableFuture<Boolean> sendOrderOutOfStockRefundEmailAsync(
+            String toEmail,
+            String fullName,
+            String orderNumber,
+            String totalFormatted,
+            boolean refundedAutomatically
+    ) {
+        EmailMessage email = emailTemplateRenderer.renderOrderOutOfStockRefund(
+                toEmail, fullName, orderNumber, totalFormatted, refundedAutomatically
+        );
+        return CompletableFuture.completedFuture(
+                retryExecutor.executeWithRetry("send-order-oos-refund:" + orderNumber, () -> emailSender.send(email))
+        );
+    }
+
+    @Async("notificationExecutor")
     public CompletableFuture<Boolean> sendOtpSmsAsync(String phoneE164, String otpCode, int ttlMinutes) {
         String body = "Your ZYNTRO verification code is " + otpCode + ". It expires in " + ttlMinutes + " minutes. Never share this code.";
         SmsMessage sms = new SmsMessage(phoneE164, body);
