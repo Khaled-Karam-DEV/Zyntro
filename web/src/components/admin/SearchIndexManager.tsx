@@ -7,7 +7,6 @@ import {
   Database,
   RefreshCw,
   SearchCheck,
-  Sparkles,
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -157,7 +156,7 @@ export function SearchIndexManager({
             disabled={loading || busy || status?.enabled === false}
             onClick={handleReindex}
           >
-            <Sparkles className={`h-3.5 w-3.5 ${busy ? "animate-pulse" : ""}`} strokeWidth={1.5} />
+            <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} strokeWidth={1.5} />
             <span>{busy ? t.reindexingLabel : t.reindexCatalog}</span>
           </Button>
         </div>

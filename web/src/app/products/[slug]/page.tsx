@@ -901,7 +901,7 @@ export default function ProductDetailPage() {
 
                 {/* Specifications Section */}
                 <section id="specifications" className="scroll-mt-24 space-y-3">
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--text-primary)]">
+                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">
                     {t.specificationsTab}
                   </h2>
                   <div className="rounded-[12px] bg-[var(--bg-surface)] px-5 divide-y divide-[var(--border-hairline)]">
@@ -941,7 +941,7 @@ export default function ProductDetailPage() {
 
                 {/* Key Features Open Editorial Section */}
                 <section id="key-features" className="scroll-mt-24 space-y-4">
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--text-primary)]">
+                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">
                     {t.keyFeaturesTitle}
                   </h2>
                   {keyFeatures.length > 0 ? (
@@ -987,7 +987,7 @@ export default function ProductDetailPage() {
 
                 {/* Customer Reviews Section */}
                 <section id="reviews" className="scroll-mt-24 space-y-3">
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--text-primary)]">
+                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">
                     {t.reviewsTitle}
                   </h2>
 

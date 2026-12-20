@@ -119,7 +119,7 @@ export function Navbar() {
                         className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
                       >
                         <span>{t.browseDepartments}</span>
-                        <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.5} />
+                        <ChevronRight className={`h-3.5 w-3.5 ${locale === "ar" ? "rotate-180" : ""}`} strokeWidth={1.5} />
                       </Link>
                     </div>
                     <div className="grid grid-cols-3 gap-4">

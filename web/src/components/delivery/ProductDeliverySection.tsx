@@ -78,7 +78,7 @@ export function ProductDeliverySection({ productSlug, sku }: ProductDeliverySect
   return (
     <section id="delivery-options" className="scroll-mt-24 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--text-primary)]">
+        <h2 className="text-sm font-semibold text-[var(--text-primary)]">
           {t.deliveryOptionsTitle}
         </h2>
         <button

@@ -48,7 +48,7 @@ export function SellerOffersSection({
   return (
     <section className="space-y-3">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--text-primary)]">
+        <h2 className="text-sm font-semibold text-[var(--text-primary)]">
           {t.sellerOffersTitle}
         </h2>
         <span className="text-xs text-[var(--text-muted)]">{t.sellerOffersSubtitle}</span>

@@ -225,7 +225,7 @@ export function LocationPickerModal() {
           {/* Saved addresses quick-pick */}
           {user && savedAddresses.length > 0 && !searchQuery.trim() && (
             <div className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              <h3 className="text-xs font-semibold text-[var(--text-muted)]">
                 {t.savedAddressesHeading}
               </h3>
               <div className="space-y-1.5">

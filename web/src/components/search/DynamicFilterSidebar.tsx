@@ -605,7 +605,7 @@ function SidebarContent({
       {specFacets.length > 0 && (
         <div className="pt-2">
           <div className="mb-1 flex items-center justify-between gap-2 pt-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            <span className="text-[11px] font-semibold text-[var(--text-muted)]">
               {t.specificationsFilterTitle}
             </span>
             {resolvedCategory?.specTemplateName && (

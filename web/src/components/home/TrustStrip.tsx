@@ -22,7 +22,7 @@ export function TrustStrip() {
           return (
             <div
               key={item.title}
-              className="flex flex-col justify-center gap-3 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-7 min-h-[180px] sm:min-h-[200px] shadow-none"
+              className="flex flex-col justify-center gap-3 rounded-[14px] bg-[var(--bg-surface)] p-6 sm:p-7 min-h-[180px] sm:min-h-[200px] shadow-none"
             >
               <Icon
                 className="h-7 w-7 shrink-0 text-[var(--accent)]"

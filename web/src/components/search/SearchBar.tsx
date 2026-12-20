@@ -371,7 +371,7 @@ export function SearchBar({ className = "", onNavigate }: SearchBarProps) {
           {showRecentMode && (
             <div className="p-2">
               <div className="flex items-center justify-between px-2.5 py-1.5">
-                <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                <span className="text-[11px] font-medium text-[var(--text-muted)]">
                   {t.recentSearches}
                 </span>
                 <button
@@ -427,7 +427,7 @@ export function SearchBar({ className = "", onNavigate }: SearchBarProps) {
 
               {suggestions && suggestions.categories.length > 0 && (
                 <div className="p-2">
-                  <div className="px-2.5 py-1 text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                  <div className="px-2.5 py-1 text-[11px] font-medium text-[var(--text-muted)]">
                     {t.suggestedCategories}
                   </div>
                   <div className="space-y-0.5">
@@ -473,7 +473,7 @@ export function SearchBar({ className = "", onNavigate }: SearchBarProps) {
 
               {suggestions && suggestions.brands.length > 0 && (
                 <div className="p-2">
-                  <div className="px-2.5 py-1 text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                  <div className="px-2.5 py-1 text-[11px] font-medium text-[var(--text-muted)]">
                     {t.suggestedBrands}
                   </div>
                   <div className="space-y-0.5">
@@ -519,7 +519,7 @@ export function SearchBar({ className = "", onNavigate }: SearchBarProps) {
 
               {suggestions && suggestions.products.length > 0 && (
                 <div className="p-2">
-                  <div className="px-2.5 py-1 text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                  <div className="px-2.5 py-1 text-[11px] font-medium text-[var(--text-muted)]">
                     {t.suggestedProducts}
                   </div>
                   <div className="space-y-0.5">
