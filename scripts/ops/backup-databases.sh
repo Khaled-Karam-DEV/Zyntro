@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
 # Automated encrypted backup for ZYNTRO PostgreSQL (zyntro) & MongoDB (zyntro_catalog).
 BACKUP_DIR="${BACKUP_DIR:-./backups}"
@@ -36,11 +37,25 @@ PGPASSWORD="$POSTGRES_PASSWORD" pg_dump \
 
 [[ -s "$PG_FILE" ]] || { echo "ERROR: Empty PostgreSQL dump!" >&2; exit 1; }
 
+MONGO_TOOL_ARGS=(
+  --host="$MONGO_HOST"
+  --port="$MONGO_PORT"
+  --username="$MONGO_USER"
+  --authenticationDatabase=admin
+)
+
 echo "[2/4] Dumping MongoDB database '${MONGO_DB}'..."
+MONGO_CONFIG="$(mktemp)"
+chmod 600 "$MONGO_CONFIG"
+trap 'rm -f "$MONGO_CONFIG"' EXIT
+printf 'password: "%s"\n' "${MONGO_PASSWORD//\"/\\\"}" > "$MONGO_CONFIG"
 mongodump \
-  --uri="mongodb://${MONGO_USER}:${MONGO_PASSWORD}@${MONGO_HOST}:${MONGO_PORT}/${MONGO_DB}?authSource=admin" \
+  "${MONGO_TOOL_ARGS[@]}" \
+  --config="$MONGO_CONFIG" \
+  --db="$MONGO_DB" \
   --archive="$MONGO_FILE" \
   --gzip
+rm -f "$MONGO_CONFIG"
 
 [[ -s "$MONGO_FILE" ]] || { echo "ERROR: Empty MongoDB dump!" >&2; exit 1; }
 

@@ -33,9 +33,20 @@ $pgHash = (Get-FileHash -Algorithm SHA256 -Path $pgFile).Hash.ToLowerInvariant()
 
 Write-Host "[2/3] Dumping MongoDB '$MongoDb' from container '$MongoContainer'..."
 $mongoTemp = "/tmp/zyntro-mongo-$timestamp.archive.gz"
-$mongoUri = "mongodb://${MongoUser}:${MongoPassword}@127.0.0.1:27017/${MongoDb}?authSource=admin"
-docker exec $MongoContainer mongodump --uri=$mongoUri --archive=$mongoTemp --gzip
-if ($LASTEXITCODE -ne 0) { throw "mongodump failed with exit code $LASTEXITCODE" }
+$mongoCfgLocal = Join-Path ([System.IO.Path]::GetTempPath()) "zyntro-mongo-cfg-$timestamp.yml"
+$mongoCfgRemote = "/tmp/zyntro-mongo-cfg-$timestamp.yml"
+try {
+    [System.IO.File]::WriteAllText($mongoCfgLocal, "password: $(ConvertTo-Json -Compress $MongoPassword)`n", [System.Text.UTF8Encoding]::new($false))
+    docker cp $mongoCfgLocal "${MongoContainer}:${mongoCfgRemote}"
+    if ($LASTEXITCODE -ne 0) { throw "docker cp for mongo config failed" }
+    docker exec $MongoContainer chmod 600 $mongoCfgRemote
+    docker exec $MongoContainer mongodump --host 127.0.0.1 --port 27017 --username $MongoUser --authenticationDatabase admin --config $mongoCfgRemote --db $MongoDb --archive=$mongoTemp --gzip
+    if ($LASTEXITCODE -ne 0) { throw "mongodump failed with exit code $LASTEXITCODE" }
+}
+finally {
+    if (Test-Path $mongoCfgLocal) { Remove-Item -Force $mongoCfgLocal -ErrorAction SilentlyContinue }
+    docker exec $MongoContainer rm -f $mongoCfgRemote *> $null
+}
 docker cp "${MongoContainer}:${mongoTemp}" $mongoFile
 if ($LASTEXITCODE -ne 0) { throw "docker cp for mongodump failed" }
 docker exec $MongoContainer rm -f $mongoTemp | Out-Null

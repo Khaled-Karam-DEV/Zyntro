@@ -54,6 +54,9 @@ public class PrometheusScrapeAuthFilter extends OncePerRequestFilter {
         String normalized = (contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath))
                 ? uri.substring(contextPath.length())
                 : uri;
+        if (normalized.length() > 1 && normalized.endsWith("/")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
         return PROMETHEUS_PATH.equals(normalized);
     }
 

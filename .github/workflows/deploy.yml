@@ -65,14 +65,27 @@ jobs:
     name: Deploy Web to Vercel (when configured)
     runs-on: ubuntu-latest
     environment: ${{ github.event.inputs.environment || 'production' }}
-    if: ${{ secrets.VERCEL_TOKEN != '' }}
     defaults:
       run:
         working-directory: web
     steps:
+      - name: Check Vercel credentials
+        id: vercel-check
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "VERCEL_TOKEN secret not configured; skipping Web deploy."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.vercel-check.outputs.skip != 'true'
 
       - name: Set up Node 22
+        if: steps.vercel-check.outputs.skip != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -80,15 +93,19 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       - name: Install Vercel CLI
+        if: steps.vercel-check.outputs.skip != 'true'
         run: npm install --global vercel@latest
 
-      - name: Pull Vercel environment
+      - name: Pull, build, and deploy Vercel artifact
+        if: steps.vercel-check.outputs.skip != 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          DEPLOY_ENV: ${{ github.event.inputs.environment }}
+          GIT_REF: ${{ github.ref }}
         run: |
-          if [ "${{ github.event.inputs.environment }}" = "production" ] || [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+          if [ "$DEPLOY_ENV" = "production" ] || [[ "$GIT_REF" == refs/tags/v* ]]; then
             vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
             vercel build --prod --token="$VERCEL_TOKEN"
             vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"

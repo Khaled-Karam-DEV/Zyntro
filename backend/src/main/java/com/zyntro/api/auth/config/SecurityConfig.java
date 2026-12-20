@@ -7,6 +7,8 @@ import com.zyntro.api.observability.PrometheusScrapeAuthFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -91,7 +93,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/otp/login/send",
                                 "/api/v1/auth/otp/login/verify"
                         ).permitAll()
-                        .requestMatchers("/actuator/prometheus")
+                        .requestMatchers("/actuator/prometheus", "/actuator/prometheus/")
                         .hasAnyRole("SUPER_ADMIN", "PROMETHEUS_SCRAPER")
                         .anyRequest().authenticated()
                 )
@@ -103,6 +105,16 @@ public class SecurityConfig {
         }
 
         return http.build();
+    }
+
+    @Bean
+    @ConditionalOnBean(PrometheusScrapeAuthFilter.class)
+    public FilterRegistrationBean<PrometheusScrapeAuthFilter> prometheusScrapeAuthFilterRegistration(
+            PrometheusScrapeAuthFilter filter
+    ) {
+        FilterRegistrationBean<PrometheusScrapeAuthFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     @Bean

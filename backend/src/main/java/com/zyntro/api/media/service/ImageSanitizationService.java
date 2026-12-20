@@ -25,8 +25,8 @@ import java.util.Set;
 @Service
 public class ImageSanitizationService {
 
-    public static final int MAX_DIMENSION = 8192;
-    public static final long MAX_PIXELS = 25_000_000L;
+    public static final int MAX_DIMENSION = 4096;
+    public static final long MAX_PIXELS = 16_000_000L;
 
     public record SanitizedImage(
             byte[] bytes,
@@ -171,6 +171,7 @@ public class ImageSanitizationService {
             } finally {
                 g.dispose();
             }
+            decoded = null;
 
             ByteArrayOutputStream out = new ByteArrayOutputStream(Math.min(rawBytes.length, 262_144));
             Iterator<ImageWriter> writers = ImageIO.getImageWritersByFormatName(format);
@@ -268,8 +269,66 @@ public class ImageSanitizationService {
             throw corruptedImage();
         }
         validateDimensions(dims[0], dims[1]);
-        byte[] cleaned = stripAvifMetadataBoxes(rawBytes);
+        if (containsAvifEmbeddedMetadata(rawBytes, 0, rawBytes.length)) {
+            throw new AppException(
+                    "MEDIA_METADATA_UNSUPPORTED",
+                    "AVIF images with embedded EXIF/XMP metadata items are not supported; please re-export without metadata or upload JPEG/PNG/WebP.",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+        byte[] cleaned = overwriteAvifMetadataBoxesWithFree(rawBytes);
         return new SanitizedImage(cleaned, "image/avif", dims[0], dims[1], true);
+    }
+
+    private boolean containsAvifEmbeddedMetadata(byte[] b, int start, int end) {
+        int pos = start;
+        while (pos + 8 <= end) {
+            long size = readUInt32BE(b, pos);
+            int headerLen = 8;
+            if (size == 1) {
+                if (pos + 16 > end) return false;
+                size = readUInt64BE(b, pos + 8);
+                headerLen = 16;
+            } else if (size == 0) {
+                size = end - pos;
+            }
+            if (size < headerLen || pos + size > end) {
+                return false;
+            }
+            String type = new String(b, pos + 4, 4, StandardCharsets.US_ASCII);
+            int boxEnd = (int) (pos + size);
+            int contentStart = pos + headerLen;
+
+            if ("meta".equals(type) && boxEnd - contentStart >= 4) {
+                if (containsAvifEmbeddedMetadata(b, contentStart + 4, boxEnd)) {
+                    return true;
+                }
+            } else if ("iinf".equals(type) && boxEnd - contentStart >= 6) {
+                int version = b[contentStart] & 0xFF;
+                int entriesOffset = contentStart + (version == 0 ? 6 : 8);
+                if (entriesOffset < boxEnd && containsAvifEmbeddedMetadata(b, entriesOffset, boxEnd)) {
+                    return true;
+                }
+            } else if ("infe".equals(type) && boxEnd - contentStart >= 12) {
+                int version = b[contentStart] & 0xFF;
+                int typeOffset = contentStart + (version >= 3 ? 12 : 8);
+                if (typeOffset + 4 <= boxEnd) {
+                    String itemType = new String(b, typeOffset, 4, StandardCharsets.US_ASCII);
+                    if ("Exif".equals(itemType)) {
+                        return true;
+                    }
+                    if ("mime".equals(itemType)) {
+                        String rest = new String(b, typeOffset + 4, boxEnd - (typeOffset + 4), StandardCharsets.US_ASCII)
+                                .toLowerCase(java.util.Locale.ROOT);
+                        if (rest.contains("application/rdf+xml") || rest.contains("xmp")) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            pos = boxEnd;
+        }
+        return false;
     }
 
     private int[] findAvifIspeDimensions(byte[] b, int start, int end) {
@@ -308,29 +367,34 @@ public class ImageSanitizationService {
         return null;
     }
 
-    private byte[] stripAvifMetadataBoxes(byte[] b) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream(b.length);
+    private byte[] overwriteAvifMetadataBoxesWithFree(byte[] b) {
+        byte[] copy = Arrays.copyOf(b, b.length);
         int pos = 0;
-        while (pos + 8 <= b.length) {
-            long size = readUInt32BE(b, pos);
+        while (pos + 8 <= copy.length) {
+            long size = readUInt32BE(copy, pos);
             int headerLen = 8;
-            if (size == 1 && pos + 16 <= b.length) {
-                size = readUInt64BE(b, pos + 8);
+            if (size == 1 && pos + 16 <= copy.length) {
+                size = readUInt64BE(copy, pos + 8);
                 headerLen = 16;
             } else if (size == 0) {
-                size = b.length - pos;
+                size = copy.length - pos;
             }
-            if (size < headerLen || pos + size > b.length) {
+            if (size < headerLen || pos + size > copy.length) {
                 throw corruptedImage();
             }
-            String type = new String(b, pos + 4, 4, StandardCharsets.US_ASCII);
+            String type = new String(copy, pos + 4, 4, StandardCharsets.US_ASCII);
             int boxLen = (int) size;
-            if (!"Exif".equals(type) && !"uuid".equals(type)) {
-                out.write(b, pos, boxLen);
+            if ("Exif".equals(type) || "uuid".equals(type)) {
+                // Preserve exact box length so downstream ISO-BMFF iloc byte offsets remain valid.
+                copy[pos + 4] = 'f';
+                copy[pos + 5] = 'r';
+                copy[pos + 6] = 'e';
+                copy[pos + 7] = 'e';
+                Arrays.fill(copy, pos + headerLen, pos + boxLen, (byte) 0);
             }
             pos += boxLen;
         }
-        return out.toByteArray();
+        return copy;
     }
 
     private void validateDimensions(int width, int height) {
@@ -340,7 +404,7 @@ public class ImageSanitizationService {
         if (width > MAX_DIMENSION || height > MAX_DIMENSION || (long) width * (long) height > MAX_PIXELS) {
             throw new AppException(
                     "MEDIA_DIMENSIONS_EXCEEDED",
-                    "Image dimensions must not exceed " + MAX_DIMENSION + "x" + MAX_DIMENSION + " or 25 megapixels.",
+                    "Image dimensions must not exceed " + MAX_DIMENSION + "x" + MAX_DIMENSION + " or 16 megapixels.",
                     HttpStatus.BAD_REQUEST
             );
         }

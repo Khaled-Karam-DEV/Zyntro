@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
 # Non-destructive restore verification using ephemeral scratch databases dropped on EXIT.
 PG_BACKUP="${1:?Usage: $0 <pg-dump-file[.enc]> <mongo-archive-file[.enc]>}"
@@ -18,12 +19,22 @@ MONGO_USER="${MONGO_USER:-zyntro_mongo}"
 SCRATCH_PG_DB="zyntro_dr_verify"
 SCRATCH_MONGO_DB="zyntro_catalog_dr_verify"
 TMP_DIR="$(mktemp -d)"
+MONGO_CONFIG="${TMP_DIR}/mongo-auth.yml"
+printf 'password: "%s"\n' "${MONGO_PASSWORD//\"/\\\"}" > "$MONGO_CONFIG"
+chmod 600 "$MONGO_CONFIG"
+MONGO_TOOL_ARGS=(
+  --host="$MONGO_HOST"
+  --port="$MONGO_PORT"
+  --username="$MONGO_USER"
+  --authenticationDatabase=admin
+)
 
 cleanup() {
   echo "[cleanup] Dropping scratch databases and temp files..."
   PGPASSWORD="$POSTGRES_PASSWORD" psql -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d postgres \
     -c "DROP DATABASE IF EXISTS ${SCRATCH_PG_DB} WITH (FORCE);" >/dev/null 2>&1 || true
-  mongosh "mongodb://${MONGO_USER}:${MONGO_PASSWORD}@${MONGO_HOST}:${MONGO_PORT}/admin?authSource=admin" \
+  MONGO_PW="$MONGO_PASSWORD" mongosh --host "$MONGO_HOST" --port "$MONGO_PORT" -u "$MONGO_USER" \
+    --authenticationDatabase admin --password "$MONGO_PW" \
     --quiet --eval "db.getSiblingDB('${SCRATCH_MONGO_DB}').dropDatabase()" >/dev/null 2>&1 || true
   rm -rf "$TMP_DIR"
 }
@@ -66,12 +77,15 @@ done
 
 echo "[2/2] Restoring MongoDB archive into '${SCRATCH_MONGO_DB}'..."
 mongorestore \
-  --uri="mongodb://${MONGO_USER}:${MONGO_PASSWORD}@${MONGO_HOST}:${MONGO_PORT}/?authSource=admin" \
+  "${MONGO_TOOL_ARGS[@]}" \
+  --config="$MONGO_CONFIG" \
   --archive="$MONGO_PLAIN" --gzip \
   --nsInclude="zyntro_catalog.*" --nsFrom="zyntro_catalog.*" --nsTo="${SCRATCH_MONGO_DB}.*" --drop
 
 for col in products categories; do
-  cnt="$(mongosh "mongodb://${MONGO_USER}:${MONGO_PASSWORD}@${MONGO_HOST}:${MONGO_PORT}/${SCRATCH_MONGO_DB}?authSource=admin" --quiet --eval "db.${col}.countDocuments()")"
+  cnt="$(MONGO_PW="$MONGO_PASSWORD" mongosh --host "$MONGO_HOST" --port "$MONGO_PORT" -u "$MONGO_USER" \
+    --authenticationDatabase admin --password "$MONGO_PW" \
+    --quiet --eval "db.getSiblingDB('${SCRATCH_MONGO_DB}').${col}.countDocuments()")"
   echo "  Mongo ${col}: ${cnt} docs"
   [[ "$cnt" -gt 0 ]] || { echo "ERROR: Expected non-zero docs in ${col}" >&2; exit 1; }
 done

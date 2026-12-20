@@ -71,7 +71,7 @@ class ObservabilitySecurityControllerTest {
 
     @RestController
     static class FakePrometheusEndpoint {
-        @GetMapping("/actuator/prometheus")
+        @GetMapping({"/actuator/prometheus", "/actuator/prometheus/"})
         String scrape() {
             return "zyntro_test_metric 1.0\n";
         }
@@ -145,6 +145,9 @@ class ObservabilitySecurityControllerTest {
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/actuator/prometheus").header("Authorization", "Bearer test-scrape-secret-token"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/actuator/prometheus/").header("Authorization", "Bearer test-scrape-secret-token"))
                 .andExpect(status().isOk());
 
         mockMvc.perform(get("/actuator/prometheus").header("Authorization", "Bearer adm-jwt"))

@@ -103,7 +103,17 @@ class ImageSanitizationServiceTest {
         assertEquals("image/avif", result.contentType());
         assertEquals(200, result.width());
         assertEquals(150, result.height());
-        assertFalse(new String(result.bytes(), StandardCharsets.ISO_8859_1).contains("SECRET-GPS"));
+        // File length is preserved (Exif box replaced in-place with zeroed 'free' box so iloc offsets stay intact).
+        assertEquals(avif.length, result.bytes().length);
+        String avifOut = new String(result.bytes(), StandardCharsets.ISO_8859_1);
+        assertFalse(avifOut.contains("SECRET-GPS"));
+        assertTrue(avifOut.contains("free"));
+
+        byte[] avifWithEmbeddedExif = buildSyntheticAvifWithEmbeddedExifItem(200, 150);
+        assertEquals("MEDIA_METADATA_UNSUPPORTED", assertThrows(
+                AppException.class,
+                () -> service.sanitize(avifWithEmbeddedExif, MAX_BYTES, ALLOWED)
+        ).getErrorCode());
     }
 
     @Test
@@ -123,12 +133,12 @@ class ImageSanitizationServiceTest {
                 AppException.class, () -> service.sanitize(tinyOver, 8, ALLOWED)
         ).getErrorCode());
 
-        // Minimal PNG signature + IHDR declaring 9000x9000 pixels (decompression bomb)
+        // Minimal PNG signature + IHDR declaring 4500x4500 pixels (exceeds 4096 / 16 MP guard)
         byte[] bombPng = new byte[]{
                 (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A,
                 0, 0, 0, 13, 'I', 'H', 'D', 'R',
-                0, 0, 0x23, 0x28, // width 9000
-                0, 0, 0x23, 0x28, // height 9000
+                0, 0, 0x11, (byte) 0x94, // width 4500
+                0, 0, 0x11, (byte) 0x94, // height 4500
                 8, 2, 0, 0, 0,
                 0, 0, 0, 0
         };
@@ -207,6 +217,42 @@ class ImageSanitizationServiceTest {
         if (includeExif) {
             full.writeBytes(wrapBox("Exif", "SECRET-GPS".getBytes(StandardCharsets.US_ASCII)).toByteArray());
         }
+        return full.toByteArray();
+    }
+
+    private byte[] buildSyntheticAvifWithEmbeddedExifItem(int width, int height) {
+        ByteArrayOutputStream ispe = new ByteArrayOutputStream();
+        writeU32BE(ispe, 20);
+        ispe.writeBytes("ispe".getBytes(StandardCharsets.US_ASCII));
+        writeU32BE(ispe, 0);
+        writeU32BE(ispe, width);
+        writeU32BE(ispe, height);
+
+        ByteArrayOutputStream infePayload = new ByteArrayOutputStream();
+        infePayload.write(2); // version 2
+        infePayload.write(0); infePayload.write(0); infePayload.write(0); // flags
+        infePayload.write(0); infePayload.write(1); // item_ID = 1
+        infePayload.write(0); infePayload.write(0); // item_protection_index = 0
+        infePayload.writeBytes("Exif".getBytes(StandardCharsets.US_ASCII));
+        ByteArrayOutputStream infe = wrapBox("infe", infePayload.toByteArray());
+
+        ByteArrayOutputStream iinfPayload = new ByteArrayOutputStream();
+        writeU32BE(iinfPayload, 0); // version 0, flags 0
+        iinfPayload.write(0); iinfPayload.write(1); // entry_count = 1
+        iinfPayload.writeBytes(infe.toByteArray());
+        ByteArrayOutputStream iinf = wrapBox("iinf", iinfPayload.toByteArray());
+
+        ByteArrayOutputStream ipco = wrapBox("ipco", ispe.toByteArray());
+        ByteArrayOutputStream iprp = wrapBox("iprp", ipco.toByteArray());
+        ByteArrayOutputStream metaPayload = new ByteArrayOutputStream();
+        writeU32BE(metaPayload, 0);
+        metaPayload.writeBytes(iprp.toByteArray());
+        metaPayload.writeBytes(iinf.toByteArray());
+        ByteArrayOutputStream meta = wrapBox("meta", metaPayload.toByteArray());
+
+        ByteArrayOutputStream full = new ByteArrayOutputStream();
+        full.writeBytes(buildFtypBox("avif", "mif1avif"));
+        full.writeBytes(meta.toByteArray());
         return full.toByteArray();
     }
 

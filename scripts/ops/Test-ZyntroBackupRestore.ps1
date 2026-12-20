@@ -30,8 +30,19 @@ function Assert-Checksum([string]$FilePath) {
     }
 }
 
-$mongoAdminUri = "mongodb://${MongoUser}:${MongoPassword}@127.0.0.1:27017/?authSource=admin"
-$mongoScratchUri = "mongodb://${MongoUser}:${MongoPassword}@127.0.0.1:27017/${scratchMongo}?authSource=admin"
+$mongoCfgLocal = Join-Path ([System.IO.Path]::GetTempPath()) "zyntro-mongo-verify-cfg-$([Guid]::NewGuid().ToString('N')).yml"
+$mongoJsLocal = Join-Path ([System.IO.Path]::GetTempPath()) "zyntro-mongo-verify-$([Guid]::NewGuid().ToString('N')).js"
+$mongoCfgRemote = "/tmp/zyntro-verify-mongo-cfg.yml"
+$mongoJsRemote = "/tmp/zyntro-verify-mongo.js"
+$mongoJs = @'
+db.getSiblingDB("admin").auth(process.env.MONGO_USR, process.env.MONGO_PW);
+const target = db.getSiblingDB(process.env.MONGO_DST);
+if (process.env.MONGO_OP === "drop") {
+  target.dropDatabase();
+} else {
+  print(target.getCollection(process.env.MONGO_COL).countDocuments());
+}
+'@
 
 try {
     Write-Host "[1/3] Validating backup integrity..."
@@ -55,13 +66,20 @@ try {
     }
 
     Write-Host "[3/3] Restoring MongoDB archive into scratch DB '$scratchMongo'..."
+    [System.IO.File]::WriteAllText($mongoCfgLocal, "password: $(ConvertTo-Json -Compress $MongoPassword)`n", [System.Text.UTF8Encoding]::new($false))
+    [System.IO.File]::WriteAllText($mongoJsLocal, $mongoJs, [System.Text.UTF8Encoding]::new($false))
+    docker cp $mongoCfgLocal "${MongoContainer}:${mongoCfgRemote}"
+    if ($LASTEXITCODE -ne 0) { throw "docker cp mongo config failed" }
+    docker cp $mongoJsLocal "${MongoContainer}:${mongoJsRemote}"
+    if ($LASTEXITCODE -ne 0) { throw "docker cp mongo verify script failed" }
+    docker exec $MongoContainer chmod 600 $mongoCfgRemote $mongoJsRemote
     docker cp $MongoBackup "${MongoContainer}:${mongoTemp}"
     if ($LASTEXITCODE -ne 0) { throw "docker cp Mongo archive failed" }
-    docker exec $MongoContainer mongorestore "--uri=$mongoAdminUri" "--archive=$mongoTemp" --gzip "--nsInclude=${MongoSourceDb}.*" "--nsFrom=${MongoSourceDb}.*" "--nsTo=${scratchMongo}.*" --drop | Out-Null
+    docker exec $MongoContainer mongorestore --host 127.0.0.1 --port 27017 --username $MongoUser --authenticationDatabase admin --config $mongoCfgRemote --archive=$mongoTemp --gzip "--nsInclude=${MongoSourceDb}.*" "--nsFrom=${MongoSourceDb}.*" "--nsTo=${scratchMongo}.*" --drop | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "mongorestore failed with exit code $LASTEXITCODE" }
 
     foreach ($col in @("products", "categories")) {
-        $cnt = (docker exec $MongoContainer mongosh $mongoScratchUri --quiet --eval "db.${col}.countDocuments()").Trim()
+        $cnt = (docker exec -e "MONGO_PW=$MongoPassword" -e "MONGO_USR=$MongoUser" -e "MONGO_DST=$scratchMongo" -e "MONGO_COL=$col" -e "MONGO_OP=count" $MongoContainer mongosh --host 127.0.0.1 --port 27017 --quiet $mongoJsRemote).Trim()
         if ($LASTEXITCODE -ne 0 -or $cnt -notmatch '^\d+$' -or [int]$cnt -le 0) {
             throw "Expected non-zero docs in MongoDB collection $col (got '$cnt')"
         }
@@ -74,6 +92,10 @@ finally {
     Write-Host "[cleanup] Dropping scratch databases and temp files..."
     docker exec $PgContainer psql -U $PgUser -d postgres -c "DROP DATABASE IF EXISTS $scratchPg WITH (FORCE);" *> $null
     docker exec $PgContainer rm -f $pgTemp *> $null
-    docker exec $MongoContainer mongosh $mongoAdminUri --quiet --eval "db.getSiblingDB('${scratchMongo}').dropDatabase()" *> $null
-    docker exec $MongoContainer rm -f $mongoTemp *> $null
+    if (Test-Path $mongoJsLocal) {
+        docker exec -e "MONGO_PW=$MongoPassword" -e "MONGO_USR=$MongoUser" -e "MONGO_DST=$scratchMongo" -e "MONGO_OP=drop" $MongoContainer mongosh --host 127.0.0.1 --port 27017 --quiet $mongoJsRemote *> $null
+        Remove-Item -Force $mongoJsLocal -ErrorAction SilentlyContinue
+    }
+    if (Test-Path $mongoCfgLocal) { Remove-Item -Force $mongoCfgLocal -ErrorAction SilentlyContinue }
+    docker exec $MongoContainer rm -f $mongoTemp $mongoCfgRemote $mongoJsRemote *> $null
 }
