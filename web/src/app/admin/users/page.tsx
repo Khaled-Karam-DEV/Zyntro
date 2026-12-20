@@ -8,6 +8,7 @@ import { AdminUserDto, adminApi, StaffRole } from "@/lib/adminApi";
 import { AdminPagination } from "@/components/admin/AdminPagination";
 import {
   adminCardClass,
+  adminCompactInputClass,
   adminInputClass,
   adminLabelClass,
   adminSelectClass,
@@ -42,6 +43,7 @@ export default function AdminUsersPage() {
     abortRef.current = controller;
 
     setLoading(true);
+    setErrorMsg(null);
     try {
       const res = await adminApi.listUsers(
         { role: roleFilter, q: query, page, size: 20 },
@@ -115,7 +117,7 @@ export default function AdminUsersPage() {
               setPage(0);
             }}
             placeholder={t.adminUsersSearchPlaceholder}
-            className={`${adminInputClass} w-56`}
+            className={`${adminCompactInputClass} w-56`}
           />
           <select
             value={roleFilter}

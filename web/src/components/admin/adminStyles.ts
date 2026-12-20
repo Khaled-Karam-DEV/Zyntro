@@ -1,6 +1,9 @@
 export const adminInputClass =
   "w-full h-9 rounded-[10px] bg-[var(--bg-canvas)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition-colors";
 
+export const adminCompactInputClass =
+  "h-9 rounded-[10px] bg-[var(--bg-canvas)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition-colors";
+
 export const adminSelectClass =
   "h-9 rounded-[10px] bg-[var(--bg-canvas)] px-3 text-xs text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition-colors";
 

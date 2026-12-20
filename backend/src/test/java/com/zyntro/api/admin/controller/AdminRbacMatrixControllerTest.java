@@ -106,8 +106,8 @@ class AdminRbacMatrixControllerTest {
         when(productReviewService.listAdminReviews(any(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(emptyPage());
         when(adminInstallmentPlanService.listAll()).thenReturn(List.of());
-        when(homepageService.listAllBanners(any())).thenReturn(List.of());
-        when(homepageService.listAllDeals(any())).thenReturn(List.of());
+        when(homepageService.listAllBannersAdmin()).thenReturn(List.of());
+        when(homepageService.listAllDealsAdmin()).thenReturn(List.of());
         when(couponService.listAllAdmin()).thenReturn(List.of());
         when(adminAnalyticsService.getOverview(anyInt())).thenReturn(new AdminAnalyticsOverviewDto(
                 30, BigDecimal.ZERO.setScale(2), 0, 0, 0, 0, 0, 0, 0, 0, List.of(), List.of()

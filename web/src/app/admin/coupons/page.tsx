@@ -60,6 +60,7 @@ export default function AdminCouponsPage() {
     abortRef.current = controller;
 
     setLoading(true);
+    setErrorMsg(null);
     try {
       const res = await adminApi.listCoupons({ signal: controller.signal });
       if (controller.signal.aborted || seq !== seqRef.current) return;

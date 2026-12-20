@@ -11,6 +11,8 @@ import com.zyntro.api.storefront.cache.StorefrontCacheService;
 import com.zyntro.api.storefront.config.StorefrontCacheProperties;
 import com.zyntro.api.storefront.domain.FlashDeal;
 import com.zyntro.api.storefront.domain.HeroBanner;
+import com.zyntro.api.storefront.dto.AdminFlashDealDto;
+import com.zyntro.api.storefront.dto.AdminHeroBannerDto;
 import com.zyntro.api.storefront.dto.FlashDealDto;
 import com.zyntro.api.storefront.dto.FlashDealRequest;
 import com.zyntro.api.storefront.dto.HeroBannerDto;
@@ -144,17 +146,17 @@ public class HomepageService {
     }
 
     @Transactional(readOnly = true)
-    public List<HeroBannerDto> listAllBanners(String rawLocale) {
-        boolean arabic = "ar".equals(MegaMenuService.normalizeLocale(rawLocale));
+    public List<AdminHeroBannerDto> listAllBannersAdmin() {
         return heroBannerRepository.findAllByOrderBySortOrderAscCreatedAtDesc().stream()
-                .map(b -> HeroBannerDto.from(b, arabic))
+                .map(AdminHeroBannerDto::from)
                 .toList();
     }
 
     @Transactional(readOnly = true)
-    public List<FlashDealDto> listAllDeals(String rawLocale) {
-        boolean arabic = "ar".equals(MegaMenuService.normalizeLocale(rawLocale));
-        return enrichDeals(flashDealRepository.findAllByOrderBySortOrderAscCreatedAtDesc(), arabic);
+    public List<AdminFlashDealDto> listAllDealsAdmin() {
+        return flashDealRepository.findAllByOrderBySortOrderAscCreatedAtDesc().stream()
+                .map(AdminFlashDealDto::from)
+                .toList();
     }
 
     @Transactional

@@ -3,6 +3,8 @@ package com.zyntro.api.storefront.controller;
 import com.zyntro.api.admin.service.AdminAuditService;
 import com.zyntro.api.auth.security.ZyntroPrincipal;
 import com.zyntro.api.common.api.ApiResponse;
+import com.zyntro.api.storefront.dto.AdminFlashDealDto;
+import com.zyntro.api.storefront.dto.AdminHeroBannerDto;
 import com.zyntro.api.storefront.dto.FlashDealDto;
 import com.zyntro.api.storefront.dto.FlashDealRequest;
 import com.zyntro.api.storefront.dto.HeroBannerDto;
@@ -23,7 +25,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -41,8 +42,8 @@ public class AdminStorefrontController {
     private final AdminAuditService adminAuditService;
 
     @GetMapping("/banners")
-    public ApiResponse<List<HeroBannerDto>> listBanners(@RequestParam(defaultValue = "en") String locale) {
-        return ApiResponse.ok(homepageService.listAllBanners(locale));
+    public ApiResponse<List<AdminHeroBannerDto>> listBanners() {
+        return ApiResponse.ok(homepageService.listAllBannersAdmin());
     }
 
     @PostMapping("/banners")
@@ -110,8 +111,8 @@ public class AdminStorefrontController {
     }
 
     @GetMapping("/deals")
-    public ApiResponse<List<FlashDealDto>> listDeals(@RequestParam(defaultValue = "en") String locale) {
-        return ApiResponse.ok(homepageService.listAllDeals(locale));
+    public ApiResponse<List<AdminFlashDealDto>> listDeals() {
+        return ApiResponse.ok(homepageService.listAllDealsAdmin());
     }
 
     @PostMapping("/deals")

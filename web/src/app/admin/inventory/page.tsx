@@ -10,6 +10,7 @@ import { formatNumber } from "@/lib/format";
 import { AdminPagination } from "@/components/admin/AdminPagination";
 import {
   adminCardClass,
+  adminCompactInputClass,
   adminInputClass,
   adminLabelClass,
   adminTableWrapClass,
@@ -40,6 +41,7 @@ export default function AdminInventoryPage() {
     abortRef.current = controller;
 
     setLoading(true);
+    setErrorMsg(null);
     try {
       const clamped = Math.max(0, Math.min(1000, Math.floor(threshold) || 0));
       const res = await adminApi.listLowStockInventory(
@@ -124,7 +126,7 @@ export default function AdminInventoryPage() {
               setThreshold(Number(e.target.value));
               setPage(0);
             }}
-            className={`${adminInputClass} w-20`}
+            className={`${adminCompactInputClass} w-20`}
           />
           <Button size="sm" variant="secondary" disabled={loading} onClick={() => void loadInventory()}>
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />

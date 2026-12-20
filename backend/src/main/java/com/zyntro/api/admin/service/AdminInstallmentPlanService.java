@@ -11,6 +11,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -49,7 +51,7 @@ public class AdminInstallmentPlanService {
         plan.setPlanCode(planCode);
         applyRequest(plan, request, providerCode);
         InstallmentPlan saved = planRepository.save(plan);
-        calculatorService.evictPlansCache();
+        evictPlansCacheAfterCommit();
 
         AdminInstallmentPlanDto afterDto = AdminInstallmentPlanDto.from(saved);
         adminAuditService.record(principal, "INSTALLMENT_PLAN_CREATE", "INSTALLMENT_PLAN", saved.getId().toString(), null, afterDto);
@@ -72,7 +74,7 @@ public class AdminInstallmentPlanService {
         }
         applyRequest(plan, request, providerCode);
         InstallmentPlan saved = planRepository.save(plan);
-        calculatorService.evictPlansCache();
+        evictPlansCacheAfterCommit();
 
         AdminInstallmentPlanDto afterDto = AdminInstallmentPlanDto.from(saved);
         adminAuditService.record(principal, "INSTALLMENT_PLAN_UPDATE", "INSTALLMENT_PLAN", saved.getId().toString(), beforeDto, afterDto);
@@ -87,11 +89,24 @@ public class AdminInstallmentPlanService {
         AdminInstallmentPlanDto beforeDto = AdminInstallmentPlanDto.from(plan);
         plan.setActive(active);
         InstallmentPlan saved = planRepository.save(plan);
-        calculatorService.evictPlansCache();
+        evictPlansCacheAfterCommit();
 
         AdminInstallmentPlanDto afterDto = AdminInstallmentPlanDto.from(saved);
         adminAuditService.record(principal, "INSTALLMENT_PLAN_UPDATE", "INSTALLMENT_PLAN", saved.getId().toString(), beforeDto, afterDto);
         return afterDto;
+    }
+
+    private void evictPlansCacheAfterCommit() {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    calculatorService.evictPlansCache();
+                }
+            });
+        } else {
+            calculatorService.evictPlansCache();
+        }
     }
 
     private static void applyRequest(InstallmentPlan plan, AdminInstallmentPlanRequest req, String providerCode) {

@@ -4,8 +4,7 @@ import React, { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useApp } from "@/context/AppContext";
-import { HeroBannerItem } from "@/lib/api";
-import { adminApi, HeroBannerRequest } from "@/lib/adminApi";
+import { AdminHeroBannerDto, adminApi, HeroBannerRequest } from "@/lib/adminApi";
 import { sanitizeImageSrc } from "@/lib/format";
 import {
   adminCardClass,
@@ -43,11 +42,11 @@ export function StorefrontBannersPanel({
   onChanged,
   onFeedback,
 }: {
-  banners: HeroBannerItem[];
+  banners: AdminHeroBannerDto[];
   onChanged: () => Promise<void>;
   onFeedback: (msg: string | null, err: string | null) => void;
 }) {
-  const { t } = useApp();
+  const { locale, t } = useApp();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<HeroBannerRequest>(EMPTY_BANNER);
@@ -59,22 +58,22 @@ export function StorefrontBannersPanel({
     setFormOpen(true);
   };
 
-  const openEdit = (b: HeroBannerItem) => {
+  const openEdit = (b: AdminHeroBannerDto) => {
     setEditingId(b.id);
     setForm({
-      titleEn: b.title,
-      titleAr: b.title,
-      subtitleEn: b.subtitle,
-      subtitleAr: b.subtitle,
+      titleEn: b.titleEn,
+      titleAr: b.titleAr,
+      subtitleEn: b.subtitleEn,
+      subtitleAr: b.subtitleAr,
       imageUrl: b.imageUrl,
-      ctaLabelEn: b.ctaLabel,
-      ctaLabelAr: b.ctaLabel,
+      ctaLabelEn: b.ctaLabelEn,
+      ctaLabelAr: b.ctaLabelAr,
       ctaLink: b.ctaLink,
-      startsAt: null,
+      startsAt: b.startsAt,
       endsAt: b.endsAt,
-      sortOrder: 0,
-      defaultBanner: b.isDefault,
-      active: true,
+      sortOrder: b.sortOrder,
+      defaultBanner: b.defaultBanner,
+      active: b.active,
     });
     setFormOpen(true);
   };
@@ -209,16 +208,18 @@ export function StorefrontBannersPanel({
             ) : (
               banners.map((b) => {
                 const img = sanitizeImageSrc(b.imageUrl, "");
+                const title = locale === "ar" ? b.titleAr : b.titleEn;
+                const subtitle = locale === "ar" ? b.subtitleAr : b.subtitleEn;
                 return (
                   <tr key={b.id}>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         <div className="h-10 w-16 shrink-0 overflow-hidden rounded-[8px] bg-[var(--bg-raised)]">
-                          {img && <img src={img} alt={b.title} className="h-full w-full object-cover" />}
+                          {img && <img src={img} alt={title} className="h-full w-full object-cover" />}
                         </div>
                         <div className="min-w-0">
-                          <p className="font-semibold text-[var(--text-primary)] truncate">{b.title}</p>
-                          <p className="text-[11px] text-[var(--text-muted)] truncate">{b.subtitle}</p>
+                          <p className="font-semibold text-[var(--text-primary)] truncate">{title}</p>
+                          <p className="text-[11px] text-[var(--text-muted)] truncate">{subtitle}</p>
                         </div>
                       </div>
                     </td>
@@ -226,9 +227,14 @@ export function StorefrontBannersPanel({
                       <bdi dir="ltr">{b.ctaLink}</bdi>
                     </td>
                     <td className="px-4 py-3">
-                      <AdminStatusPill tone={b.isDefault ? "accent" : "positive"}>
-                        {b.isDefault ? t.adminIsDefaultLabel : t.adminActiveLabel}
-                      </AdminStatusPill>
+                      <div className="flex flex-wrap items-center gap-1">
+                        {b.defaultBanner && (
+                          <AdminStatusPill tone="accent">{t.adminIsDefaultLabel}</AdminStatusPill>
+                        )}
+                        <AdminStatusPill tone={b.active ? "positive" : "neutral"}>
+                          {b.active ? t.adminActiveLabel : t.adminInactiveLabel}
+                        </AdminStatusPill>
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-end">
                       <div className="inline-flex items-center gap-1">

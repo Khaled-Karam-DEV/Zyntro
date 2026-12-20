@@ -4,8 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useApp } from "@/context/AppContext";
-import { FlashDealItem, HeroBannerItem } from "@/lib/api";
-import { adminApi } from "@/lib/adminApi";
+import { AdminFlashDealDto, AdminHeroBannerDto, adminApi } from "@/lib/adminApi";
 import { extractErrorMessage } from "@/components/admin/adminStyles";
 import { StorefrontBannersPanel } from "@/components/admin/StorefrontBannersPanel";
 import { StorefrontDealsPanel } from "@/components/admin/StorefrontDealsPanel";
@@ -13,10 +12,10 @@ import { StorefrontDealsPanel } from "@/components/admin/StorefrontDealsPanel";
 type StorefrontTab = "banners" | "deals";
 
 export default function AdminStorefrontPage() {
-  const { locale, t } = useApp();
+  const { t } = useApp();
   const [tab, setTab] = useState<StorefrontTab>("banners");
-  const [banners, setBanners] = useState<HeroBannerItem[]>([]);
-  const [deals, setDeals] = useState<FlashDealItem[]>([]);
+  const [banners, setBanners] = useState<AdminHeroBannerDto[]>([]);
+  const [deals, setDeals] = useState<AdminFlashDealDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -30,10 +29,11 @@ export default function AdminStorefrontPage() {
     abortRef.current = controller;
 
     setLoading(true);
+    setErrorMsg(null);
     try {
       const [bRes, dRes] = await Promise.all([
-        adminApi.listBanners(locale, { signal: controller.signal }),
-        adminApi.listDeals(locale, { signal: controller.signal }),
+        adminApi.listBanners({ signal: controller.signal }),
+        adminApi.listDeals({ signal: controller.signal }),
       ]);
       if (controller.signal.aborted || seq !== seqRef.current) return;
       setBanners(bRes.data ?? []);
@@ -47,7 +47,7 @@ export default function AdminStorefrontPage() {
         setLoading(false);
       }
     }
-  }, [locale, t.adminLoadFailedError]);
+  }, [t.adminLoadFailedError]);
 
   useEffect(() => {
     void loadStorefront();

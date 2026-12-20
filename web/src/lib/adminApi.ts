@@ -155,6 +155,23 @@ export interface AdminInstallmentPlanRequest {
   sortOrder: number;
 }
 
+export interface AdminHeroBannerDto {
+  id: string;
+  titleEn: string;
+  titleAr: string;
+  subtitleEn: string;
+  subtitleAr: string;
+  imageUrl: string;
+  ctaLabelEn: string;
+  ctaLabelAr: string;
+  ctaLink: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  sortOrder: number;
+  defaultBanner: boolean;
+  active: boolean;
+}
+
 export interface HeroBannerRequest {
   titleEn: string;
   titleAr: string;
@@ -168,6 +185,25 @@ export interface HeroBannerRequest {
   endsAt?: string | null;
   sortOrder: number;
   defaultBanner: boolean;
+  active: boolean;
+}
+
+export interface AdminFlashDealDto {
+  id: string;
+  categorySlug: string;
+  titleEn: string;
+  titleAr: string;
+  brand: string;
+  specSummary: string;
+  iconKey: string;
+  originalPrice: number;
+  dealPrice: number;
+  monthlyInstallment: number;
+  discountPercent: number;
+  rating: number;
+  startsAt: string;
+  endsAt: string;
+  sortOrder: number;
   active: boolean;
 }
 
@@ -341,11 +377,8 @@ export const adminApi = {
       }
     ),
 
-  listBanners: (locale: string, options?: { signal?: AbortSignal }) =>
-    request<HeroBannerItem[]>(
-      `/api/v1/admin/banners?locale=${encodeURIComponent(locale)}`,
-      { signal: options?.signal }
-    ),
+  listBanners: (options?: { signal?: AbortSignal }) =>
+    request<AdminHeroBannerDto[]>("/api/v1/admin/banners", { signal: options?.signal }),
 
   createBanner: (body: HeroBannerRequest) =>
     request<HeroBannerItem>("/api/v1/admin/banners", {
@@ -364,11 +397,8 @@ export const adminApi = {
       method: "DELETE",
     }),
 
-  listDeals: (locale: string, options?: { signal?: AbortSignal }) =>
-    request<FlashDealItem[]>(
-      `/api/v1/admin/deals?locale=${encodeURIComponent(locale)}`,
-      { signal: options?.signal }
-    ),
+  listDeals: (options?: { signal?: AbortSignal }) =>
+    request<AdminFlashDealDto[]>("/api/v1/admin/deals", { signal: options?.signal }),
 
   createDeal: (body: FlashDealRequest) =>
     request<FlashDealItem>("/api/v1/admin/deals", {

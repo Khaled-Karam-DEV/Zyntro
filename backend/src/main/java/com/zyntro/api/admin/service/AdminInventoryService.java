@@ -65,7 +65,12 @@ public class AdminInventoryService {
             productRepository.findAllById(productIds).forEach(p -> productsById.put(p.getId(), p));
         }
 
-        return PagedResponse.from(result, row -> toDto(row, productsById.get(row.getProductId().toString())));
+        return PagedResponse.from(result, row -> {
+            ProductDocument product = row.getProductId() != null
+                    ? productsById.get(row.getProductId().toString())
+                    : null;
+            return toDto(row, product);
+        });
     }
 
     @Transactional

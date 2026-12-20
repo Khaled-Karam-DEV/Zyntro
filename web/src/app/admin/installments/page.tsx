@@ -56,6 +56,7 @@ export default function AdminInstallmentsPage() {
     abortRef.current = controller;
 
     setLoading(true);
+    setErrorMsg(null);
     try {
       const res = await adminApi.listInstallmentPlans({ signal: controller.signal });
       if (controller.signal.aborted || seq !== seqRef.current) return;
@@ -183,7 +184,7 @@ export default function AdminInstallmentsPage() {
             </div>
             <div>
               <label className={adminLabelClass}>{t.adminPlanMonths}</label>
-              <input required type="number" min={1} max={60} dir="ltr" className={adminInputClass} value={form.months} onChange={(e) => setForm({ ...form, months: Number(e.target.value) || 6 })} />
+              <input required type="number" min={1} max={120} dir="ltr" className={adminInputClass} value={form.months} onChange={(e) => setForm({ ...form, months: Number(e.target.value) || 6 })} />
             </div>
             <div>
               <label className={adminLabelClass}>{t.adminPlanInterestPct}</label>

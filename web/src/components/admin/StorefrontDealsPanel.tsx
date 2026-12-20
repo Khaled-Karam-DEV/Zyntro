@@ -4,8 +4,7 @@ import React, { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useApp } from "@/context/AppContext";
-import { FlashDealItem } from "@/lib/api";
-import { adminApi, FlashDealRequest } from "@/lib/adminApi";
+import { AdminFlashDealDto, adminApi, FlashDealRequest } from "@/lib/adminApi";
 import { formatDateShort, formatPrice } from "@/lib/format";
 import {
   adminCardClass,
@@ -47,7 +46,7 @@ export function StorefrontDealsPanel({
   onChanged,
   onFeedback,
 }: {
-  deals: FlashDealItem[];
+  deals: AdminFlashDealDto[];
   onChanged: () => Promise<void>;
   onFeedback: (msg: string | null, err: string | null) => void;
 }) {
@@ -63,14 +62,15 @@ export function StorefrontDealsPanel({
     setFormOpen(true);
   };
 
-  const openEdit = (d: FlashDealItem) => {
+  const openEdit = (d: AdminFlashDealDto) => {
     setEditingId(d.id);
-    const { startsAt } = defaultDates();
+    const { startsAt: fallbackStart } = defaultDates();
+    const startDate = new Date(d.startsAt);
     const endDate = new Date(d.endsAt);
     setForm({
       categorySlug: d.categorySlug,
-      titleEn: d.title,
-      titleAr: d.title,
+      titleEn: d.titleEn,
+      titleAr: d.titleAr,
       brand: d.brand,
       specSummary: d.specSummary,
       iconKey: d.iconKey,
@@ -78,10 +78,10 @@ export function StorefrontDealsPanel({
       dealPrice: d.dealPrice,
       monthlyInstallment: d.monthlyInstallment,
       rating: d.rating,
-      startsAt,
-      endsAt: Number.isNaN(endDate.getTime()) ? startsAt : endDate.toISOString().slice(0, 16),
-      sortOrder: 0,
-      active: true,
+      startsAt: Number.isNaN(startDate.getTime()) ? fallbackStart : startDate.toISOString().slice(0, 16),
+      endsAt: Number.isNaN(endDate.getTime()) ? fallbackStart : endDate.toISOString().slice(0, 16),
+      sortOrder: d.sortOrder,
+      active: d.active,
     });
     setFormOpen(true);
   };
@@ -217,7 +217,14 @@ export function StorefrontDealsPanel({
               deals.map((d) => (
                 <tr key={d.id}>
                   <td className="px-4 py-3">
-                    <p className="font-semibold text-[var(--text-primary)]">{d.title}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold text-[var(--text-primary)]">
+                        {locale === "ar" ? d.titleAr : d.titleEn}
+                      </p>
+                      {!d.active && (
+                        <AdminStatusPill tone="neutral">{t.adminInactiveLabel}</AdminStatusPill>
+                      )}
+                    </div>
                     <p className="text-[11px] text-[var(--text-muted)]">
                       {d.brand} · <bdi dir="ltr">{d.categorySlug}</bdi>
                     </p>

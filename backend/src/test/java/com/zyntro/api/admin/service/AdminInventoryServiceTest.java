@@ -17,6 +17,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -111,6 +113,21 @@ class AdminInventoryServiceTest {
                 any(),
                 any()
         );
+    }
+
+    @Test
+    void listLowStockHandlesNullProductIdWithoutNpe() {
+        SkuInventory row = skuRow("ORPHAN-SKU", null, 1, 0L);
+        when(skuInventoryRepository.findByActiveTrueAndAvailableQtyLessThanEqualOrderByAvailableQtyAscUpdatedAtDesc(
+                eq(5), any(Pageable.class)
+        )).thenReturn(new PageImpl<>(List.of(row)));
+
+        var page = inventoryService.listLowStock(5, 0, 20);
+
+        assertThat(page.items()).hasSize(1);
+        assertThat(page.items().get(0).sku()).isEqualTo("ORPHAN-SKU");
+        assertThat(page.items().get(0).productId()).isNull();
+        assertThat(page.items().get(0).productTitleEn()).isEqualTo("ORPHAN-SKU");
     }
 
     private static SkuInventory skuRow(String sku, UUID productId, int qty, long version) {
