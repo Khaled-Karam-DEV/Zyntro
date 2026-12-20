@@ -11,18 +11,23 @@ import com.zyntro.api.common.api.PagedResponse;
 import com.zyntro.api.common.exception.AppException;
 import com.zyntro.api.user.domain.User;
 import com.zyntro.api.user.repository.UserRepository;
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -40,9 +45,28 @@ public class AdminUserService {
     public PagedResponse<AdminUserDto> listUsers(Role role, String rawQuery, int rawPage, int rawSize) {
         int page = AdminAuditService.clampPage(rawPage);
         int size = AdminAuditService.clampSize(rawSize);
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         String query = normalizeQuery(rawQuery);
-        Page<User> result = userRepository.searchAdminUsers(role, query, pageable);
+        Specification<User> spec = (root, cq, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.isFalse(root.get("deleted")));
+            if (role != null) {
+                predicates.add(cb.equal(root.get("role"), role));
+            }
+            if (query != null) {
+                String pattern = "%" + query.toLowerCase(Locale.ROOT)
+                        .replace("\\", "\\\\")
+                        .replace("%", "\\%")
+                        .replace("_", "\\_") + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(cb.coalesce(root.get("email"), "")), pattern, '\\'),
+                        cb.like(cb.lower(cb.coalesce(root.get("fullName"), "")), pattern, '\\'),
+                        cb.like(cb.lower(cb.coalesce(root.get("phone"), "")), pattern, '\\')
+                ));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+        Page<User> result = userRepository.findAll(spec, pageable);
         return PagedResponse.from(result, AdminUserDto::from);
     }
 
