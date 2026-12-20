@@ -185,4 +185,26 @@ void main() {
     expect(await storage.readSession(), isNull);
     api.close();
   });
+
+  test('AppState.hydrationComplete waits for async storage load', () async {
+    final delayed = MemorySessionStorage();
+    await delayed.writeSession(
+      const UserSession(
+        accessToken: 'acc-hydrated',
+        fullName: 'Hydrated Buyer',
+        email: 'hydrated@example.com',
+        emailVerified: true,
+        phoneVerified: true,
+      ),
+    );
+    final state = AppState(sessionStorage: delayed);
+    var resolved = false;
+    final waitFuture = state.hydrationComplete.then((_) => resolved = true);
+    expect(resolved, isFalse);
+
+    await state.hydrateFromStorage();
+    await waitFuture;
+    expect(resolved, isTrue);
+    expect(state.session?.email, 'hydrated@example.com');
+  });
 }

@@ -6,6 +6,7 @@ interface ProductListResponse {
   success?: boolean;
   data?: {
     items?: Array<{ slug?: string; canonicalSlug?: string }>;
+    totalPages?: number;
   };
 }
 
@@ -85,10 +86,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   };
   addProducts(firstProducts);
 
-  if ((firstProducts?.data?.items?.length ?? 0) === 48) {
-    const restPages = await Promise.all([1, 2, 3].map((p) =>
-      fetchJsonWithTimeout<ProductListResponse>(`${apiBase}/api/v1/products?page=${p}&size=48&locale=en`)
-    ));
+  const totalPages = Math.min(Math.max(firstProducts?.data?.totalPages ?? 1, 1), 25);
+  if (totalPages > 1) {
+    const pageIndices = Array.from({ length: totalPages - 1 }, (_, i) => i + 1);
+    const restPages = await Promise.all(
+      pageIndices.map((p) =>
+        fetchJsonWithTimeout<ProductListResponse>(`${apiBase}/api/v1/products?page=${p}&size=48&locale=en`)
+      )
+    );
     for (const page of restPages) addProducts(page);
   }
 

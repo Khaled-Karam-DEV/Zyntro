@@ -114,8 +114,14 @@ class _ZyntroShellState extends State<_ZyntroShell> with WidgetsBindingObserver 
     _loadCategoryCompareGroups();
     _syncDeliveryZoneForLocale();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _handleIncomingRoute(PlatformDispatcher.instance.defaultRouteName);
+      unawaited(_handleColdStartDeepLink());
     });
+  }
+
+  Future<void> _handleColdStartDeepLink() async {
+    await widget.appState.hydrationComplete;
+    if (!mounted) return;
+    _handleIncomingRoute(PlatformDispatcher.instance.defaultRouteName);
   }
 
   @override

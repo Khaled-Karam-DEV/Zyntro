@@ -1,6 +1,8 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import ProductDetailClient from "./ProductDetailClient";
 import type { ApiEnvelope, ProductDetail } from "@/lib/api";
+import { sanitizeImageSrc } from "@/lib/format";
 
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -13,22 +15,12 @@ function getApiBase(): string {
 }
 
 function safeImageUrl(raw: string | undefined | null): string | undefined {
-  if (!raw) return undefined;
-  const trimmed = raw.trim();
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
-    return `${getSiteUrl()}${trimmed}`;
-  }
-  if (trimmed.startsWith("https://")) {
-    return trimmed;
-  }
-  const mediaBase = (process.env.NEXT_PUBLIC_MEDIA_URL ?? "http://localhost:9000").replace(/\/$/, "");
-  if (trimmed.startsWith(`${mediaBase}/`)) {
-    return trimmed;
-  }
-  return undefined;
+  const sanitized = sanitizeImageSrc(raw, "");
+  if (!sanitized) return undefined;
+  return sanitized.startsWith("/") ? `${getSiteUrl()}${sanitized}` : sanitized;
 }
 
-async function fetchProductForSeo(slug: string): Promise<ProductDetail | null> {
+const fetchProductForSeo = cache(async (slug: string): Promise<ProductDetail | null> => {
   if (!SLUG_REGEX.test(slug)) {
     return null;
   }
@@ -47,7 +39,7 @@ async function fetchProductForSeo(slug: string): Promise<ProductDetail | null> {
   } finally {
     clearTimeout(timer);
   }
-}
+});
 
 export async function generateMetadata({
   params,

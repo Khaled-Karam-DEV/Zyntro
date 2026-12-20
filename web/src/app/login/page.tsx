@@ -165,8 +165,9 @@ export default function LoginPage() {
       {tab === "email" ? (
         <form onSubmit={handleEmailLogin} className="mt-5 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Email address</label>
+            <label htmlFor="login-email" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Email address</label>
             <input
+              id="login-email"
               type="email"
               required
               value={email}
@@ -177,13 +178,14 @@ export default function LoginPage() {
           </div>
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-medium text-[var(--text-secondary)]">Password</label>
+              <label htmlFor="login-password" className="block text-xs font-medium text-[var(--text-secondary)]">Password</label>
               <Link href="/forgot-password" className="text-xs font-medium text-[var(--accent)] hover:underline">
                 Forgot password?
               </Link>
             </div>
             <div className="relative">
               <input
+                id="login-password"
                 type="password"
                 required
                 value={password}
@@ -206,11 +208,12 @@ export default function LoginPage() {
       ) : (
         <form onSubmit={handleVerifyOtp} className="mt-5 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+            <label htmlFor="login-phone" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
               Mobile number (Egypt 010... or E.164)
             </label>
             <div className="flex gap-2">
               <input
+                id="login-phone"
                 type="tel"
                 required
                 value={phone}
@@ -231,8 +234,9 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">6-digit SMS code</label>
+            <label htmlFor="login-otp" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">6-digit SMS code</label>
             <input
+              id="login-otp"
               type="text"
               inputMode="numeric"
               maxLength={6}

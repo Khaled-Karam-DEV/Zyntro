@@ -4,6 +4,8 @@ import com.zyntro.api.auth.config.JwtProperties;
 import com.zyntro.api.auth.dto.AuthResponse;
 import com.zyntro.api.auth.dto.RefreshRequest;
 import com.zyntro.api.auth.security.JwtAuthenticationFilter;
+import com.zyntro.api.cart.controller.CartCookieHelper;
+import com.zyntro.api.cart.service.CartService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -91,5 +93,26 @@ public class AuthCookieHelper {
             }
         }
         return null;
+    }
+
+    public static void mergeGuestCartIfPresent(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            AuthResponse auth,
+            CartService cartService,
+            CartCookieHelper cartCookieHelper
+    ) {
+        if (cartService == null || cartCookieHelper == null || auth == null || auth.user() == null) {
+            return;
+        }
+        String guestToken = cartCookieHelper.resolveGuestToken(request);
+        if (guestToken != null) {
+            try {
+                cartService.mergeGuestCartIntoUser(guestToken, auth.user().id(), "en");
+                cartCookieHelper.clearGuestCookie(response);
+            } catch (RuntimeException ignored) {
+                // Never block authentication if Redis cart merge temporarily fails.
+            }
+        }
     }
 }

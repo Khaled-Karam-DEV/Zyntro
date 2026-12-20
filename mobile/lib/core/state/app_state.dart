@@ -77,6 +77,9 @@ class AppState extends ChangeNotifier {
 
   static const int maxCompareItems = 4;
   final SessionStorage _sessionStorage;
+  final Completer<void> _hydrationCompleter = Completer<void>();
+
+  Future<void> get hydrationComplete => _hydrationCompleter.future;
 
   static const Map<String, CompareCategoryGroup> _fallbackCompareGroups = {
     'phones': CompareCategoryGroup(groupKey: 'cat:phones', groupLabel: 'Phones'),
@@ -137,14 +140,20 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> hydrateFromStorage() async {
-    final storedGuest = await _sessionStorage.readGuestCartToken();
-    if (storedGuest != null && storedGuest.isNotEmpty) {
-      _guestCartToken = storedGuest;
-    }
-    final storedSession = await _sessionStorage.readSession();
-    if (storedSession != null) {
-      _session = storedSession;
-      notifyListeners();
+    try {
+      final storedGuest = await _sessionStorage.readGuestCartToken();
+      if (storedGuest != null && storedGuest.isNotEmpty) {
+        _guestCartToken = storedGuest;
+      }
+      final storedSession = await _sessionStorage.readSession();
+      if (storedSession != null) {
+        _session = storedSession;
+        notifyListeners();
+      }
+    } finally {
+      if (!_hydrationCompleter.isCompleted) {
+        _hydrationCompleter.complete();
+      }
     }
   }
 

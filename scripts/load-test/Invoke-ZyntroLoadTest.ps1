@@ -4,12 +4,30 @@ param(
     [string]$PgContainer = "zyntro-postgres",
     [string]$PgUser = "zyntro_user",
     [string]$PgDb = "zyntro",
+    [string]$MongoContainer = "zyntro-mongodb",
+    [string]$MongoUser = "zyntro_mongo",
+    [string]$MongoDb = "zyntro_catalog",
+    [string]$RedisContainer = "zyntro-redis",
     [int]$TargetStock = 5,
     [int]$BuyerCount = 100
 )
 
 $ErrorActionPreference = "Stop"
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$repoRoot = (Resolve-Path (Join-Path $scriptDir "..\..")).Path
+$envFile = Join-Path $repoRoot ".env"
+$envMap = @{}
+if (Test-Path -LiteralPath $envFile) {
+    Get-Content -LiteralPath $envFile | ForEach-Object {
+        $line = $_.Trim()
+        if ($line -and -not $line.StartsWith("#") -and $line.Contains("=")) {
+            $parts = $line.Split("=", 2)
+            $envMap[$parts[0].Trim()] = $parts[1].Trim()
+        }
+    }
+}
+$mongoAuthValue = if ($env:MONGO_PASSWORD) { $env:MONGO_PASSWORD } elseif ($envMap.ContainsKey("MONGO_PASSWORD")) { $envMap["MONGO_PASSWORD"] } else { "" }
+$redisAuthValue = if ($env:REDIS_PASSWORD) { $env:REDIS_PASSWORD } elseif ($envMap.ContainsKey("REDIS_PASSWORD")) { $envMap["REDIS_PASSWORD"] } else { "" }
 $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 $hasNativeK6 = [bool](Get-Command k6 -ErrorAction SilentlyContinue)
 $runBaseUrl = if ($hasNativeK6) { $BaseUrl } else { $DockerBaseUrl }
@@ -50,6 +68,40 @@ function Invoke-PsqlFile {
     } finally {
         & docker exec $PgContainer rm -f $containerPath 2>$null | Out-Null
         Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Sync-RestoredSkuState {
+    param([string]$Sku, [int]$Qty)
+    if ($mongoAuthValue) {
+        $jsPath = Join-Path $scriptDir "tmp-mongo-sync-$([guid]::NewGuid().ToString('N')).js"
+        $containerJs = "/tmp/$(Split-Path -Leaf $jsPath)"
+        $jsContent = @"
+const adminDb = db.getSiblingDB('admin');
+if (!adminDb.auth(process.env.MONGO_USER, process.env.MONGO_PASS)) {
+  throw new Error('MongoDB auth failed during load-test SKU sync');
+}
+const targetDb = db.getSiblingDB(process.env.MONGO_DB);
+const qty = Number(process.env.TARGET_QTY);
+targetDb.products.updateOne(
+  { 'variants.sku': process.env.TARGET_SKU },
+  { `$set: { 'variants.`$[v].stockQuantity': qty, 'variants.`$[v].inStock': qty > 0 } },
+  { arrayFilters: [{ 'v.sku': process.env.TARGET_SKU }] }
+);
+"@
+        try {
+            [System.IO.File]::WriteAllText($jsPath, $jsContent, $utf8NoBom)
+            & docker cp $jsPath "${MongoContainer}:${containerJs}" | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "docker cp Mongo sync script failed" }
+            & docker exec -e "MONGO_USER=$MongoUser" -e "MONGO_PASS=$mongoAuthValue" -e "MONGO_DB=$MongoDb" -e "TARGET_SKU=$Sku" -e "TARGET_QTY=$Qty" $MongoContainer mongosh --quiet --file $containerJs | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "mongosh SKU sync failed" }
+        } finally {
+            & docker exec $MongoContainer rm -f $containerJs 2>$null | Out-Null
+            Remove-Item -LiteralPath $jsPath -Force -ErrorAction SilentlyContinue
+        }
+    }
+    if ($redisAuthValue) {
+        & docker exec -e "REDISCLI_AUTH=$redisAuthValue" $RedisContainer redis-cli INCR zyntro:catalog:v1:gen | Out-Null
     }
 }
 
@@ -180,4 +232,5 @@ DELETE FROM users WHERE email LIKE '${emailPrefix}%';
 UPDATE sku_inventory SET available_qty = $originalQty, reserved_qty = 0 WHERE sku = '$candidateSku';
 "@
     Invoke-PsqlFile -SqlContent $cleanupSql | Out-Null
+    Sync-RestoredSkuState -Sku $candidateSku -Qty $originalQty
 }

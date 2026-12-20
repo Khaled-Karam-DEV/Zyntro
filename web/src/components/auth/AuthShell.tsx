@@ -13,7 +13,7 @@ interface AuthShellProps {
 
 export function AuthShell({ title, subtitle, children }: AuthShellProps) {
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] px-4 py-10 sm:px-6 flex flex-col items-center justify-center">
+    <main className="min-h-screen bg-[var(--bg-canvas)] px-4 py-10 sm:px-6 flex flex-col items-center justify-center">
       <div className="w-full max-w-md space-y-5">
         <div className="flex items-center justify-between">
           <Link
@@ -32,7 +32,7 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
           <div className="mt-6">{children}</div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 

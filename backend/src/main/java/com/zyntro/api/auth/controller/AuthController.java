@@ -50,7 +50,7 @@ public class AuthController {
     ) {
         rateLimiter.checkIpLimit("register", extractClientIp(httpRequest));
         AuthResponse auth = authService.register(request);
-        mergeGuestCartIfPresent(httpRequest, response, auth);
+        AuthCookieHelper.mergeGuestCartIfPresent(httpRequest, response, auth, cartService, cartCookieHelper);
         cookieHelper.maybeAttachCookies(authMode, response, auth);
         return ApiResponse.ok(auth, "Account registered successfully. Please check your email to verify your account.");
     }
@@ -63,7 +63,7 @@ public class AuthController {
             HttpServletResponse response
     ) {
         AuthResponse auth = authService.login(request, extractClientIp(httpRequest));
-        mergeGuestCartIfPresent(httpRequest, response, auth);
+        AuthCookieHelper.mergeGuestCartIfPresent(httpRequest, response, auth, cartService, cartCookieHelper);
         cookieHelper.maybeAttachCookies(authMode, response, auth);
         return ApiResponse.ok(auth);
     }
@@ -110,21 +110,6 @@ public class AuthController {
         authService.logoutAll(principal);
         cookieHelper.clearCookies(response);
         return ApiResponse.ok(null, "All sessions revoked.");
-    }
-
-    private void mergeGuestCartIfPresent(HttpServletRequest request, HttpServletResponse response, AuthResponse auth) {
-        if (cartService == null || cartCookieHelper == null || auth == null || auth.user() == null) {
-            return;
-        }
-        String guestToken = cartCookieHelper.resolveGuestToken(request);
-        if (guestToken != null) {
-            try {
-                cartService.mergeGuestCartIntoUser(guestToken, auth.user().id(), "en");
-                cartCookieHelper.clearGuestCookie(response);
-            } catch (RuntimeException ignored) {
-                // Never block authentication if Redis cart merge temporarily fails.
-            }
-        }
     }
 
     private String extractClientIp(HttpServletRequest request) {

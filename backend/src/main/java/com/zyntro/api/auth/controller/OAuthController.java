@@ -45,23 +45,8 @@ public class OAuthController {
             HttpServletResponse response
     ) {
         AuthResponse auth = oAuthService.exchange(request, httpRequest.getRemoteAddr());
-        mergeGuestCartIfPresent(httpRequest, response, auth);
+        AuthCookieHelper.mergeGuestCartIfPresent(httpRequest, response, auth, cartService, cartCookieHelper);
         cookieHelper.maybeAttachCookies(authMode, response, auth);
         return ApiResponse.ok(auth);
-    }
-
-    private void mergeGuestCartIfPresent(HttpServletRequest request, HttpServletResponse response, AuthResponse auth) {
-        if (cartService == null || cartCookieHelper == null || auth == null || auth.user() == null) {
-            return;
-        }
-        String guestToken = cartCookieHelper.resolveGuestToken(request);
-        if (guestToken != null) {
-            try {
-                cartService.mergeGuestCartIntoUser(guestToken, auth.user().id(), "en");
-                cartCookieHelper.clearGuestCookie(response);
-            } catch (RuntimeException ignored) {
-                // Never block authentication if Redis cart merge temporarily fails.
-            }
-        }
     }
 }
