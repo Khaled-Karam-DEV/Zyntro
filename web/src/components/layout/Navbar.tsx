@@ -81,7 +81,7 @@ export function Navbar() {
       </div>
 
       {/* Main Sticky Header */}
-      <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-md">
+      <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-4 px-4 py-3 sm:px-6">
           <BrandMark label={t.brandName} />
 
@@ -108,7 +108,7 @@ export function Navbar() {
 
               {megaMenuOpen && megaMenuNodes.length > 0 && (
                 <div className="absolute start-0 top-full z-50 w-[640px] max-w-[90vw] pt-2">
-                  <div className="rounded-[12px] bg-[var(--bg-surface)] p-4 shadow-xl">
+                  <div className="rounded-[12px] bg-[var(--bg-surface)] p-4 border border-[var(--border-hairline)]">
                     <div className="mb-3 flex items-center justify-between border-b border-[var(--border-hairline)] pb-2.5">
                       <span className="text-xs font-medium text-[var(--text-secondary)]">
                         {t.allDepartments}

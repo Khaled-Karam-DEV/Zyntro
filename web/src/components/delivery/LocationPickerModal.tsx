@@ -119,11 +119,11 @@ export function LocationPickerModal() {
       aria-modal="true"
       aria-label={t.locationModalTitle}
       onClick={closePicker}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[85vh] w-full max-w-xl flex-col rounded-[16px] bg-[var(--bg-surface)] shadow-2xl overflow-hidden"
+        className="flex max-h-[85vh] w-full max-w-xl flex-col rounded-[16px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] overflow-hidden"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] px-5 py-4">

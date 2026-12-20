@@ -1268,7 +1268,7 @@ export default function ProductDetailPage() {
 
             {/* Floating Sticky Bottom Anchor Bar */}
             <div className="sticky bottom-4 z-30 mt-8">
-              <div className="rounded-full bg-[var(--bg-surface)]/85 backdrop-blur-xl shadow-[0_8px_28px_rgba(0,0,0,0.12)] px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+              <div className="rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
                 {/* Left: Bold Price + Truncated Title */}
                 <div className="hidden md:block min-w-0 max-w-[230px]">
                   {selectedVariant && (
@@ -1328,7 +1328,7 @@ export default function ProductDetailPage() {
           aria-modal="true"
           aria-label={detail?.name ?? t.zoomLabel}
           onClick={() => setZoomOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 sm:p-8"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 sm:p-8"
         >
           <div
             onClick={(e) => e.stopPropagation()}

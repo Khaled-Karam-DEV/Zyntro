@@ -663,7 +663,7 @@ export function DynamicFilterSidebar(props: DynamicFilterSidebarProps) {
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={t.filtersTitle}>
           <div
-            className="fixed inset-0 bg-black/45 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-black/45"
             onClick={onMobileClose}
             aria-hidden="true"
           />

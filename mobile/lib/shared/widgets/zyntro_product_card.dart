@@ -356,7 +356,6 @@ class _DiscountCornerRibbon extends StatelessWidget {
                           color: Colors.white,
                           fontSize: 8.5,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: 0.1,
                           shadows: [
                             Shadow(
                               color: Color(0x88000000),

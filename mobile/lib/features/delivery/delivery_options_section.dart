@@ -178,11 +178,10 @@ class _DeliveryOptionsSectionState extends State<DeliveryOptionsSection> {
           children: [
             Expanded(
               child: Text(
-                isAr ? 'خيارات التوصيل والاسترجاع' : 'DELIVERY & RETURNS',
+                isAr ? 'خيارات التوصيل والاسترجاع' : 'Delivery & returns',
                 style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: isAr ? 0 : 0.4,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
                   color: textPrimary,
                 ),
               ),

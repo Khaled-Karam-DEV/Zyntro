@@ -133,11 +133,10 @@ class _SellerOffersSectionState extends State<SellerOffersSection> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              isAr ? 'أسعار من بائعين آخرين' : 'PRICES FROM OTHER SELLERS',
+              isAr ? 'أسعار من بائعين آخرين' : 'Prices from other sellers',
               style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.4,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
                 color: cs.onSurfaceVariant,
               ),
             ),

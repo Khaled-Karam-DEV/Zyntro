@@ -155,12 +155,12 @@ export function AddCompareProductModal({
   const limitReached = existingSet.size >= MAX_COMPARE_ITEMS;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-20 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-20">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t.compareAddProduct}
-        className="w-full max-w-lg overflow-hidden rounded-2xl bg-[var(--bg-surface)] shadow-2xl ring-1 ring-[var(--border-hairline)]"
+        className="w-full max-w-lg overflow-hidden rounded-2xl bg-[var(--bg-surface)] ring-1 ring-[var(--border-hairline)]"
       >
         <div className="flex items-center gap-3 border-b border-[var(--border-hairline)] px-4 py-3">
           <Search className="h-4 w-4 text-[var(--text-muted)] shrink-0" />

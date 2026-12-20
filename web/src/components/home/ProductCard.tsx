@@ -133,7 +133,7 @@ export function ProductCard({ product }: { product: ProductItem }) {
               loading="lazy"
               onLoad={() => setLoadedSrc(safeImageUrl || null)}
               onError={() => setImgFailed(true)}
-              className={`relative z-[1] h-full w-full object-contain transition-all duration-300 group-hover:scale-[1.03] ${
+              className={`relative z-[1] h-full w-full object-contain transition-opacity duration-200 ${
                 loadedSrc === safeImageUrl ? "opacity-100" : "opacity-0"
               }`}
             />

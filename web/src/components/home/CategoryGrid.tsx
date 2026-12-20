@@ -70,7 +70,7 @@ export function CategoryGrid() {
                     alt={cat.name}
                     loading="lazy"
                     onError={() => setFailedImages((prev) => ({ ...prev, [cat.id]: true }))}
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                    className="h-full w-full object-cover"
                   />
                 ) : (
                   <TechIllustration kind={cat.kind} className="h-24 w-24" />

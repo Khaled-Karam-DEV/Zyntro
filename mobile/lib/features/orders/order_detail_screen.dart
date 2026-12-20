@@ -152,8 +152,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         ),
                         child: Text(
                           isAr
-                              ? 'تم استلام طلبك بنجاح بالدفع عند الاستلام!'
-                              : 'Your Cash on Delivery order has been placed!',
+                              ? 'تم استلام طلبك بنجاح بالدفع عند الاستلام'
+                              : 'Your Cash on Delivery order has been placed',
                           style: const TextStyle(color: Color(0xFF1B5E20), fontWeight: FontWeight.w700),
                         ),
                       ),

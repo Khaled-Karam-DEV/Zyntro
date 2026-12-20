@@ -527,13 +527,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     decoration: BoxDecoration(
                       color: isDark ? ZyntroColors.darkSurface : ZyntroColors.lightSurface,
                       borderRadius: BorderRadius.circular(28),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: isDark ? 0.38 : 0.12),
-                          blurRadius: 20,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
+                      border: Border.all(color: borderColor),
                     ),
                     child: Row(
                       children: [
@@ -1165,11 +1159,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      isAr ? 'المواصفات' : 'SPECIFICATIONS',
+                                      isAr ? 'المواصفات' : 'Specifications',
                                       style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 0.6,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                     const SizedBox(height: 10),
@@ -1232,11 +1225,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      isAr ? 'أبرز المميزات' : 'KEY FEATURES',
+                                      isAr ? 'أبرز المميزات' : 'Key features',
                                       style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 0.6,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                     const SizedBox(height: 10),
@@ -1333,11 +1325,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
-                                          isAr ? 'تقييمات العملاء' : 'CUSTOMER REVIEWS',
+                                          isAr ? 'تقييمات العملاء' : 'Customer reviews',
                                           style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: 0.6,
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w700,
                                           ),
                                         ),
                                         TextButton.icon(

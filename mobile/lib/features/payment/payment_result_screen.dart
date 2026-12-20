@@ -195,7 +195,7 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
     } else if (isPaid) {
       icon = Icons.check_circle_rounded;
       color = const Color(0xFF1B5E20);
-      title = isAr ? 'تم الدفع بنجاح!' : 'Payment Confirmed!';
+      title = isAr ? 'تم الدفع بنجاح' : 'Payment Confirmed';
       subtitle = isAr
           ? 'تم تأكيد طلبك وجارٍ تجهيزه.'
           : 'Your order is confirmed and being prepared.';

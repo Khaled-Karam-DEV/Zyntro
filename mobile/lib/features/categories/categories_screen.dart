@@ -497,7 +497,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                             style: const TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w500,
-                              letterSpacing: -0.3,
                             ),
                           ),
                           Text(

@@ -383,8 +383,8 @@ void main() {
 
     expect(find.byType(ProductDetailScreen), findsOneWidget);
     expect(find.text('Overview'), findsOneWidget);
-    expect(find.text('Specifications'), findsOneWidget);
-    expect(find.text('Key features'), findsOneWidget);
+    expect(find.text('Specifications'), findsNWidgets(2));
+    expect(find.text('Key features'), findsNWidgets(2));
     expect(find.text('Reviews'), findsOneWidget);
     expect(find.text('Delivery options'), findsNothing);
     expect(find.text('54,999 EGP'), findsNWidgets(2));
@@ -434,18 +434,18 @@ void main() {
     expect(find.text('12 months'), findsOneWidget);
 
     // Tap Specifications anchor tab & verify specs section
-    await tester.tap(find.text('Specifications'));
+    await tester.tap(find.text('Specifications').first);
     await tester.pumpAndSettle();
-    expect(find.text('SPECIFICATIONS'), findsOneWidget);
+    expect(find.text('Specifications'), findsNWidgets(2));
     expect(find.text('Brand'), findsOneWidget);
     expect(find.text('Model Name'), findsOneWidget);
     expect(find.text('SM-S928B'), findsOneWidget);
     expect(find.text('12 GB'), findsOneWidget);
 
     // Tap Key features anchor tab & verify bulleted key features
-    await tester.tap(find.text('Key features'));
+    await tester.tap(find.text('Key features').first);
     await tester.pumpAndSettle();
-    expect(find.text('KEY FEATURES'), findsOneWidget);
+    expect(find.text('Key features'), findsNWidgets(2));
     expect(find.text('Pro-grade 200MP Quad Telephoto Camera'), findsOneWidget);
     expect(
       find.text('Nightography captures crisp low-light portraits with AI ISP.'),
@@ -455,7 +455,7 @@ void main() {
     // Tap Reviews anchor tab & verify customer reviews
     await tester.tap(find.text('Reviews'));
     await tester.pumpAndSettle();
-    expect(find.text('CUSTOMER REVIEWS'), findsOneWidget);
+    expect(find.text('Customer reviews'), findsOneWidget);
     expect(find.text('Karim Mansour'), findsOneWidget);
     expect(find.text('Verified Purchase'), findsOneWidget);
 
@@ -525,7 +525,7 @@ void main() {
     expect(find.text('Galaxy S25 Ultra'), findsNWidgets(2));
     expect(find.text('54,999 EGP'), findsNWidgets(2));
     expect(find.text('Overview'), findsOneWidget);
-    expect(find.text('Key features'), findsOneWidget);
+    expect(find.text('Key features'), findsNWidgets(2));
 
     apiClient.close();
   });

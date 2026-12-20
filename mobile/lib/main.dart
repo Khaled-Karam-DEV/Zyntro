@@ -267,7 +267,7 @@ class _FloatingComparePill extends StatelessWidget {
     return Material(
       color: accent,
       borderRadius: BorderRadius.circular(20),
-      elevation: 6,
+      elevation: 0,
       child: InkWell(
         onTap: onOpen,
         borderRadius: BorderRadius.circular(20),
@@ -359,13 +359,9 @@ class _FloatingBottomNavBar extends StatelessWidget {
           decoration: BoxDecoration(
             color: isDark ? ZyntroColors.darkSurface : ZyntroColors.lightSurface,
             borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.10),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
+            border: Border.all(
+              color: isDark ? ZyntroColors.darkBorder : ZyntroColors.lightBorder,
+            ),
           ),
           child: Row(
             children: [
