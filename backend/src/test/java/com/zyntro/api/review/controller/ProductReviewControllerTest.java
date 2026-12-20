@@ -1,5 +1,6 @@
 package com.zyntro.api.review.controller;
 
+import com.zyntro.api.admin.service.AdminAuditService;
 import com.zyntro.api.auth.config.CorsProperties;
 import com.zyntro.api.auth.config.JwtProperties;
 import com.zyntro.api.auth.config.SecurityConfig;
@@ -58,6 +59,8 @@ class ProductReviewControllerTest {
 
     @MockitoBean
     private ProductReviewService reviewService;
+    @MockitoBean
+    private AdminAuditService adminAuditService;
     @MockitoBean
     private JwtService jwtService;
     @MockitoBean

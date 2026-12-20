@@ -111,6 +111,14 @@ public class OrderService {
         return toSummaryPage(page, arabic);
     }
 
+    @Transactional(readOnly = true)
+    public OrderDetailDto getAdminOrder(UUID orderId, String rawLocale) {
+        boolean arabic = "ar".equals(CatalogValidationSupport.normalizeLocale(rawLocale));
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new AppException("ORDER_NOT_FOUND", "Order not found.", HttpStatus.NOT_FOUND));
+        return toDetail(order, arabic);
+    }
+
     @Transactional
     public OrderDetailDto updateOrderStatusAdmin(
             UUID orderId,
@@ -138,6 +146,13 @@ public class OrderService {
         }
 
         if (nextStatus == OrderStatus.CANCELLED) {
+            if (note == null || note.isBlank()) {
+                throw new AppException(
+                        "REASON_REQUIRED",
+                        "A non-blank reason note is required when cancelling or refunding an order.",
+                        HttpStatus.BAD_REQUEST
+                );
+            }
             return performCancellation(order, note, adminUserId, adminRole, arabic);
         }
 

@@ -35,4 +35,30 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             ORDER BY o.reservationExpiresAt ASC
             """)
     List<Order> findExpiredAwaitingPayment(@Param("now") Instant now, Pageable pageable);
+
+    @Query(value = """
+            SELECT
+                COUNT(*) AS total_orders,
+                COALESCE(SUM(CASE WHEN status NOT IN ('CANCELLED', 'PAYMENT_EXPIRED', 'AWAITING_PAYMENT') THEN grand_total ELSE 0 END), 0) AS total_gmv_egp,
+                COALESCE(SUM(CASE WHEN status = 'PENDING_CONFIRMATION' THEN 1 ELSE 0 END), 0) AS pending_confirmation_orders,
+                COALESCE(SUM(CASE WHEN status = 'AWAITING_PAYMENT' THEN 1 ELSE 0 END), 0) AS awaiting_payment_orders,
+                COALESCE(SUM(CASE WHEN status = 'DELIVERED' THEN 1 ELSE 0 END), 0) AS delivered_orders,
+                COALESCE(SUM(CASE WHEN status = 'CANCELLED' THEN 1 ELSE 0 END), 0) AS cancelled_orders,
+                COALESCE(SUM(CASE WHEN payment_method <> 'COD' AND payment_status = 'PAID' THEN 1 ELSE 0 END), 0) AS paid_online_orders
+            FROM orders
+            WHERE placed_at >= :since
+            """, nativeQuery = true)
+    List<Object[]> summarizeAnalyticsSince(@Param("since") Instant since);
+
+    @Query(value = """
+            SELECT
+                TO_CHAR(placed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day_key,
+                COUNT(*) AS order_count,
+                COALESCE(SUM(CASE WHEN status NOT IN ('CANCELLED', 'PAYMENT_EXPIRED', 'AWAITING_PAYMENT') THEN grand_total ELSE 0 END), 0) AS gmv_egp
+            FROM orders
+            WHERE placed_at >= :since
+            GROUP BY day_key
+            ORDER BY day_key ASC
+            """, nativeQuery = true)
+    List<Object[]> aggregateDailyAnalyticsSince(@Param("since") Instant since);
 }

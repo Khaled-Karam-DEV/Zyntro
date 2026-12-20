@@ -11,5 +11,9 @@ public interface InstallmentPlanRepository extends JpaRepository<InstallmentPlan
 
     List<InstallmentPlan> findByActiveTrueOrderBySortOrderAsc();
 
+    List<InstallmentPlan> findAllByOrderBySortOrderAscTenureMonthsAsc();
+
     Optional<InstallmentPlan> findByPlanCodeIgnoreCaseAndActiveTrue(String planCode);
+
+    boolean existsByPlanCodeIgnoreCase(String planCode);
 }

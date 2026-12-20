@@ -143,6 +143,20 @@ public class HomepageService {
         return enrichDeals(deals, arabic);
     }
 
+    @Transactional(readOnly = true)
+    public List<HeroBannerDto> listAllBanners(String rawLocale) {
+        boolean arabic = "ar".equals(MegaMenuService.normalizeLocale(rawLocale));
+        return heroBannerRepository.findAllByOrderBySortOrderAscCreatedAtDesc().stream()
+                .map(b -> HeroBannerDto.from(b, arabic))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<FlashDealDto> listAllDeals(String rawLocale) {
+        boolean arabic = "ar".equals(MegaMenuService.normalizeLocale(rawLocale));
+        return enrichDeals(flashDealRepository.findAllByOrderBySortOrderAscCreatedAtDesc(), arabic);
+    }
+
     @Transactional
     public HeroBannerDto createBanner(HeroBannerRequest request) {
         HeroBanner banner = new HeroBanner();

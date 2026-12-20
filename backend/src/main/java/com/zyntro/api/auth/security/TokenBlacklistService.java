@@ -12,6 +12,14 @@ public interface TokenBlacklistService {
 
     void revokeAllUserTokensBefore(UUID userId, Instant cutoff, Duration ttl);
 
+    default void revokeAllForUser(UUID userId) {
+        revokeAllUserTokensBefore(userId, Instant.now(), Duration.ofMinutes(15));
+    }
+
+    default void revokeAllForUser(UUID userId, Duration ttl) {
+        revokeAllUserTokensBefore(userId, Instant.now(), ttl);
+    }
+
     boolean isRevokedForUser(UUID userId, Instant issuedAt);
 
     static void blacklistPrincipal(TokenBlacklistService service, ZyntroPrincipal principal, Instant now) {

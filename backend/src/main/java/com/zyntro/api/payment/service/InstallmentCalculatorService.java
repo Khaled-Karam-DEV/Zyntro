@@ -266,6 +266,14 @@ public class InstallmentCalculatorService {
         return plans;
     }
 
+    public void evictPlansCache() {
+        try {
+            redisTemplate.delete(List.of(CACHE_KEY_PREFIX + "en", CACHE_KEY_PREFIX + "ar"));
+        } catch (DataAccessException ex) {
+            log.debug("Redis eviction failed for installment plans cache: {}", ex.getMessage());
+        }
+    }
+
     private ProductDocument findVisibleProduct(String slug) {
         ProductDocument product = productRepository.findBySlug(slug)
                 .orElseThrow(() -> new AppException("PRODUCT_NOT_FOUND", "Product not found.", HttpStatus.NOT_FOUND));

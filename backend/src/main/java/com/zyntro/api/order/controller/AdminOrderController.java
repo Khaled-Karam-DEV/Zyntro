@@ -1,5 +1,6 @@
 package com.zyntro.api.order.controller;
 
+import com.zyntro.api.admin.service.AdminAuditService;
 import com.zyntro.api.auth.security.ZyntroPrincipal;
 import com.zyntro.api.common.api.ApiResponse;
 import com.zyntro.api.common.api.PagedResponse;
@@ -20,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -29,6 +32,7 @@ import java.util.UUID;
 public class AdminOrderController {
 
     private final OrderService orderService;
+    private final AdminAuditService adminAuditService;
 
     @GetMapping
     public ApiResponse<PagedResponse<OrderSummaryDto>> list(
@@ -40,6 +44,14 @@ public class AdminOrderController {
         return ApiResponse.ok(orderService.listAdminOrders(status, page, size, locale));
     }
 
+    @GetMapping("/{id}")
+    public ApiResponse<OrderDetailDto> getById(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "en") String locale
+    ) {
+        return ApiResponse.ok(orderService.getAdminOrder(id, locale));
+    }
+
     @PatchMapping("/{id}/status")
     public ApiResponse<OrderDetailDto> updateStatus(
             @AuthenticationPrincipal ZyntroPrincipal principal,
@@ -47,13 +59,30 @@ public class AdminOrderController {
             @Valid @RequestBody AdminUpdateOrderStatusRequest request,
             @RequestParam(defaultValue = "en") String locale
     ) {
-        return ApiResponse.ok(orderService.updateOrderStatusAdmin(
+        OrderDetailDto before = orderService.getAdminOrder(id, locale);
+        OrderDetailDto after = orderService.updateOrderStatusAdmin(
                 id,
                 request.status(),
                 request.note(),
                 principal.userId(),
                 principal.role().name(),
                 locale
-        ));
+        );
+        Map<String, Object> beforeSnap = snapshotOf(before, null);
+        Map<String, Object> afterSnap = snapshotOf(after, request.note());
+        adminAuditService.record(principal, "ORDER_STATUS_CHANGE", "ORDER", id.toString(), beforeSnap, afterSnap);
+        return ApiResponse.ok(after);
+    }
+
+    private static Map<String, Object> snapshotOf(OrderDetailDto order, String note) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("orderNumber", order.orderNumber());
+        map.put("status", order.status() != null ? order.status().name() : null);
+        map.put("paymentStatus", order.paymentStatus() != null ? order.paymentStatus().name() : null);
+        map.put("cancellationReason", order.cancellationReason());
+        if (note != null && !note.isBlank()) {
+            map.put("note", note.trim());
+        }
+        return map;
     }
 }

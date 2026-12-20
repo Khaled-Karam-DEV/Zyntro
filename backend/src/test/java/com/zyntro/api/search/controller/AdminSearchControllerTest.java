@@ -1,5 +1,6 @@
 package com.zyntro.api.search.controller;
 
+import com.zyntro.api.admin.service.AdminAuditService;
 import com.zyntro.api.auth.config.CorsProperties;
 import com.zyntro.api.auth.config.JwtProperties;
 import com.zyntro.api.auth.config.SecurityConfig;
@@ -50,6 +51,8 @@ class AdminSearchControllerTest {
 
     @MockitoBean
     private SearchSyncService searchSyncService;
+    @MockitoBean
+    private AdminAuditService adminAuditService;
     @MockitoBean
     private JwtService jwtService;
     @MockitoBean

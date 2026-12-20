@@ -1,6 +1,8 @@
 package com.zyntro.api.inventory.repository;
 
 import com.zyntro.api.inventory.domain.SkuInventory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -15,6 +17,13 @@ public interface SkuInventoryRepository extends JpaRepository<SkuInventory, Stri
     List<SkuInventory> findBySkuIn(Collection<String> skus);
 
     List<SkuInventory> findByProductId(UUID productId);
+
+    Page<SkuInventory> findByActiveTrueAndAvailableQtyLessThanEqualOrderByAvailableQtyAscUpdatedAtDesc(
+            int threshold,
+            Pageable pageable
+    );
+
+    long countByActiveTrueAndAvailableQtyLessThanEqual(int threshold);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""

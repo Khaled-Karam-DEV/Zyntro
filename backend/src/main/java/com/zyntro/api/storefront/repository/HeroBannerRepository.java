@@ -9,4 +9,6 @@ import java.util.UUID;
 public interface HeroBannerRepository extends JpaRepository<HeroBanner, UUID> {
 
     List<HeroBanner> findAllByActiveTrueOrderBySortOrderAscCreatedAtDesc();
+
+    List<HeroBanner> findAllByOrderBySortOrderAscCreatedAtDesc();
 }

@@ -47,4 +47,6 @@ public interface FlashDealRepository extends JpaRepository<FlashDeal, UUID> {
     );
 
     List<FlashDeal> findAllByActiveTrueAndStartsAtAfter(Instant now);
+
+    List<FlashDeal> findAllByOrderBySortOrderAscCreatedAtDesc();
 }

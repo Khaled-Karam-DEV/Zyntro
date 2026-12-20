@@ -1,5 +1,7 @@
 package com.zyntro.api.review.controller;
 
+import com.zyntro.api.admin.service.AdminAuditService;
+import com.zyntro.api.auth.security.ZyntroPrincipal;
 import com.zyntro.api.common.api.ApiResponse;
 import com.zyntro.api.common.api.PagedResponse;
 import com.zyntro.api.product.dto.ProductDetailDto;
@@ -11,6 +13,7 @@ import com.zyntro.api.review.service.ProductReviewService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,13 +27,14 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/admin/reviews")
-@PreAuthorize("hasAnyRole('CATALOG_MANAGER', 'SUPER_ADMIN')")
 @RequiredArgsConstructor
 public class AdminReviewController {
 
     private final ProductReviewService reviewService;
+    private final AdminAuditService adminAuditService;
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'CATALOG_MANAGER', 'SUPPORT')")
     public ApiResponse<PagedResponse<AdminReviewDto>> listAdminReviews(
             @RequestParam(required = false) String productId,
             @RequestParam(required = false) ReviewStatus status,
@@ -42,23 +46,37 @@ public class AdminReviewController {
     }
 
     @PatchMapping("/{id}/verify")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'CATALOG_MANAGER')")
     public ApiResponse<AdminReviewDto> toggleVerifiedPurchase(
+            @AuthenticationPrincipal ZyntroPrincipal principal,
             @PathVariable UUID id,
             @Valid @RequestBody ReviewVerifyRequest request
     ) {
-        return ApiResponse.ok(reviewService.setVerifiedPurchase(id, request), "Review verification status updated.");
+        AdminReviewDto updated = reviewService.setVerifiedPurchase(id, request);
+        adminAuditService.record(principal, "REVIEW_VERIFY", "PRODUCT_REVIEW", id.toString(), null, updated);
+        return ApiResponse.ok(updated, "Review verification status updated.");
     }
 
     @PatchMapping("/{id}/moderation")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'CATALOG_MANAGER', 'SUPPORT')")
     public ApiResponse<AdminReviewDto> moderateReview(
+            @AuthenticationPrincipal ZyntroPrincipal principal,
             @PathVariable UUID id,
             @Valid @RequestBody ReviewModerationRequest request
     ) {
-        return ApiResponse.ok(reviewService.moderateReview(id, request), "Review moderation status updated.");
+        AdminReviewDto updated = reviewService.moderateReview(id, request);
+        adminAuditService.record(principal, "REVIEW_MODERATE", "PRODUCT_REVIEW", id.toString(), null, updated);
+        return ApiResponse.ok(updated, "Review moderation status updated.");
     }
 
     @PostMapping("/reconcile/{productId}")
-    public ApiResponse<ProductDetailDto.RatingSummaryDto> reconcileProductRating(@PathVariable String productId) {
-        return ApiResponse.ok(reviewService.reconcileProductRating(productId), "Product rating summary reconciled.");
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'CATALOG_MANAGER')")
+    public ApiResponse<ProductDetailDto.RatingSummaryDto> reconcileProductRating(
+            @AuthenticationPrincipal ZyntroPrincipal principal,
+            @PathVariable String productId
+    ) {
+        ProductDetailDto.RatingSummaryDto summary = reviewService.reconcileProductRating(productId);
+        adminAuditService.record(principal, "REVIEW_RECONCILE", "PRODUCT", productId, null, summary);
+        return ApiResponse.ok(summary, "Product rating summary reconciled.");
     }
 }

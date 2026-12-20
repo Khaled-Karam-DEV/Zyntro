@@ -1,5 +1,6 @@
 package com.zyntro.api.storefront.controller;
 
+import com.zyntro.api.admin.service.AdminAuditService;
 import com.zyntro.api.auth.config.CorsProperties;
 import com.zyntro.api.auth.config.JwtProperties;
 import com.zyntro.api.auth.config.SecurityConfig;
@@ -67,6 +68,8 @@ class AdminStorefrontControllerTest {
     private HomepageService homepageService;
     @MockitoBean
     private MegaMenuService megaMenuService;
+    @MockitoBean
+    private AdminAuditService adminAuditService;
     @MockitoBean
     private JwtService jwtService;
     @MockitoBean
