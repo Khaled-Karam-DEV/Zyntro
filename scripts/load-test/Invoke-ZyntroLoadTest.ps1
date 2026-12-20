@@ -76,6 +76,9 @@ foreach ($item in $productsResp.data.items) {
 if (-not $candidateSlug -or -not $candidateSku) {
     throw "No eligible in-stock product SKU (<= 50,000 EGP) found for stampede test."
 }
+if ($candidateSku -notmatch '^[A-Za-z0-9._-]+$') {
+    throw "Unsafe SKU format returned from catalog API: $candidateSku"
+}
 
 $branchesResp = Invoke-RestMethod -Uri "$BaseUrl/api/v1/delivery/branches?locale=en" -Method GET
 $branch = $branchesResp.data | Where-Object { $_.heavyPickupEnabled } | Select-Object -First 1

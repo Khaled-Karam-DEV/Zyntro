@@ -17,7 +17,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -45,10 +47,12 @@ public class JwksOAuthIdTokenVerifier implements OAuthIdTokenVerifier {
     private static final Set<String> APPLE_ISSUERS = Set.of("https://appleid.apple.com");
     private static final Duration FORCE_REFRESH_COOLDOWN = Duration.ofSeconds(30);
     private static final int MAX_SUBJECT_LENGTH = 255;
+    private static final int MAX_JWKS_BYTES = 256 * 1024;
 
     private final OAuthProperties oAuthProperties;
     private final Function<String, String> jwksFetcher;
     private final Map<String, CachedJwkSet> cache = new ConcurrentHashMap<>();
+    private final Map<String, Object> refreshLocks = new ConcurrentHashMap<>();
 
     @Autowired
     public JwksOAuthIdTokenVerifier(OAuthProperties oAuthProperties) {
@@ -201,15 +205,23 @@ public class JwksOAuthIdTokenVerifier implements OAuthIdTokenVerifier {
     }
 
     private CachedJwkSet refreshJwks(String jwksUri, Instant now) {
-        String body = jwksFetcher.apply(jwksUri);
-        if (body == null || body.isBlank()) {
-            throw invalidToken();
+        Object lock = refreshLocks.computeIfAbsent(jwksUri, ignored -> new Object());
+        synchronized (lock) {
+            CachedJwkSet current = cache.get(jwksUri);
+            if (current != null && !current.isExpired(now)
+                    && Duration.between(current.fetchedAt(), now).compareTo(FORCE_REFRESH_COOLDOWN) < 0) {
+                return current;
+            }
+            String body = jwksFetcher.apply(jwksUri);
+            if (body == null || body.isBlank()) {
+                throw invalidToken();
+            }
+            JwkSet jwkSet = Jwks.setParser().build().parse(body);
+            Instant expiresAt = now.plusSeconds(oAuthProperties.jwksCacheSeconds());
+            CachedJwkSet fresh = new CachedJwkSet(jwkSet, now, expiresAt);
+            cache.put(jwksUri, fresh);
+            return fresh;
         }
-        JwkSet jwkSet = Jwks.setParser().build().parse(body);
-        Instant expiresAt = now.plusSeconds(oAuthProperties.jwksCacheSeconds());
-        CachedJwkSet fresh = new CachedJwkSet(jwkSet, now, expiresAt);
-        cache.put(jwksUri, fresh);
-        return fresh;
     }
 
     private RSAPublicKey findRsaKey(JwkSet jwkSet, String kid) {
@@ -247,16 +259,32 @@ public class JwksOAuthIdTokenVerifier implements OAuthIdTokenVerifier {
         return jwksUri -> {
             try {
                 URI uri = URI.create(jwksUri);
+                if (!"https".equalsIgnoreCase(uri.getScheme())) {
+                    throw new IllegalArgumentException("JWKS URI must use HTTPS");
+                }
                 HttpRequest request = HttpRequest.newBuilder(uri)
                         .GET()
                         .timeout(Duration.ofSeconds(5))
                         .header("Accept", "application/json")
                         .build();
-                HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-                if (response.statusCode() != 200) {
-                    throw new IllegalArgumentException("JWKS endpoint returned HTTP " + response.statusCode());
+                HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+                try (InputStream stream = response.body()) {
+                    if (response.statusCode() != 200) {
+                        throw new IllegalArgumentException("JWKS endpoint returned HTTP " + response.statusCode());
+                    }
+                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                    byte[] buffer = new byte[4096];
+                    int read;
+                    int total = 0;
+                    while ((read = stream.read(buffer)) != -1) {
+                        total += read;
+                        if (total > MAX_JWKS_BYTES) {
+                            throw new IllegalArgumentException("JWKS response exceeds maximum size");
+                        }
+                        out.write(buffer, 0, read);
+                    }
+                    return out.toString(StandardCharsets.UTF_8);
                 }
-                return response.body();
             } catch (IOException ex) {
                 throw new IllegalArgumentException("Failed to fetch JWKS", ex);
             } catch (InterruptedException ex) {

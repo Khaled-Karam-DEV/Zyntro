@@ -22,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 
 import java.time.Instant;
@@ -106,7 +107,7 @@ class OAuthServiceTest {
                 .thenReturn(new VerifiedOAuthClaims(OAuthProvider.APPLE, "apple-sub-1", "NewBuyer@Example.com", true, null));
         when(linkRepository.findByProviderAndProviderUserId(OAuthProvider.APPLE, "apple-sub-1")).thenReturn(Optional.empty());
         when(userRepository.findByEmailIgnoreCaseAndDeletedFalse("newbuyer@example.com")).thenReturn(Optional.empty());
-        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> {
             User u = inv.getArgument(0);
             u.setId(UUID.randomUUID());
             return u;
@@ -123,9 +124,33 @@ class OAuthServiceTest {
         assertThat(response.user().email()).isEqualTo("newbuyer@example.com");
         assertThat(response.user().emailVerified()).isTrue();
         ArgumentCaptor<UserOAuthLink> linkCaptor = ArgumentCaptor.forClass(UserOAuthLink.class);
-        verify(linkRepository).save(linkCaptor.capture());
+        verify(linkRepository).saveAndFlush(linkCaptor.capture());
         assertThat(linkCaptor.getValue().getProvider()).isEqualTo(OAuthProvider.APPLE);
         assertThat(linkCaptor.getValue().getProviderUserId()).isEqualTo("apple-sub-1");
+    }
+
+    @Test
+    void exchangeConstraintViolationMapsToConflict409() {
+        OAuthService service = new OAuthService(enabledProps(), verifier, linkRepository, userRepository, authService, rateLimiter);
+        when(verifier.verify(OAuthProvider.GOOGLE, "race-tok", null))
+                .thenReturn(new VerifiedOAuthClaims(OAuthProvider.GOOGLE, "g-race", "race@example.com", true, "Race User"));
+        when(linkRepository.findByProviderAndProviderUserId(OAuthProvider.GOOGLE, "g-race")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailIgnoreCaseAndDeletedFalse("race@example.com")).thenReturn(Optional.empty());
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setId(UUID.randomUUID());
+            return u;
+        });
+        when(linkRepository.saveAndFlush(any(UserOAuthLink.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate key"));
+
+        assertThatThrownBy(() -> service.exchange(new OAuthExchangeRequest(OAuthProvider.GOOGLE, "race-tok", null, null), "127.0.0.1"))
+                .isInstanceOf(AppException.class)
+                .satisfies(ex -> {
+                    AppException appEx = (AppException) ex;
+                    assertThat(appEx.getErrorCode()).isEqualTo("OAUTH_LINK_CONFLICT");
+                    assertThat(appEx.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                });
     }
 
     @Test

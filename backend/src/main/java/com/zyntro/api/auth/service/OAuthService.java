@@ -110,7 +110,7 @@ public class OAuthService {
                 }
                 if (!user.isEmailVerified()) {
                     user.setEmailVerified(true);
-                    user = userRepository.save(user);
+                    user = userRepository.saveAndFlush(user);
                 }
             } else {
                 User created = new User();
@@ -119,14 +119,14 @@ public class OAuthService {
                 created.setPasswordHash(null);
                 created.setRole(Role.CUSTOMER);
                 created.setFullName(resolveDisplayName(request.fullName(), claims.fullName(), normalizedEmail));
-                user = userRepository.save(created);
+                user = userRepository.saveAndFlush(created);
             }
 
             UserOAuthLink link = new UserOAuthLink();
             link.setUserId(user.getId());
             link.setProvider(provider);
             link.setProviderUserId(claims.subject());
-            userOAuthLinkRepository.save(link);
+            userOAuthLinkRepository.saveAndFlush(link);
 
             return authService.issueSessionForUser(user);
         } catch (DataIntegrityViolationException ex) {
