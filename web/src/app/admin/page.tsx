@@ -2,17 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  CreditCard,
-  RefreshCw,
-  ShoppingBag,
-  TrendingUp,
-  Users,
-  XCircle,
-} from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useApp } from "@/context/AppContext";
 import { AdminAnalyticsOverviewDto, adminApi } from "@/lib/adminApi";
@@ -97,17 +87,16 @@ export default function AdminOverviewPage() {
     );
   }
 
-  const kpis = data
+  const secondaryKpis = data
     ? [
-        { label: t.adminKpiGmv, value: `${formatPrice(data.totalGmvEgp)} ${t.currency}`, icon: TrendingUp, tone: "text-[var(--accent)]" },
-        { label: t.adminKpiOrders, value: formatNumber(data.totalOrders, 0), icon: ShoppingBag, tone: "text-[var(--text-primary)]" },
-        { label: t.adminKpiPendingConfirm, value: formatNumber(data.pendingConfirmationOrders, 0), icon: Clock, tone: "text-[#d97706]" },
-        { label: t.adminKpiAwaitingPayment, value: formatNumber(data.awaitingPaymentOrders, 0), icon: CreditCard, tone: "text-[#d97706]" },
-        { label: t.adminKpiDelivered, value: formatNumber(data.deliveredOrders, 0), icon: CheckCircle2, tone: "text-[var(--positive)]" },
-        { label: t.adminKpiCancelled, value: formatNumber(data.cancelledOrders, 0), icon: XCircle, tone: "text-[var(--negative)]" },
-        { label: t.adminKpiPaidOnline, value: formatNumber(data.paidOnlineOrders, 0), icon: CreditCard, tone: "text-[var(--accent)]" },
-        { label: t.adminKpiLowStock, value: formatNumber(data.lowStockSkuCount, 0), icon: AlertTriangle, tone: "text-[var(--negative)]" },
-        { label: t.adminKpiActiveCustomers, value: formatNumber(data.activeCustomersCount, 0), icon: Users, tone: "text-[var(--text-primary)]" },
+        { label: t.adminKpiOrders, value: formatNumber(data.totalOrders, 0) },
+        { label: t.adminKpiDelivered, value: formatNumber(data.deliveredOrders, 0) },
+        { label: t.adminKpiPendingConfirm, value: formatNumber(data.pendingConfirmationOrders, 0) },
+        { label: t.adminKpiAwaitingPayment, value: formatNumber(data.awaitingPaymentOrders, 0) },
+        { label: t.adminKpiPaidOnline, value: formatNumber(data.paidOnlineOrders, 0) },
+        { label: t.adminKpiCancelled, value: formatNumber(data.cancelledOrders, 0) },
+        { label: t.adminKpiLowStock, value: formatNumber(data.lowStockSkuCount, 0) },
+        { label: t.adminKpiActiveCustomers, value: formatNumber(data.activeCustomersCount, 0) },
       ]
     : [];
 
@@ -149,28 +138,50 @@ export default function AdminOverviewPage() {
       )}
 
       {loading && !data ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-24 rounded-[16px] bg-[var(--bg-surface)] animate-pulse" />
-          ))}
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+          <div className="h-52 rounded-[16px] bg-[var(--bg-surface)] animate-pulse lg:col-span-4 lg:h-full" />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:col-span-8">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="h-24 rounded-[16px] bg-[var(--bg-surface)] animate-pulse" />
+            ))}
+          </div>
         </div>
       ) : data ? (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {kpis.map((kpi) => {
-              const Icon = kpi.icon;
-              return (
-                <div key={kpi.label} className={`${adminCardClass} space-y-2`}>
-                  <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-                    <span>{kpi.label}</span>
-                    <Icon className={`h-4 w-4 ${kpi.tone}`} />
-                  </div>
-                  <p className={`font-mono-tabular text-2xl font-bold ${kpi.tone}`}>
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+            <div className="flex flex-col justify-between gap-6 rounded-[16px] bg-[var(--accent)] p-6 text-[var(--accent-ink)] lg:col-span-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium opacity-85">{t.adminKpiGmv}</span>
+                <span className="text-xs opacity-80">
+                  <bdi dir="ltr">{days}</bdi> {t.adminDaysSuffix}
+                </span>
+              </div>
+              <p className="font-mono-tabular text-3xl font-bold tracking-tight sm:text-4xl">
+                <bdi dir="ltr">{formatPrice(data.totalGmvEgp)} {t.currency}</bdi>
+              </p>
+              <div className="flex items-center justify-between gap-3 border-t border-white/15 pt-4 text-xs opacity-90">
+                <span>
+                  {t.adminKpiOrders}: <bdi dir="ltr" className="font-mono-tabular font-semibold">{formatNumber(data.totalOrders, 0)}</bdi>
+                </span>
+                <span>
+                  {t.adminKpiDelivered}: <bdi dir="ltr" className="font-mono-tabular font-semibold">{formatNumber(data.deliveredOrders, 0)}</bdi>
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:col-span-8">
+              {secondaryKpis.map((kpi) => (
+                <div
+                  key={kpi.label}
+                  className="flex flex-col justify-between gap-3 rounded-[16px] bg-[var(--bg-surface)] p-5"
+                >
+                  <span className="text-xs font-medium text-[var(--text-muted)]">{kpi.label}</span>
+                  <p className="font-mono-tabular text-2xl font-bold text-[var(--text-primary)]">
                     <bdi dir="ltr">{kpi.value}</bdi>
                   </p>
                 </div>
-              );
-            })}
+              ))}
+            </div>
           </div>
 
           <section className={`${adminCardClass} space-y-3`}>
