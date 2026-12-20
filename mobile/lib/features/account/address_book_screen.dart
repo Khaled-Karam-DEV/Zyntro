@@ -29,7 +29,7 @@ class _AddressBookScreenState extends State<AddressBookScreen> {
   bool _saving = false;
   bool _showForm = false;
 
-  final _labelCtrl = TextEditingController(text: 'Home');
+  late final TextEditingController _labelCtrl;
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _streetCtrl = TextEditingController();
@@ -42,6 +42,7 @@ class _AddressBookScreenState extends State<AddressBookScreen> {
     super.initState();
     _ownsApi = widget.apiClient == null;
     _api = widget.apiClient ?? ZyntroApiClient();
+    _labelCtrl = TextEditingController(text: widget.appState.isArabic ? 'المنزل' : 'Home');
     _nameCtrl.text = widget.appState.session?.fullName ?? '';
     _phoneCtrl.text = widget.appState.session?.phone ?? '';
     _load();
@@ -159,7 +160,9 @@ class _AddressBookScreenState extends State<AddressBookScreen> {
                       children: [
                         TextField(
                           controller: _labelCtrl,
-                          decoration: InputDecoration(labelText: isAr ? 'التسمية' : 'Label (Home / Work)'),
+                          decoration: InputDecoration(
+                            labelText: isAr ? 'التسمية (المنزل / العمل)' : 'Label (Home / Work)',
+                          ),
                         ),
                         const SizedBox(height: 8),
                         TextField(
@@ -171,7 +174,9 @@ class _AddressBookScreenState extends State<AddressBookScreen> {
                           controller: _phoneCtrl,
                           keyboardType: TextInputType.phone,
                           textDirection: TextDirection.ltr,
-                          decoration: const InputDecoration(labelText: 'Phone (+2010XXXXXXXX)'),
+                          decoration: InputDecoration(
+                            labelText: isAr ? 'رقم الهاتف (+2010XXXXXXXX)' : 'Phone (+2010XXXXXXXX)',
+                          ),
                         ),
                         const SizedBox(height: 8),
                         DropdownButtonFormField<String>(
@@ -245,7 +250,7 @@ class _AddressBookScreenState extends State<AddressBookScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${a.governorate}${a.area != null ? ", ${a.area}" : ""}${a.streetAddress != null ? " — ${a.streetAddress}" : ""}',
+                                    '${a.governorate}${a.area != null ? "${isAr ? "، " : ", "}${a.area}" : ""}${a.streetAddress != null ? " — ${a.streetAddress}" : ""}',
                                     style: const TextStyle(fontSize: 12.5),
                                   ),
                                   if (a.phone != null)

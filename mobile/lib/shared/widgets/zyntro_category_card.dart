@@ -87,7 +87,7 @@ class ZyntroCategoryCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Icon(
-                  isArabic ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
+                  Icons.arrow_forward_rounded,
                   size: 14,
                   color: muted,
                 ),

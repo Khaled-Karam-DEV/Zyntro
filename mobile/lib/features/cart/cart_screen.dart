@@ -234,7 +234,7 @@ class _CartScreenState extends State<CartScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                             decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.6),
+                              color: Theme.of(context).colorScheme.primaryContainer,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -321,8 +321,17 @@ class _CartScreenState extends State<CartScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('${cart.couponCode} (-${formatEgp(cart.discountTotal)})',
-                      style: const TextStyle(fontWeight: FontWeight.w700, color: ZyntroColors.primary)),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      '${cart.couponCode} (-${formatEgp(cart.discountTotal)})',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: ZyntroColors.primary,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
                   TextButton(
                     onPressed: () async {
                       final updated = await _api.removeCartCoupon(widget.appState);

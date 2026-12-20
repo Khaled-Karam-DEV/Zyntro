@@ -945,7 +945,7 @@ class _SubChipButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? accent.withValues(alpha: isDark ? 0.18 : 0.12) : raised,
+          color: selected ? accent : raised,
           borderRadius: BorderRadius.circular(ZyntroRadii.button),
         ),
         child: Text(
@@ -954,7 +954,7 @@ class _SubChipButton extends StatelessWidget {
             fontSize: 11.5,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
             color: selected
-                ? accent
+                ? Colors.white
                 : (isDark ? ZyntroColors.darkText : ZyntroColors.lightText),
           ),
         ),

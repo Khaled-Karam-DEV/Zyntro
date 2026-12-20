@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/network/zyntro_api_client.dart';
+import '../../core/network/zyntro_commerce_api.dart';
 import '../../core/network/zyntro_payment_api.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/zyntro_theme.dart';
@@ -189,8 +190,8 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
           ? 'تم الدفع بعد نفاد المخزون'
           : 'Paid — Item Out of Stock';
       subtitle = isAr
-          ? 'انتهت مهلة الحجز قبل إتمام الدفع ونفد المخزون. سيتم رد المبلغ (${st.paymentStatus}).'
-          : 'Your reservation expired before capture and stock sold out. Refund status: ${st.paymentStatus}.';
+          ? 'انتهت مهلة الحجز قبل إتمام الدفع ونفد المخزون. سيتم رد المبلغ (${localizePaymentStatus(st.paymentStatus, isArabic: true)}).'
+          : 'Your reservation expired before capture and stock sold out. Refund status: ${localizePaymentStatus(st.paymentStatus, isArabic: false)}.';
     } else if (isPaid) {
       icon = Icons.check_circle_rounded;
       color = const Color(0xFF1B5E20);
@@ -269,8 +270,10 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
               if (st.installmentPlan != null)
                 _infoRow(
                   isAr ? 'خطة التقسيط' : 'Installment Plan',
-                  '${st.installmentPlan!.providerName} • ${st.installmentPlan!.tenureMonths}m (${formatEgpDecimal(st.installmentPlan!.monthlyAmount)} $curr/mo)',
-                  ltr: true,
+                  isAr
+                      ? '${st.installmentPlan!.providerName} • ${st.installmentPlan!.tenureMonths} شهر (${formatEgpDecimal(st.installmentPlan!.monthlyAmount)} $curr/ش)'
+                      : '${st.installmentPlan!.providerName} • ${st.installmentPlan!.tenureMonths}m (${formatEgpDecimal(st.installmentPlan!.monthlyAmount)} $curr/mo)',
+                  ltr: !isAr,
                 ),
             ],
           ),

@@ -57,7 +57,9 @@ class _AuthScreenState extends State<AuthScreen> {
 
   String _friendlyError(Object ex) {
     if (ex is ApiException) return ex.message;
-    return 'Something went wrong. Please try again.';
+    return widget.appState.isArabic
+        ? 'حدث خطأ ما. يرجى المحاولة مرة أخرى.'
+        : 'Something went wrong. Please try again.';
   }
 
   Future<void> _submitEmailLogin() async {
@@ -98,7 +100,9 @@ class _AuthScreenState extends State<AuthScreen> {
       if (!mounted) return;
       setState(() {
         _needsEmailVerify = false;
-        _info = 'Verification link sent. Check your inbox.';
+        _info = widget.appState.isArabic
+            ? 'تم إرسال رابط التحقق. تفقد بريدك الإلكتروني.'
+            : 'Verification link sent. Check your inbox.';
       });
     } catch (ex) {
       if (!mounted) return;
@@ -119,9 +123,13 @@ class _AuthScreenState extends State<AuthScreen> {
       if (!mounted) return;
       setState(() {
         _otpSent = true;
-        _info = kDebugMode
-            ? '6-digit SMS code sent (check the server SMS log).'
-            : 'A 6-digit verification code has been sent via SMS.';
+        _info = widget.appState.isArabic
+            ? (kDebugMode
+                ? 'تم إرسال رمز مكون من 6 أرقام (راجع سجل الرسائل في الخادم).'
+                : 'تم إرسال رمز تحقق مكون من 6 أرقام عبر رسالة نصية.')
+            : (kDebugMode
+                ? '6-digit SMS code sent (check the server SMS log).'
+                : 'A 6-digit verification code has been sent via SMS.');
       });
     } catch (ex) {
       if (!mounted) return;
@@ -167,7 +175,9 @@ class _AuthScreenState extends State<AuthScreen> {
       if (!mounted) return;
       setState(() {
         _mode = 0;
-        _info = 'Account created. Check your email for the 30-minute confirmation link.';
+        _info = widget.appState.isArabic
+            ? 'تم إنشاء الحساب. تفقد بريدك الإلكتروني لرابط التأكيد (صالح 30 دقيقة).'
+            : 'Account created. Check your email for the 30-minute confirmation link.';
       });
     } catch (ex) {
       if (!mounted) return;
@@ -204,18 +214,25 @@ class _AuthScreenState extends State<AuthScreen> {
                 children: [
                   Text(session.fullName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
-                  Text(session.email, style: TextStyle(fontSize: 13, color: muted)),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(session.email, style: TextStyle(fontSize: 13, color: muted)),
+                  ),
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: [
                       _StatusChip(
-                        label: session.emailVerified ? 'Email verified' : 'Email unverified',
+                        label: session.emailVerified
+                            ? (isAr ? 'البريد موثّق' : 'Email verified')
+                            : (isAr ? 'البريد غير موثّق' : 'Email unverified'),
                         ok: session.emailVerified,
                       ),
                       _StatusChip(
-                        label: session.phoneVerified ? 'Phone verified' : 'Phone unverified',
+                        label: session.phoneVerified
+                            ? (isAr ? 'الهاتف موثّق' : 'Phone verified')
+                            : (isAr ? 'الهاتف غير موثّق' : 'Phone unverified'),
                         ok: session.phoneVerified,
                       ),
                     ],
@@ -229,7 +246,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           contentPadding: EdgeInsets.zero,
                           leading: const Icon(Icons.inventory_2_outlined, color: ZyntroColors.primary),
                           title: Text(isAr ? 'طلباتي' : 'My Orders'),
-                          trailing: const Icon(Icons.chevron_right_rounded),
+                          trailing: Icon(isAr ? Icons.chevron_left_rounded : Icons.chevron_right_rounded),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
                               builder: (_) => OrdersScreen(
@@ -243,7 +260,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           contentPadding: EdgeInsets.zero,
                           leading: const Icon(Icons.favorite_border_rounded, color: ZyntroColors.primary),
                           title: Text(isAr ? 'المفضلة' : 'Wishlist'),
-                          trailing: const Icon(Icons.chevron_right_rounded),
+                          trailing: Icon(isAr ? Icons.chevron_left_rounded : Icons.chevron_right_rounded),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
                               builder: (_) => WishlistScreen(
@@ -257,7 +274,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           contentPadding: EdgeInsets.zero,
                           leading: const Icon(Icons.location_on_outlined, color: ZyntroColors.primary),
                           title: Text(isAr ? 'العناوين المحفوظة' : 'Saved Addresses'),
-                          trailing: const Icon(Icons.chevron_right_rounded),
+                          trailing: Icon(isAr ? Icons.chevron_left_rounded : Icons.chevron_right_rounded),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
                               builder: (_) => AddressBookScreen(
@@ -385,7 +402,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         if (_needsEmailVerify)
                           TextButton(
                             onPressed: _loading ? null : _resendEmail,
-                            child: const Text('Resend verification email'),
+                            child: Text(isAr ? 'إعادة إرسال رابط التحقق' : 'Resend verification email'),
                           ),
                       ],
                     ),
@@ -397,9 +414,9 @@ class _AuthScreenState extends State<AuthScreen> {
                   Container(
                     padding: const EdgeInsetsDirectional.all(10),
                     decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.10),
+                      color: raised,
                       borderRadius: BorderRadius.circular(ZyntroRadii.button),
-                      border: Border.all(color: accent.withValues(alpha: 0.25)),
+                      border: Border.all(color: borderColor),
                     ),
                     child: Text(_info!, style: TextStyle(fontSize: 12, color: accent)),
                   ),
@@ -411,20 +428,30 @@ class _AuthScreenState extends State<AuthScreen> {
                   TextField(
                     controller: _emailCtrl,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(labelText: 'Email address'),
+                    textDirection: TextDirection.ltr,
+                    decoration: InputDecoration(
+                      labelText: isAr ? 'البريد الإلكتروني' : 'Email address',
+                    ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _passwordCtrl,
                     obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Password'),
+                    textDirection: TextDirection.ltr,
+                    decoration: InputDecoration(
+                      labelText: isAr ? 'كلمة المرور' : 'Password',
+                    ),
                   ),
                   const SizedBox(height: 16),
                   SizedBox(
                     height: 44,
                     child: ElevatedButton(
                       onPressed: _loading ? null : _submitEmailLogin,
-                      child: Text(_loading ? 'Signing in...' : 'Sign in'),
+                      child: Text(
+                        _loading
+                            ? (isAr ? 'جارٍ تسجيل الدخول...' : 'Signing in...')
+                            : (isAr ? 'تسجيل الدخول' : 'Sign in'),
+                      ),
                     ),
                   ),
                 ] else if (_mode == 1) ...[
@@ -434,7 +461,12 @@ class _AuthScreenState extends State<AuthScreen> {
                         child: TextField(
                           controller: _phoneCtrl,
                           keyboardType: TextInputType.phone,
-                          decoration: const InputDecoration(labelText: 'Mobile number (010... or +20...)'),
+                          textDirection: TextDirection.ltr,
+                          decoration: InputDecoration(
+                            labelText: isAr
+                                ? 'رقم الموبايل (010... أو +20...)'
+                                : 'Mobile number (010... or +20...)',
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -442,7 +474,11 @@ class _AuthScreenState extends State<AuthScreen> {
                         height: 46,
                         child: OutlinedButton(
                           onPressed: _loading ? null : _sendOtp,
-                          child: Text(_otpSent ? 'Resend' : 'Send'),
+                          child: Text(
+                            _otpSent
+                                ? (isAr ? 'إعادة الإرسال' : 'Resend')
+                                : (isAr ? 'إرسال' : 'Send'),
+                          ),
                         ),
                       ),
                     ],
@@ -451,10 +487,11 @@ class _AuthScreenState extends State<AuthScreen> {
                   TextField(
                     controller: _otpCtrl,
                     keyboardType: TextInputType.number,
+                    textDirection: TextDirection.ltr,
                     maxLength: 6,
                     textAlign: TextAlign.center,
-                    decoration: const InputDecoration(
-                      labelText: '6-digit SMS code',
+                    decoration: InputDecoration(
+                      labelText: isAr ? 'رمز SMS المكون من 6 أرقام' : '6-digit SMS code',
                       counterText: '',
                     ),
                   ),
@@ -463,38 +500,61 @@ class _AuthScreenState extends State<AuthScreen> {
                     height: 44,
                     child: ElevatedButton(
                       onPressed: _loading ? null : _verifyOtpLogin,
-                      child: Text(_loading ? 'Verifying...' : 'Verify & sign in'),
+                      child: Text(
+                        _loading
+                            ? (isAr ? 'جارٍ التحقق...' : 'Verifying...')
+                            : (isAr ? 'تحقق وسجّل الدخول' : 'Verify & sign in'),
+                      ),
                     ),
                   ),
                 ] else ...[
                   TextField(
                     controller: _nameCtrl,
-                    decoration: const InputDecoration(labelText: 'Full name'),
+                    decoration: InputDecoration(
+                      labelText: isAr ? 'الاسم الكامل' : 'Full name',
+                    ),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: _emailCtrl,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(labelText: 'Email address'),
+                    textDirection: TextDirection.ltr,
+                    decoration: InputDecoration(
+                      labelText: isAr ? 'البريد الإلكتروني' : 'Email address',
+                    ),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: _phoneCtrl,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'Phone (optional, e.g. 0101 234 5678)'),
+                    textDirection: TextDirection.ltr,
+                    decoration: InputDecoration(
+                      labelText: isAr
+                          ? 'رقم الهاتف (اختياري، مثال: 0101 234 5678)'
+                          : 'Phone (optional, e.g. 0101 234 5678)',
+                    ),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: _passwordCtrl,
                     obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Password (8+ characters)'),
+                    textDirection: TextDirection.ltr,
+                    decoration: InputDecoration(
+                      labelText: isAr
+                          ? 'كلمة المرور (8 أحرف على الأقل)'
+                          : 'Password (8+ characters)',
+                    ),
                   ),
                   const SizedBox(height: 16),
                   SizedBox(
                     height: 44,
                     child: ElevatedButton(
                       onPressed: _loading ? null : _register,
-                      child: Text(_loading ? 'Creating...' : 'Create account'),
+                      child: Text(
+                        _loading
+                            ? (isAr ? 'جارٍ الإنشاء...' : 'Creating...')
+                            : (isAr ? 'إنشاء حساب' : 'Create account'),
+                      ),
                     ),
                   ),
                 ],

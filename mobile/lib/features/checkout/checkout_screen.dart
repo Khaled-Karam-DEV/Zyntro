@@ -293,7 +293,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               _refreshTotals();
                             },
                             title: Text('${a.label}${a.recipientName != null ? " — ${a.recipientName}" : ""}'),
-                            subtitle: Text('${a.governorate}, ${a.area ?? ""}${a.streetAddress != null ? " — ${a.streetAddress}" : ""}'),
+                            subtitle: Text('${a.governorate}${isAr ? "، " : ", "}${a.area ?? ""}${a.streetAddress != null ? " — ${a.streetAddress}" : ""}'),
                           );
                         },
                       ),
@@ -471,8 +471,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         size: 20,
                       ),
                       title: Text(
-                        '${p.providerName} • ${p.tenureMonths}m${p.zeroInterest ? " (0%)" : ""}',
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                        isAr
+                            ? '${p.providerName} • ${p.tenureMonths} شهر${p.zeroInterest ? " (0%)" : ""}'
+                            : '${p.providerName} • ${p.tenureMonths}m${p.zeroInterest ? " (0%)" : ""}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
                       ),
                       trailing: Directionality(
                         textDirection: TextDirection.ltr,

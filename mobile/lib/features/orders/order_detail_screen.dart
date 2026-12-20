@@ -180,7 +180,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                               borderRadius: BorderRadius.circular(99),
                             ),
                             child: Text(
-                              o.status.replaceAll('_', ' '),
+                              localizeOrderStatus(o.status, isArabic: isAr),
                               style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
                             ),
                           ),
@@ -212,8 +212,6 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    _buildPaymentStatusCard(context, o, isAr),
                     const SizedBox(height: 12),
                     Container(
                       padding: const EdgeInsets.all(14),
@@ -341,56 +339,101 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(99),
                 ),
-                child: Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text(
-                    o.paymentStatus,
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-                  ),
+                child: Text(
+                  localizePaymentStatus(o.paymentStatus, isArabic: isAr),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 6),
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: Text(
-              '${o.paymentMethod}${o.paymentProvider != null ? " · ${o.paymentProvider}" : ""}',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+          Row(
+            children: [
+              Text(
+                localizePaymentMethod(o.paymentMethod, isArabic: isAr),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
+              if (o.paymentProvider != null && o.paymentProvider!.isNotEmpty) ...[
+                Text(
+                  ' · ',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    o.paymentProvider!,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
           if (o.status == 'AWAITING_PAYMENT' && _remaining > Duration.zero) ...[
             const SizedBox(height: 6),
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: Text(
-                isAr
-                    ? 'مهلة الدفع المتبقية: $mins:$secs'
-                    : 'Reservation expires in $mins:$secs',
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: ZyntroColors.primary,
-                  fontFeatures: [FontFeature.tabularFigures()],
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  isAr ? 'مهلة الدفع المتبقية: ' : 'Reservation expires in ',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: ZyntroColors.primary,
+                  ),
                 ),
-              ),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    '$mins:$secs',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: ZyntroColors.primary,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
           if (o.installmentPlan != null) ...[
             const SizedBox(height: 8),
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: Text(
-                '${o.installmentPlan!.providerName} • ${o.installmentPlan!.tenureMonths}m • ${formatEgpDecimal(o.installmentPlan!.monthlyAmount)} $curr/mo',
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: [FontFeature.tabularFigures()],
+            Wrap(
+              spacing: 6,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  isAr
+                      ? '${o.installmentPlan!.providerName} • ${o.installmentPlan!.tenureMonths} شهر •'
+                      : '${o.installmentPlan!.providerName} • ${o.installmentPlan!.tenureMonths}m •',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
                 ),
-              ),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    '${formatEgpDecimal(o.installmentPlan!.monthlyAmount)} $curr/${isAr ? "ش" : "mo"}',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ],

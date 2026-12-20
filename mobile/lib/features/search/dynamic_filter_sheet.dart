@@ -314,16 +314,16 @@ class _DynamicFilterSheetState extends State<DynamicFilterSheet> {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: accent.withValues(alpha: isDark ? 0.20 : 0.12),
+                        color: accent,
                         borderRadius: BorderRadius.circular(ZyntroRadii.badge),
                       ),
                       child: Text(
                         '$activeCount',
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
-                          color: accent,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: Colors.white,
+                          fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
@@ -419,6 +419,7 @@ class _DynamicFilterSheetState extends State<DynamicFilterSheet> {
                         child: TextField(
                           key: const Key('filter_min_price_input'),
                           controller: _minPriceCtrl,
+                          textDirection: TextDirection.ltr,
                           keyboardType:
                               const TextInputType.numberWithOptions(decimal: true),
                           inputFormatters: [
@@ -438,6 +439,7 @@ class _DynamicFilterSheetState extends State<DynamicFilterSheet> {
                         child: TextField(
                           key: const Key('filter_max_price_input'),
                           controller: _maxPriceCtrl,
+                          textDirection: TextDirection.ltr,
                           keyboardType:
                               const TextInputType.numberWithOptions(decimal: true),
                           inputFormatters: [
@@ -617,6 +619,7 @@ class _DynamicFilterSheetState extends State<DynamicFilterSheet> {
               const SizedBox(height: 2),
               Text(
                 '${spec.minValue != null ? _formatNumber(spec.minValue!) : '0'} – ${spec.maxValue != null ? _formatNumber(spec.maxValue!) : '∞'}${hasUnit ? ' ${spec.unit}' : ''}',
+                textDirection: TextDirection.ltr,
                 style: TextStyle(
                   fontSize: 11,
                   color: muted,
@@ -631,6 +634,7 @@ class _DynamicFilterSheetState extends State<DynamicFilterSheet> {
                   child: TextField(
                     key: Key('filter_spec_min_${spec.key}'),
                     controller: minCtrl,
+                    textDirection: TextDirection.ltr,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     inputFormatters: [
@@ -650,6 +654,7 @@ class _DynamicFilterSheetState extends State<DynamicFilterSheet> {
                   child: TextField(
                     key: Key('filter_spec_max_${spec.key}'),
                     controller: maxCtrl,
+                    textDirection: TextDirection.ltr,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     inputFormatters: [
