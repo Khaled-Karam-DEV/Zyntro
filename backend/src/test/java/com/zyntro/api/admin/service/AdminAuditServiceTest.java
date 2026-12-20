@@ -127,4 +127,9 @@ class AdminAuditServiceTest {
         assertThat(AdminAuditService.clampSize(0)).isEqualTo(1);
         assertThat(AdminAuditService.clampSize(200)).isEqualTo(48);
     }
+
+    @Test
+    void escapeLikePatternEscapesWildcardsAndBackslash() {
+        assertThat(AdminAuditService.escapeLikePattern("a%b_c\\d")).isEqualTo("%a\\%b\\_c\\\\d%");
+    }
 }

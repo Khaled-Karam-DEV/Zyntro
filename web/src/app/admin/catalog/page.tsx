@@ -18,7 +18,7 @@ export default function AdminCatalogPage() {
   const isCatalogAdmin = user?.role === "CATALOG_MANAGER" || user?.role === "SUPER_ADMIN";
   const isSupport = user?.role === "SUPPORT";
 
-  const [tab, setTab] = useState<AdminTab>("categories");
+  const [tab, setTab] = useState<AdminTab>(() => (isCatalogAdmin ? "categories" : "reviews"));
   const [categories, setCategories] = useState<AdminCatalogCategory[]>([]);
   const [brands, setBrands] = useState<AdminCatalogBrand[]>([]);
   const [templates, setTemplates] = useState<AdminSpecTemplate[]>([]);
@@ -133,10 +133,10 @@ export default function AdminCatalogPage() {
           onFeedback={handleFeedback}
         />
       ) : tab === "reviews" ? (
-        <ReviewsManager onFeedback={handleFeedback} />
-      ) : (
+        <ReviewsManager onFeedback={handleFeedback} canVerify={isCatalogAdmin} />
+      ) : tab === "search" && isCatalogAdmin ? (
         <SearchIndexManager onFeedback={handleFeedback} />
-      )}
+      ) : null}
     </div>
   );
 }

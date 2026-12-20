@@ -205,6 +205,13 @@ class AdminRbacMatrixControllerTest {
                         .content("{\"role\":\"SUPPORT\",\"reason\":\"test\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("CSRF_REQUIRED"));
+
+        mockMvc.perform(patch("/api/v1/admin/coupons/" + UUID.randomUUID() + "/active")
+                        .header("Authorization", "Bearer adm-jwt")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
     }
 
     private static <T> PagedResponse<T> emptyPage() {

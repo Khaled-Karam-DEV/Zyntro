@@ -54,10 +54,7 @@ public class AdminUserService {
                 predicates.add(cb.equal(root.get("role"), role));
             }
             if (query != null) {
-                String pattern = "%" + query.toLowerCase(Locale.ROOT)
-                        .replace("\\", "\\\\")
-                        .replace("%", "\\%")
-                        .replace("_", "\\_") + "%";
+                String pattern = AdminAuditService.escapeLikePattern(query.toLowerCase(Locale.ROOT));
                 predicates.add(cb.or(
                         cb.like(cb.lower(cb.coalesce(root.get("email"), "")), pattern, '\\'),
                         cb.like(cb.lower(cb.coalesce(root.get("fullName"), "")), pattern, '\\'),

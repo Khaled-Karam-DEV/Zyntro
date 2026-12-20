@@ -65,7 +65,7 @@ public class AdminCouponController {
     public ApiResponse<AdminCouponDto> setActive(
             @AuthenticationPrincipal ZyntroPrincipal principal,
             @PathVariable UUID id,
-            @RequestBody CouponActiveRequest request
+            @Valid @RequestBody CouponActiveRequest request
     ) {
         AdminCouponDto updated = couponService.setActiveAdmin(id, request.active());
         adminAuditService.record(principal, "COUPON_UPDATE", "COUPON", id.toString(), null, updated);

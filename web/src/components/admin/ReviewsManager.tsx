@@ -10,8 +10,10 @@ import { formatDateShort } from "@/lib/format";
 
 export function ReviewsManager({
   onFeedback,
+  canVerify = true,
 }: {
   onFeedback: (msg: string | null, err: string | null) => void;
+  canVerify?: boolean;
 }) {
   const [reviews, setReviews] = useState<AdminReview[]>([]);
   const [statusFilter, setStatusFilter] = useState<ReviewStatus | "">("");
@@ -164,10 +166,12 @@ export function ReviewsManager({
               </div>
 
               <div className="flex items-center gap-2">
-                <Button size="sm" variant="secondary" disabled={busyId === rev.id} onClick={() => handleToggleVerified(rev)}>
-                  <ShieldCheck className="h-3.5 w-3.5 me-1" />
-                  {rev.verifiedPurchase ? "Unverify" : "Verify"}
-                </Button>
+                {canVerify && (
+                  <Button size="sm" variant="secondary" disabled={busyId === rev.id} onClick={() => handleToggleVerified(rev)}>
+                    <ShieldCheck className="h-3.5 w-3.5 me-1" />
+                    {rev.verifiedPurchase ? "Unverify" : "Verify"}
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="secondary"

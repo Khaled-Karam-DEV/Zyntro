@@ -169,7 +169,7 @@ public class AdminAuditService {
                 predicates.add(cb.equal(cb.upper(root.get("entityType")), normalizedEntity));
             }
             if (normalizedEmail != null) {
-                predicates.add(cb.like(cb.lower(root.get("actorEmail")), "%" + normalizedEmail + "%"));
+                predicates.add(cb.like(cb.lower(cb.coalesce(root.get("actorEmail"), "")), escapeLikePattern(normalizedEmail), '\\'));
             }
             if (from != null) {
                 predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), from));
@@ -294,11 +294,19 @@ public class AdminAuditService {
         return Math.max(1, Math.min(size, MAX_SIZE));
     }
 
+    public static String escapeLikePattern(String normalizedLower) {
+        return "%" + normalizedLower
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_") + "%";
+    }
+
     private static String normalizeUpperFilter(String value) {
         if (value == null || value.isBlank()) {
             return null;
         }
-        return value.trim().toUpperCase(Locale.ROOT);
+        String trimmed = value.trim().toUpperCase(Locale.ROOT);
+        return trimmed.length() > 80 ? trimmed.substring(0, 80) : trimmed;
     }
 
     private static String normalizeLowerFilter(String value) {

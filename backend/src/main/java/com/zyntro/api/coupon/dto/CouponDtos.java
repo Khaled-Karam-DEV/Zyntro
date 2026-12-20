@@ -58,7 +58,7 @@ public final class CouponDtos {
         }
     }
 
-    public record CouponActiveRequest(boolean active) {
+    public record CouponActiveRequest(@NotNull Boolean active) {
     }
 
     public record AdminCouponDto(
