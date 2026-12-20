@@ -74,6 +74,21 @@ export function Footer() {
         <div>
           <h3 className="text-sm font-medium text-[var(--text-primary)]">{t.footerPayments}</h3>
           <PaymentLogos locale={locale} />
+          <div className="mt-5">
+            <h4 className="text-xs font-medium text-[var(--text-primary)]">{t.footerLegal}</h4>
+            <ul className="mt-2 space-y-1.5 text-xs font-normal text-[var(--text-secondary)]">
+              <li>
+                <Link href="/privacy" className="hover:text-[var(--text-primary)] transition-colors">
+                  {t.privacyPolicy}
+                </Link>
+              </li>
+              <li>
+                <Link href="/terms" className="hover:text-[var(--text-primary)] transition-colors">
+                  {t.termsOfService}
+                </Link>
+              </li>
+            </ul>
+          </div>
         </div>
       </div>
 

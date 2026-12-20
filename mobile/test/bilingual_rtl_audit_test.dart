@@ -451,7 +451,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('البريد موثّق'), findsOneWidget);
     expect(find.text('الهاتف غير موثّق'), findsOneWidget);
-    expect(find.byIcon(Icons.chevron_left_rounded), findsNWidgets(3));
+    expect(find.byIcon(Icons.chevron_left_rounded), findsNWidgets(5));
     expect(
       tester.widget<Directionality>(
         find.ancestor(of: find.text('ahmed@zyntro.eg'), matching: find.byType(Directionality)).first,

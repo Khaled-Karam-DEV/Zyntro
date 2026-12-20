@@ -20,10 +20,30 @@ const notoSansArabic = Noto_Sans_Arabic({
   variable: "--font-arabic",
 });
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
 export const metadata: Metadata = {
-  title: "Zyntro — Electronics and home appliances",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: "Zyntro — Electronics and home appliances",
+    template: "%s | Zyntro",
+  },
   description:
     "Consumer electronics, 4K OLED TVs, laptops, and home appliances in Egypt with 0% installments and official warranty.",
+  openGraph: {
+    type: "website",
+    siteName: "Zyntro",
+    title: "Zyntro — Electronics and home appliances",
+    description:
+      "Shop flagship smartphones, laptops, OLED TVs, and appliances across Egypt with same-day delivery and official warranty.",
+    locale: "en_EG",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Zyntro — Electronics and home appliances",
+    description:
+      "Shop flagship smartphones, laptops, OLED TVs, and appliances across Egypt with official warranty.",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

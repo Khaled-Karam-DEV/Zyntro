@@ -1,0 +1,24 @@
+# Non-production profile for k6 load testing only (activate explicitly with dev,loadtest).
+# Never enable this profile in production deployments.
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 30
+      minimum-idle: 10
+
+zyntro:
+  security:
+    rate-limit:
+      max-login-attempts: 5000
+      lockout-minutes: 1
+  verification:
+    rate-limit:
+      cooldown-seconds: 1
+      max-requests-per-window: 5000
+      window-minutes: 15
+  cart:
+    rate-limit-per-minute: 20000
+  search:
+    rate-limit:
+      search-per-minute: 20000
+      suggest-per-minute: 20000

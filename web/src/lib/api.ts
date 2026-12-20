@@ -36,6 +36,13 @@ export interface AuthPayload {
   user: UserSummary;
 }
 
+export interface OAuthProviders {
+  googleEnabled: boolean;
+  appleEnabled: boolean;
+  googleClientId: string | null;
+  appleServiceId: string | null;
+}
+
 export interface UserProfile extends UserSummary {
   createdAt: string;
 }
@@ -1220,6 +1227,7 @@ const SKIP_REFRESH_PREFIXES = [
   "/api/v1/auth/email/",
   "/api/v1/auth/password/",
   "/api/v1/auth/otp/",
+  "/api/v1/auth/oauth/",
 ];
 
 async function tryRefreshSession(): Promise<AuthPayload | null> {
@@ -1354,6 +1362,23 @@ export const zyntroApi = {
     }),
 
   getProfile: (token?: string) => request<UserProfile>("/api/v1/users/me", { token }),
+
+  deleteAccount: (token?: string) =>
+    request<void>("/api/v1/users/me", { method: "DELETE", token }),
+
+  getOAuthProviders: () => request<OAuthProviders>("/api/v1/auth/oauth/providers"),
+
+  oauthExchange: (body: {
+    provider: "GOOGLE" | "APPLE";
+    idToken: string;
+    nonce?: string;
+    fullName?: string;
+  }) =>
+    request<AuthPayload>("/api/v1/auth/oauth/exchange", {
+      method: "POST",
+      authModeCookie: true,
+      body: JSON.stringify(body),
+    }),
 
   sendPhoneVerificationOtp: (phone: string, token?: string) =>
     request<void>("/api/v1/verification/phone/send", {

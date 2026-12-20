@@ -24,6 +24,16 @@ infra/monitoring/prometheus/scrape_token
 mobile/build/
 mobile/.dart_tool/
 
+# Phase 13: Playwright E2E Artifacts & Mobile Release Signing Secrets
+web/playwright-report/
+web/test-results/
+web/blob-report/
+mobile/android/key.properties
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+
 # IDE & OS
 .idea/
 .vscode/

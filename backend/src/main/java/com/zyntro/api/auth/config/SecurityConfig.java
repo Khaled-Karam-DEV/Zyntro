@@ -91,7 +91,9 @@ public class SecurityConfig {
                                 "/api/v1/auth/password/forgot",
                                 "/api/v1/auth/password/reset",
                                 "/api/v1/auth/otp/login/send",
-                                "/api/v1/auth/otp/login/verify"
+                                "/api/v1/auth/otp/login/verify",
+                                "/api/v1/auth/oauth/providers",
+                                "/api/v1/auth/oauth/exchange"
                         ).permitAll()
                         .requestMatchers("/actuator/prometheus", "/actuator/prometheus/")
                         .hasAnyRole("SUPER_ADMIN", "PROMETHEUS_SCRAPER")

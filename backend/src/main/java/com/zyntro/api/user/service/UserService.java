@@ -1,6 +1,7 @@
 package com.zyntro.api.user.service;
 
 import com.zyntro.api.auth.config.JwtProperties;
+import com.zyntro.api.auth.domain.Role;
 import com.zyntro.api.auth.repository.RefreshTokenRepository;
 import com.zyntro.api.auth.repository.UserOAuthLinkRepository;
 import com.zyntro.api.auth.security.TokenBlacklistService;
@@ -22,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -75,6 +77,16 @@ public class UserService {
     @Transactional
     public void deleteAccount(ZyntroPrincipal principal) {
         User user = findActiveUser(principal.userId());
+        if (user.getRole() == Role.SUPER_ADMIN) {
+            List<User> activeAdmins = userRepository.findActiveByRoleForUpdate(Role.SUPER_ADMIN);
+            if (activeAdmins.size() <= 1) {
+                throw new AppException(
+                        "LAST_SUPER_ADMIN",
+                        "Cannot delete the last active super administrator account.",
+                        HttpStatus.CONFLICT
+                );
+            }
+        }
         user.anonymizeAndDelete();
         userRepository.save(user);
 

@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../storage/secure_session_storage.dart';
 
 class UserSession {
   const UserSession({
@@ -70,7 +72,11 @@ class DeliveryZoneSelection {
 }
 
 class AppState extends ChangeNotifier {
+  AppState({SessionStorage? sessionStorage})
+      : _sessionStorage = sessionStorage ?? MemorySessionStorage();
+
   static const int maxCompareItems = 4;
+  final SessionStorage _sessionStorage;
 
   static const Map<String, CompareCategoryGroup> _fallbackCompareGroups = {
     'phones': CompareCategoryGroup(groupKey: 'cat:phones', groupLabel: 'Phones'),
@@ -121,7 +127,25 @@ class AppState extends ChangeNotifier {
   }
 
   String get guestCartToken {
-    return _guestCartToken ??= _generateUuidV4();
+    if (_guestCartToken != null && _guestCartToken!.isNotEmpty) {
+      return _guestCartToken!;
+    }
+    final generated = _generateUuidV4();
+    _guestCartToken = generated;
+    unawaited(_sessionStorage.writeGuestCartToken(generated));
+    return generated;
+  }
+
+  Future<void> hydrateFromStorage() async {
+    final storedGuest = await _sessionStorage.readGuestCartToken();
+    if (storedGuest != null && storedGuest.isNotEmpty) {
+      _guestCartToken = storedGuest;
+    }
+    final storedSession = await _sessionStorage.readSession();
+    if (storedSession != null) {
+      _session = storedSession;
+      notifyListeners();
+    }
   }
 
   static String _generateUuidV4() {
@@ -343,6 +367,11 @@ class AppState extends ChangeNotifier {
 
   void setSession(UserSession? next) {
     _session = next;
+    if (next == null) {
+      unawaited(_sessionStorage.clearSession());
+    } else {
+      unawaited(_sessionStorage.writeSession(next));
+    }
     notifyListeners();
   }
 }

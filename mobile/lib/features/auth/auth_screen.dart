@@ -1,18 +1,30 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../core/auth/oauth_client_adapter.dart';
 import '../../core/network/zyntro_api_client.dart';
+import '../../core/network/zyntro_auth_api.dart';
 import '../../core/network/zyntro_commerce_api.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/zyntro_theme.dart';
 import '../account/address_book_screen.dart';
 import '../orders/orders_screen.dart';
 import '../wishlist/wishlist_screen.dart';
+import 'legal_info_sheet.dart';
+import 'social_auth_section.dart';
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key, required this.appState, this.apiClient});
+  const AuthScreen({
+    super.key,
+    required this.appState,
+    this.apiClient,
+    this.oauthAdapter,
+    this.isIosOverride,
+  });
 
   final AppState appState;
   final ZyntroApiClient? apiClient;
+  final OAuthClientAdapter? oauthAdapter;
+  final bool? isIosOverride;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -20,8 +32,10 @@ class AuthScreen extends StatefulWidget {
 
 class _AuthScreenState extends State<AuthScreen> {
   late final ZyntroApiClient _api;
+  late final OAuthClientAdapter _oauthAdapter;
   late final bool _ownsClient;
 
+  OAuthProvidersModel _oauthProviders = OAuthProvidersModel.disabled;
   int _mode = 0; // 0 = Email Login, 1 = Phone OTP Login, 2 = Register
   bool _loading = false;
   bool _otpSent = false;
@@ -40,6 +54,98 @@ class _AuthScreenState extends State<AuthScreen> {
     super.initState();
     _ownsClient = widget.apiClient == null;
     _api = widget.apiClient ?? ZyntroApiClient();
+    _oauthAdapter = widget.oauthAdapter ?? DefaultOAuthClientAdapter();
+    _loadOAuthProviders();
+  }
+
+  Future<void> _loadOAuthProviders() async {
+    try {
+      final providers = await _api.fetchOAuthProviders();
+      if (!mounted) return;
+      setState(() => _oauthProviders = providers);
+    } catch (_) {
+      // Keep social login hidden gracefully when offline or unavailable.
+    }
+  }
+
+  Future<void> _submitSocialAuth(String provider) async {
+    setState(() {
+      _loading = true;
+      _error = null;
+      _info = null;
+    });
+    try {
+      final OAuthCredentialPayload? cred = provider == 'APPLE'
+          ? await _oauthAdapter.signInWithApple()
+          : await _oauthAdapter.signInWithGoogle(
+              serverClientId: _oauthProviders.googleClientId,
+            );
+      if (cred == null) return;
+      final session = await _api.exchangeOAuthToken(
+        provider: provider,
+        idToken: cred.idToken,
+        nonce: cred.nonce,
+        fullName: cred.fullName,
+      );
+      if (!mounted) return;
+      widget.appState.setSession(session);
+      try {
+        await _api.mergeGuestCart(widget.appState);
+      } catch (_) {}
+    } catch (ex) {
+      if (!mounted) return;
+      setState(() => _error = _friendlyError(ex));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _confirmAndDeleteAccount() async {
+    final isAr = widget.appState.isArabic;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
+        child: AlertDialog(
+          title: Text(isAr ? 'تأكيد حذف الحساب' : 'Confirm account deletion'),
+          content: Text(
+            isAr
+                ? 'سيتم إخفاء بياناتك الشخصية وحذف العناوين وإنهاء جميع الجلسات نهائياً مع الاحتفاظ بسجلات الفواتير المطلوبة نظامياً.'
+                : 'This permanently anonymizes your profile, removes saved addresses, and revokes all active sessions while preserving required invoice history.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(isAr ? 'إلغاء' : 'Cancel'),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: ZyntroColors.hotRed),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(isAr ? 'حذف نهائي' : 'Delete account'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await _api.deleteMyAccount(widget.appState);
+      if (!mounted) return;
+      setState(() {
+        _info = isAr
+            ? 'تم حذف الحساب وإخفاء البيانات الشخصية.'
+            : 'Account deleted and personal data anonymized.';
+      });
+    } catch (ex) {
+      if (!mounted) return;
+      setState(() => _error = _friendlyError(ex));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -284,24 +390,62 @@ class _AuthScreenState extends State<AuthScreen> {
                             ),
                           ),
                         ),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.privacy_tip_outlined, color: ZyntroColors.primary),
+                          title: Text(isAr ? 'سياسة الخصوصية' : 'Privacy Policy'),
+                          trailing: Icon(isAr ? Icons.chevron_left_rounded : Icons.chevron_right_rounded),
+                          onTap: () => showLegalInfoSheet(
+                            context,
+                            type: LegalDocType.privacy,
+                            isArabic: isAr,
+                          ),
+                        ),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.description_outlined, color: ZyntroColors.primary),
+                          title: Text(isAr ? 'شروط الاستخدام' : 'Terms of Service'),
+                          trailing: Icon(isAr ? Icons.chevron_left_rounded : Icons.chevron_right_rounded),
+                          onTap: () => showLegalInfoSheet(
+                            context,
+                            type: LegalDocType.terms,
+                            isArabic: isAr,
+                          ),
+                        ),
                       ],
                     ),
                   ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 8),
+                    Text(_error!, style: const TextStyle(fontSize: 12, color: ZyntroColors.hotRed)),
+                  ],
                   const SizedBox(height: 12),
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton(
-                      onPressed: () async {
-                        try {
-                          await _api.logout(
-                            session.accessToken,
-                            refreshToken: session.refreshToken,
-                          );
-                        } catch (_) {}
-                        if (!mounted) return;
-                        widget.appState.setSession(null);
-                      },
+                      onPressed: _loading
+                          ? null
+                          : () async {
+                              try {
+                                await _api.logout(
+                                  session.accessToken,
+                                  refreshToken: session.refreshToken,
+                                );
+                              } catch (_) {}
+                              if (!mounted) return;
+                              widget.appState.setSession(null);
+                            },
                       child: Text(isAr ? 'تسجيل الخروج' : 'Sign out'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: ZyntroColors.hotRed),
+                      onPressed: _loading ? null : _confirmAndDeleteAccount,
+                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                      label: Text(isAr ? 'حذف الحساب نهائياً' : 'Delete account'),
                     ),
                   ),
                 ],
@@ -558,8 +702,45 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                   ),
                 ],
+                SocialAuthSection(
+                  providers: _oauthProviders,
+                  isArabic: isAr,
+                  isIos: widget.isIosOverride ?? (defaultTargetPlatform == TargetPlatform.iOS),
+                  loading: _loading,
+                  onGoogleTap: () => _submitSocialAuth('GOOGLE'),
+                  onAppleTap: () => _submitSocialAuth('APPLE'),
+                ),
               ],
             ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              TextButton(
+                onPressed: () => showLegalInfoSheet(
+                  context,
+                  type: LegalDocType.privacy,
+                  isArabic: isAr,
+                ),
+                child: Text(
+                  isAr ? 'سياسة الخصوصية' : 'Privacy Policy',
+                  style: TextStyle(fontSize: 12, color: muted),
+                ),
+              ),
+              Text('•', style: TextStyle(color: muted)),
+              TextButton(
+                onPressed: () => showLegalInfoSheet(
+                  context,
+                  type: LegalDocType.terms,
+                  isArabic: isAr,
+                ),
+                child: Text(
+                  isAr ? 'شروط الاستخدام' : 'Terms of Service',
+                  style: TextStyle(fontSize: 12, color: muted),
+                ),
+              ),
+            ],
           ),
         ],
       ),

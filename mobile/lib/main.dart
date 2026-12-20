@@ -1,12 +1,19 @@
+import 'dart:async';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'core/network/zyntro_api_client.dart';
+import 'core/routing/deep_link_router.dart';
 import 'core/state/app_state.dart';
+import 'core/storage/secure_session_storage.dart';
 import 'core/theme/zyntro_theme.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/cart/cart_screen.dart';
 import 'features/categories/categories_screen.dart';
 import 'features/comparison/presentation/comparison_screen.dart';
 import 'features/home/home_screen.dart';
+import 'features/orders/order_detail_screen.dart';
+import 'features/products/product_detail_screen.dart';
+import 'features/search/search_screen.dart';
 import 'shared/widgets/theme_reveal_overlay.dart';
 
 void main() {
@@ -14,17 +21,28 @@ void main() {
 }
 
 class ZyntroApp extends StatefulWidget {
-  const ZyntroApp({super.key, this.apiClient});
+  const ZyntroApp({super.key, this.apiClient, this.sessionStorage});
 
   final ZyntroApiClient? apiClient;
+  final SessionStorage? sessionStorage;
 
   @override
   State<ZyntroApp> createState() => _ZyntroAppState();
 }
 
 class _ZyntroAppState extends State<ZyntroApp> {
-  final AppState _appState = AppState();
+  late final AppState _appState;
   final ThemeRevealController _revealController = ThemeRevealController();
+
+  @override
+  void initState() {
+    super.initState();
+    _appState = AppState(
+      sessionStorage: widget.sessionStorage ??
+          (widget.apiClient == null ? FlutterSecureSessionStorage() : MemorySessionStorage()),
+    );
+    unawaited(_appState.hydrateFromStorage());
+  }
 
   @override
   void dispose() {
@@ -83,7 +101,7 @@ class _ZyntroShell extends StatefulWidget {
   State<_ZyntroShell> createState() => _ZyntroShellState();
 }
 
-class _ZyntroShellState extends State<_ZyntroShell> {
+class _ZyntroShellState extends State<_ZyntroShell> with WidgetsBindingObserver {
   final Set<int> _visitedTabs = <int>{0};
   late String _lastLocale;
   int _deliverySyncSeq = 0;
@@ -91,9 +109,68 @@ class _ZyntroShellState extends State<_ZyntroShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _lastLocale = widget.appState.locale.languageCode;
     _loadCategoryCompareGroups();
     _syncDeliveryZoneForLocale();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _handleIncomingRoute(PlatformDispatcher.instance.defaultRouteName);
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Future<bool> didPushRouteInformation(RouteInformation routeInformation) async {
+    return _handleIncomingRoute(routeInformation.uri.toString());
+  }
+
+  bool _handleIncomingRoute(String? rawRoute) {
+    final target = DeepLinkRouter.parse(rawRoute);
+    if (target == null || !mounted) return false;
+    switch (target.kind) {
+      case DeepLinkKind.product:
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ProductDetailScreen(
+              slug: target.value,
+              appState: widget.appState,
+              apiClient: widget.apiClient,
+            ),
+          ),
+        );
+        return true;
+      case DeepLinkKind.search:
+        widget.appState.setSearchQuery(target.value);
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => SearchScreen(
+              appState: widget.appState,
+              apiClient: widget.apiClient,
+            ),
+          ),
+        );
+        return true;
+      case DeepLinkKind.order:
+        if (widget.appState.session == null) {
+          widget.appState.setNavIndex(3);
+          return true;
+        }
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => OrderDetailScreen(
+              appState: widget.appState,
+              orderId: target.value,
+              apiClient: widget.apiClient,
+            ),
+          ),
+        );
+        return true;
+    }
   }
 
   @override

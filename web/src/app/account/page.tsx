@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ShieldCheck, ShieldAlert, LogOut, Smartphone, Layers, Package, Heart } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ShieldCheck, ShieldAlert, LogOut, Smartphone, Layers, Package, Heart, Trash2 } from "lucide-react";
 import { AuthShell, inputClassName } from "@/components/auth/AuthShell";
 import { AddressBookSection } from "@/components/account/AddressBookSection";
 import { Button } from "@/components/ui/Button";
@@ -11,12 +12,15 @@ import { useApp } from "@/context/AppContext";
 import { ApiClientError, extractErrorMessage, zyntroApi } from "@/lib/api";
 
 export default function AccountPage() {
+  const router = useRouter();
   const { t, user, setSession, clearSession } = useApp();
   const [phone, setPhone] = useState(user?.phone ?? "");
   const [code, setCode] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   useEffect(() => {
     zyntroApi
@@ -181,6 +185,77 @@ export default function AccountPage() {
           <LogOut className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.5} />
           <span>Sign out</span>
         </Button>
+
+        <div className="space-y-3 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-medium text-[var(--text-primary)]">{t.deleteAccountTitle}</p>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+                {t.deleteAccountDesc}
+              </p>
+            </div>
+            <Trash2 className="h-4 w-4 shrink-0 text-[var(--negative)]" strokeWidth={1.5} />
+          </div>
+
+          {!confirmDeleteOpen ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full border-red-500/30 text-[var(--negative)] hover:bg-red-500/10"
+              onClick={() => {
+                setErrorMsg(null);
+                setConfirmDeleteOpen(true);
+              }}
+            >
+              {t.deleteAccountBtn}
+            </Button>
+          ) : (
+            <div className="space-y-2.5 rounded-[10px] border border-red-500/25 bg-red-500/5 p-3">
+              <p className="text-xs font-medium text-[var(--text-primary)]">{t.deleteAccountConfirmTitle}</p>
+              <p className="text-xs text-[var(--text-secondary)]">{t.deleteAccountConfirmBody}</p>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="flex-1"
+                  disabled={deletingAccount}
+                  onClick={() => setConfirmDeleteOpen(false)}
+                >
+                  {t.deleteAccountCancelBtn}
+                </Button>
+                <Button
+                  type="button"
+                  className="flex-1 bg-[var(--negative)] text-white hover:opacity-90"
+                  disabled={deletingAccount}
+                  onClick={async () => {
+                    setErrorMsg(null);
+                    setDeletingAccount(true);
+                    try {
+                      await zyntroApi.deleteAccount();
+                      clearSession();
+                      router.push("/");
+                    } catch (err) {
+                      setErrorMsg(extractErrorMessage(err, t.deleteAccountError));
+                      setDeletingAccount(false);
+                    }
+                  }}
+                >
+                  {t.deleteAccountConfirmBtn}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center justify-center gap-4 pt-1 text-xs text-[var(--text-muted)]">
+          <Link href="/privacy" className="hover:text-[var(--text-primary)] transition-colors">
+            {t.privacyPolicy}
+          </Link>
+          <span>•</span>
+          <Link href="/terms" className="hover:text-[var(--text-primary)] transition-colors">
+            {t.termsOfService}
+          </Link>
+        </div>
       </div>
     </AuthShell>
   );
