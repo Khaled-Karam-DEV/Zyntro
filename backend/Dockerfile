@@ -7,7 +7,7 @@ RUN mvn -B -q dependency:go-offline
 
 COPY src ./src
 RUN mvn -B -q clean package -DskipTests \
-    && java -Djarmode=layertools -jar target/zyntro-api-*.jar extract --destination /workspace/extracted
+    && java -Djarmode=tools -jar target/zyntro-api-*.jar extract --layers --launcher --destination /workspace/extracted
 
 # Stage 2: Minimal non-root JRE 17 runtime image
 FROM eclipse-temurin:17-jre-alpine AS runtime

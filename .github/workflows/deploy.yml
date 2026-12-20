@@ -32,7 +32,12 @@ jobs:
 
       - name: Lowercase repository owner for GHCR
         id: meta
-        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zyntro-api" >> "$GITHUB_OUTPUT"
+        env:
+          RAW_REF: ${{ github.ref_name }}
+        run: |
+          SAFE_REF="$(printf '%s' "$RAW_REF" | tr '/' '-')"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zyntro-api" >> "$GITHUB_OUTPUT"
+          echo "safe_ref=${SAFE_REF}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -52,7 +57,7 @@ jobs:
           push: true
           tags: |
             ${{ steps.meta.outputs.image }}:${{ github.sha }}
-            ${{ steps.meta.outputs.image }}:${{ github.ref_name }}
+            ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.safe_ref }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

@@ -37,7 +37,7 @@ public class ZyntroMetrics {
         increment(
                 "zyntro_payments_webhook_total",
                 "provider", boundTag(provider, WEBHOOK_PROVIDERS, "other"),
-                "outcome", boundTag(webhookNormalized(outcome), WEBHOOK_OUTCOMES, "error")
+                "outcome", boundTag(outcome, WEBHOOK_OUTCOMES, "error")
         );
     }
 
@@ -73,9 +73,5 @@ public class ZyntroMetrics {
         }
         String normalized = raw.trim().toLowerCase(Locale.ROOT);
         return allowed.contains(normalized) ? normalized : fallback;
-    }
-
-    private String webhookNormalized(String raw) {
-        return raw == null ? null : raw.trim().toLowerCase(Locale.ROOT);
     }
 }

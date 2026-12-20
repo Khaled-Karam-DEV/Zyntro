@@ -15,6 +15,8 @@ services:
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      # Copy infra/monitoring/prometheus/scrape_token.example -> scrape_token before `docker compose up`
+      # so Docker does not auto-create an empty directory at this bind-mount target.
       - ./monitoring/prometheus/scrape_token:/etc/prometheus/scrape_token:ro
       - zyntro_prometheus_data:/prometheus
 

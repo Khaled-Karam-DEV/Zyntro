@@ -28,8 +28,10 @@ import com.zyntro.api.payment.repository.PaymentTransactionRepository;
 import com.zyntro.api.payment.repository.PaymentWebhookEventRepository;
 import com.zyntro.api.user.domain.User;
 import com.zyntro.api.user.repository.UserRepository;
+import com.zyntro.api.observability.ZyntroMetrics;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -65,6 +67,12 @@ public class PaymentWebhookService {
     private final SkuLockService skuLockService;
     private final UserRepository userRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private ZyntroMetrics zyntroMetrics;
+
+    @Autowired(required = false)
+    void setZyntroMetrics(ZyntroMetrics zyntroMetrics) {
+        this.zyntroMetrics = zyntroMetrics;
+    }
 
     @Transactional
     public WebhookAckDto processWebhook(
@@ -76,11 +84,22 @@ public class PaymentWebhookService {
     ) {
         webhookRateLimiter.checkAndConsume(clientIp);
         PaymentGatewayProvider provider = gatewayRegistry.requireProvider(providerParam);
-        VerifiedWebhookEvent event = provider.verifyAndParseWebhook(rawBody, headers, queryParams);
+        VerifiedWebhookEvent event;
+        try {
+            event = provider.verifyAndParseWebhook(rawBody, headers, queryParams);
+        } catch (AppException ex) {
+            if (zyntroMetrics != null && "INVALID_WEBHOOK_SIGNATURE".equals(ex.getErrorCode())) {
+                zyntroMetrics.recordPaymentWebhook(providerParam, "invalid_signature");
+            }
+            throw ex;
+        }
         String providerName = provider.providerCode().name();
         String payloadHash = sha256Hex(rawBody == null ? "" : rawBody);
 
         if (webhookEventRepository.existsByProviderAndProviderEventId(providerName, event.eventId())) {
+            if (zyntroMetrics != null) {
+                zyntroMetrics.recordPaymentWebhook(providerName, "duplicate");
+            }
             return new WebhookAckDto(true, "DUPLICATE_IGNORED");
         }
 
@@ -110,10 +129,16 @@ public class PaymentWebhookService {
             saveWebhookEvent(providerName, event.eventId(), order.getId(), txn.getId(),
                     event.eventType(), true, event.success() ? "PROCESSED" : "RECORDED_FAILURE", payloadHash);
         } catch (DataIntegrityViolationException ex) {
+            if (zyntroMetrics != null) {
+                zyntroMetrics.recordPaymentWebhook(providerName, "duplicate");
+            }
             return new WebhookAckDto(true, "DUPLICATE_IGNORED");
         }
 
         outcome = applyWebhookStateTransition(provider, order, txn, event);
+        if (zyntroMetrics != null) {
+            zyntroMetrics.recordPaymentWebhook(providerName, "processed");
+        }
         return new WebhookAckDto(true, outcome);
     }
 

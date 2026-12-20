@@ -19,7 +19,7 @@ import software.amazon.awssdk.services.s3.model.HeadBucketRequest;
 import javax.sql.DataSource;
 import java.lang.management.ManagementFactory;
 import java.sql.Connection;
-import java.sql.PreparedStatement;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -100,9 +100,9 @@ public class AdminSystemHealthService {
         if (criticalDown) {
             return STATUS_DOWN;
         }
-        boolean optionalIssue = !STATUS_UP.equals(components.get("typesense").status())
-                || !STATUS_UP.equals(components.get("mediaStorage").status());
-        return optionalIssue ? STATUS_DEGRADED : STATUS_UP;
+        boolean anyNotUp = components.values().stream()
+                .anyMatch(c -> !STATUS_UP.equals(c.status()));
+        return anyNotUp ? STATUS_DEGRADED : STATUS_UP;
     }
 
     private ComponentHealthDto checkPostgres() {
@@ -111,10 +111,9 @@ public class AdminSystemHealthService {
             return new ComponentHealthDto(STATUS_DISABLED, 0L);
         }
         long start = System.nanoTime();
-        try (Connection conn = dataSource.getConnection();
-             PreparedStatement stmt = conn.prepareStatement("SELECT 1")) {
-            stmt.execute();
-            return new ComponentHealthDto(STATUS_UP, elapsedMs(start));
+        try (Connection conn = dataSource.getConnection()) {
+            boolean valid = conn.isValid(2);
+            return new ComponentHealthDto(valid ? STATUS_UP : STATUS_DOWN, elapsedMs(start));
         } catch (Exception ex) {
             return new ComponentHealthDto(STATUS_DOWN, elapsedMs(start));
         }
@@ -172,7 +171,12 @@ public class AdminSystemHealthService {
         }
         long start = System.nanoTime();
         try {
-            s3Client.headBucket(HeadBucketRequest.builder().bucket(props.bucket()).build());
+            s3Client.headBucket(HeadBucketRequest.builder()
+                    .bucket(props.bucket())
+                    .overrideConfiguration(c -> c
+                            .apiCallAttemptTimeout(Duration.ofSeconds(2))
+                            .apiCallTimeout(Duration.ofSeconds(2)))
+                    .build());
             return new ComponentHealthDto(STATUS_UP, elapsedMs(start));
         } catch (Exception ex) {
             return new ComponentHealthDto(STATUS_DOWN, elapsedMs(start));

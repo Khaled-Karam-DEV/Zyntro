@@ -36,7 +36,9 @@ import com.zyntro.api.user.domain.Address;
 import com.zyntro.api.user.domain.User;
 import com.zyntro.api.user.repository.AddressRepository;
 import com.zyntro.api.user.repository.UserRepository;
+import com.zyntro.api.observability.ZyntroMetrics;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -76,6 +78,12 @@ public class OrderCheckoutService {
     private final InstallmentCalculatorService installmentCalculatorService;
     private final PaymentSessionService paymentSessionService;
     private final ApplicationEventPublisher eventPublisher;
+    private ZyntroMetrics zyntroMetrics;
+
+    @Autowired(required = false)
+    void setZyntroMetrics(ZyntroMetrics zyntroMetrics) {
+        this.zyntroMetrics = zyntroMetrics;
+    }
 
     @Transactional
     public CheckoutResult checkoutCod(
@@ -200,6 +208,9 @@ public class OrderCheckoutService {
             BigDecimal serverGrandTotal = scaleMoney(hydrated.cartDto().grandTotal());
             BigDecimal expectedTotal = scaleMoney(request.expectedGrandTotal());
             if (serverGrandTotal.compareTo(expectedTotal) != 0) {
+                if (zyntroMetrics != null) {
+                    zyntroMetrics.recordOrderCheckout(request.paymentMethod().name(), "price_changed");
+                }
                 throw new AppException(
                         "CART_PRICE_CHANGED",
                         arabic
@@ -241,6 +252,9 @@ public class OrderCheckoutService {
                         ? skuInventoryRepository.decrementAvailableQty(line.dto().sku(), line.dto().quantity())
                         : skuInventoryRepository.reserveQty(line.dto().sku(), line.dto().quantity());
                 if (changed == 0) {
+                    if (zyntroMetrics != null) {
+                        zyntroMetrics.recordOrderCheckout(request.paymentMethod().name(), "out_of_stock");
+                    }
                     throw new AppException(
                             "INSUFFICIENT_STOCK",
                             arabic
@@ -386,6 +400,9 @@ public class OrderCheckoutService {
                 eventPublisher.publishEvent(new OrderCartClearEvent(userId, savedOrder.getOrderNumber()));
             }
 
+            if (zyntroMetrics != null) {
+                zyntroMetrics.recordOrderCheckout(request.paymentMethod().name(), "success");
+            }
             return new CheckoutResult(
                     OrderDetailDto.from(savedOrder, savedItems, List.of(initialHistory), session, arabic),
                     false

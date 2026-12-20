@@ -119,6 +119,12 @@ export function SystemHealthStrip({ refreshKey }: { refreshKey: number }) {
         )}
       </div>
 
+      {failed && health && (
+        <p className="rounded-[10px] bg-[var(--bg-raised)] px-3 py-2 text-xs font-medium text-[var(--negative)]">
+          {t.adminSystemHealthUnavailable}
+        </p>
+      )}
+
       {loading && !health ? (
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
           {COMPONENT_ORDER.map((key) => (

@@ -27,8 +27,10 @@ import com.zyntro.api.search.typesense.TypesenseModels.MultiSearchResponse;
 import com.zyntro.api.search.typesense.TypesenseModels.SearchResult;
 import com.zyntro.api.search.typesense.TypesenseProductSchema;
 import com.zyntro.api.search.util.SearchTextNormalizer;
+import com.zyntro.api.observability.ZyntroMetrics;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.MultiValueMap;
 
@@ -61,6 +63,12 @@ public class SearchQueryService {
     private final SearchCriteriaSupport criteriaSupport;
     private final ProductIndexMapper productIndexMapper;
     private final MongoFallbackSearchService mongoFallbackSearchService;
+    private ZyntroMetrics zyntroMetrics;
+
+    @Autowired(required = false)
+    void setZyntroMetrics(ZyntroMetrics zyntroMetrics) {
+        this.zyntroMetrics = zyntroMetrics;
+    }
 
     public SearchResponseDto search(
             String rawQuery,
@@ -102,13 +110,23 @@ public class SearchQueryService {
         }
 
         if (!searchProperties.isConfigured()) {
+            if (zyntroMetrics != null) {
+                zyntroMetrics.recordSearchQuery("mongo_fallback");
+            }
             return mongoFallbackSearchService.search(req, startNanos);
         }
 
         try {
-            return executeTypesenseSearch(req, startNanos);
+            SearchResponseDto result = executeTypesenseSearch(req, startNanos);
+            if (zyntroMetrics != null) {
+                zyntroMetrics.recordSearchQuery("typesense");
+            }
+            return result;
         } catch (RuntimeException ex) {
             log.warn("Typesense search failed, falling back to MongoDB: {}", ex.getMessage());
+            if (zyntroMetrics != null) {
+                zyntroMetrics.recordSearchQuery("mongo_fallback");
+            }
             return mongoFallbackSearchService.search(req, startNanos);
         }
     }
