@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Button } from "@/components/ui/Button";
+import { useApp } from "@/context/AppContext";
 
 interface AdminPaginationProps {
   page: number;
@@ -10,6 +11,7 @@ interface AdminPaginationProps {
 }
 
 export function AdminPagination({ page, totalPages, onPageChange }: AdminPaginationProps) {
+  const { t } = useApp();
   if (totalPages <= 1) return null;
   return (
     <div className="flex items-center justify-between pt-2 text-xs">
@@ -19,10 +21,10 @@ export function AdminPagination({ page, totalPages, onPageChange }: AdminPaginat
         disabled={page <= 0}
         onClick={() => onPageChange(Math.max(0, page - 1))}
       >
-        Previous
+        {t.previousPage}
       </Button>
       <span className="font-mono-tabular text-[var(--text-muted)]">
-        Page {page + 1} / {totalPages}
+        {t.pageLabel} <bdi dir="ltr">{page + 1} / {totalPages}</bdi>
       </span>
       <Button
         size="sm"
@@ -30,7 +32,7 @@ export function AdminPagination({ page, totalPages, onPageChange }: AdminPaginat
         disabled={page + 1 >= totalPages}
         onClick={() => onPageChange(Math.min(totalPages - 1, page + 1))}
       >
-        Next
+        {t.nextPage}
       </Button>
     </div>
   );

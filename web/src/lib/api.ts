@@ -1238,7 +1238,7 @@ async function tryRefreshSession(): Promise<AuthPayload | null> {
 
 const homepageCache = new Map<string, { expiresAt: number; promise: Promise<ApiEnvelope<HomepageData>> }>();
 
-async function request<T>(
+export async function request<T>(
   path: string,
   options: RequestInit & { token?: string; authModeCookie?: boolean; skipAuthRetry?: boolean } = {},
   _retried = false

@@ -182,13 +182,13 @@ export function CategoriesManager({ categories, templates, onChanged, onFeedback
         </div>
 
         <div className="overflow-x-auto rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="border-b border-[var(--border-hairline)] bg-[var(--bg-raised)] text-[var(--text-muted)]">
               <tr>
                 <th className="px-3 py-2.5 font-medium">Category</th>
                 <th className="px-3 py-2.5 font-medium">Spec Template</th>
                 <th className="px-3 py-2.5 font-medium">Status</th>
-                <th className="px-3 py-2.5 font-medium text-right">Actions</th>
+                <th className="px-3 py-2.5 font-medium text-end">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-hairline)]">

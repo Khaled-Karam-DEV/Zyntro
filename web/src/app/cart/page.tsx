@@ -12,7 +12,7 @@ import { useDelivery } from "@/context/DeliveryContext";
 import { formatPrice, sanitizeImageSrc } from "@/lib/format";
 
 export default function CartPage() {
-  const { t, locale } = useApp();
+  const { t } = useApp();
   const { selectedLabel, openPicker } = useDelivery();
   const { cart, loading, mutating, error, refreshCart, updateQuantity, removeItem, clearCart, applyCoupon, removeCoupon } = useCart();
   const [promoInput, setPromoInput] = useState("");
@@ -31,7 +31,7 @@ export default function CartPage() {
     if (res.ok) {
       setPromoInput("");
     } else {
-      setPromoError(res.error ?? "Invalid promo code.");
+      setPromoError(res.error ?? t.invalidPromoCodeError);
     }
   };
 
@@ -45,8 +45,8 @@ export default function CartPage() {
           <div>
             <h1 className="text-2xl font-bold tracking-tight">{t.cartTitle}</h1>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">
-              <span className="font-mono-tabular" dir="ltr">{cart?.totalQuantity ?? 0}</span>{" "}
-              {locale === "ar" ? "منتجات" : "item(s)"}
+              <bdi className="font-mono-tabular" dir="ltr">{cart?.totalQuantity ?? 0}</bdi>{" "}
+              {t.itemCountLabel}
             </p>
           </div>
           {items.length > 0 && (
@@ -128,8 +128,8 @@ export default function CartPage() {
                       {item.variantLabel && (
                         <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{item.variantLabel}</p>
                       )}
-                      <p className="mt-1 text-[11px] text-[var(--text-muted)]" dir="ltr">
-                        SKU: {item.sku}
+                      <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                        <bdi dir="ltr">{t.skuLabel}: {item.sku}</bdi>
                       </p>
                       {item.sellerName && (
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -146,7 +146,7 @@ export default function CartPage() {
                       {!item.available && (
                         <p className="mt-1 text-xs font-medium text-[var(--negative)]">
                           {item.inStock
-                            ? `${locale === "ar" ? "المتاح:" : "Available:"} ${item.availableQty}`
+                            ? `${t.availableQtyLabel}: ${item.availableQty}`
                             : t.outOfStock}
                         </p>
                       )}
@@ -168,7 +168,7 @@ export default function CartPage() {
                             type="button"
                             disabled={mutating || item.quantity <= 1}
                             onClick={() => void updateQuantity(item.sku, item.quantity - 1)}
-                            aria-label="Decrease quantity"
+                            aria-label={t.decreaseQtyAria}
                             className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--text-primary)] hover:bg-[var(--bg-surface)] disabled:opacity-40 cursor-pointer"
                           >
                             <Minus className="h-3.5 w-3.5" />
@@ -180,7 +180,7 @@ export default function CartPage() {
                             type="button"
                             disabled={mutating || item.quantity >= Math.min(10, item.availableQty)}
                             onClick={() => void updateQuantity(item.sku, item.quantity + 1)}
-                            aria-label="Increase quantity"
+                            aria-label={t.increaseQtyAria}
                             className="flex h-7 w-7 items-center justify-center rounded-[8px] text-[var(--text-primary)] hover:bg-[var(--bg-surface)] disabled:opacity-40 cursor-pointer"
                           >
                             <Plus className="h-3.5 w-3.5" />

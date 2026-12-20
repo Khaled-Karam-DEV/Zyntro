@@ -161,11 +161,11 @@ export default function AccountPage() {
 
         <AddressBookSection />
 
-        {(user.role === "CATALOG_MANAGER" || user.role === "SUPER_ADMIN") && (
-          <Link href="/admin/catalog" className="block">
+        {(user.role === "SUPPORT" || user.role === "CATALOG_MANAGER" || user.role === "SUPER_ADMIN") && (
+          <Link href="/admin" className="block">
             <Button variant="secondary" className="w-full">
               <Layers className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.5} />
-              <span>Catalog studio</span>
+              <span>{t.adminPortalTitle}</span>
             </Button>
           </Link>
         )}

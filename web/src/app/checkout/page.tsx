@@ -142,7 +142,7 @@ export default function CheckoutPage() {
           <div className="rounded-[16px] bg-[var(--bg-surface)] p-8">
             <h1 className="text-xl font-bold">{t.checkoutTitle}</h1>
             <p className="mt-2 text-sm text-[var(--text-secondary)]">
-              {locale === "ar" ? "سجّل الدخول لإتمام طلبك." : "Please sign in to complete your order."}
+              {t.signInToCheckoutPrompt}
             </p>
             <Link href="/login" className="mt-6 block">
               <Button className="w-full" size="lg">{t.loginRegister}</Button>
@@ -162,11 +162,11 @@ export default function CheckoutPage() {
     setPriceChangedBanner(null);
 
     if (fulfillmentType === "HOME_DELIVERY" && !selectedAddressId) {
-      setError(locale === "ar" ? "يرجى اختيار أو إضافة عنوان للتوصيل." : "Please select or add a delivery address.");
+      setError(t.selectAddressError);
       return;
     }
     if (fulfillmentType === "STORE_PICKUP" && !selectedBranchId) {
-      setError(locale === "ar" ? "يرجى اختيار فرع للاستلام." : "Please select a store pickup branch.");
+      setError(t.selectBranchError);
       return;
     }
     if (paymentMethod === "INSTALLMENT" && !selectedPlanCode) {
@@ -210,7 +210,7 @@ export default function CheckoutPage() {
           pickupBranchId: fulfillmentType === "STORE_PICKUP" ? selectedBranchId : null,
         });
       } else {
-        setError(extractErrorMessage(err, "Unable to place order."));
+        setError(extractErrorMessage(err, t.unableToPlaceOrderError));
       }
     } finally {
       setPlacing(false);
@@ -323,7 +323,7 @@ export default function CheckoutPage() {
                               <p className="text-xs text-[var(--text-secondary)]">
                                 {addr.governorate}{addr.area ? `, ${addr.area}` : ""} — {addr.streetAddress}
                               </p>
-                              <p className="text-xs text-[var(--text-muted)]" dir="ltr">{addr.phone}</p>
+                              <p className="text-xs text-[var(--text-muted)]"><bdi dir="ltr">{addr.phone}</bdi></p>
                             </div>
                             {selected && <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--accent)]" />}
                           </button>
@@ -469,11 +469,11 @@ export default function CheckoutPage() {
                             >
                               <div className="min-w-0">
                                 <p className="font-bold truncate">{plan.providerName}</p>
-                                <p className="font-mono-tabular text-[11px] text-[var(--text-muted)]" dir="ltr">
-                                  {plan.tenureMonths}m ·{" "}
+                                <p className="font-mono-tabular text-[11px] text-[var(--text-muted)]">
+                                  <bdi dir="ltr">{plan.tenureMonths}{t.installmentTenureSuffix}</bdi> ·{" "}
                                   {plan.zeroInterest
                                     ? t.installmentZeroBadge
-                                    : `${formatNumber(plan.annualInterestRate, 1)}% APR`}
+                                    : <bdi dir="ltr">{`${formatNumber(plan.annualInterestRate, 1)}% APR`}</bdi>}
                                 </p>
                               </div>
                               <span className="font-mono-tabular shrink-0 font-bold text-[var(--accent)]" dir="ltr">
