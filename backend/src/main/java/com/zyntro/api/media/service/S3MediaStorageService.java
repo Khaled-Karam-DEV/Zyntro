@@ -2,11 +2,14 @@ package com.zyntro.api.media.service;
 
 import com.zyntro.api.common.exception.AppException;
 import com.zyntro.api.media.config.MediaProperties;
+import com.zyntro.api.media.dto.MediaUploadResponse;
 import com.zyntro.api.media.dto.PresignUploadRequest;
 import com.zyntro.api.media.dto.PresignUploadResponse;
 import com.zyntro.api.media.dto.StoredMediaObject;
-import lombok.RequiredArgsConstructor;
+import com.zyntro.api.observability.ZyntroMetrics;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.core.sync.RequestBody;
@@ -50,7 +53,6 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class S3MediaStorageService implements MediaStorageService {
 
     private static final Pattern SAFE_PRODUCT_KEY =
@@ -67,7 +69,28 @@ public class S3MediaStorageService implements MediaStorageService {
     private final S3Client s3Client;
     private final S3Presigner s3Presigner;
     private final MediaProperties props;
+    private final ImageSanitizationService imageSanitizationService;
+    private final ObjectProvider<ZyntroMetrics> metricsProvider;
     private final Clock clock = Clock.systemUTC();
+
+    @Autowired
+    public S3MediaStorageService(
+            S3Client s3Client,
+            S3Presigner s3Presigner,
+            MediaProperties props,
+            ImageSanitizationService imageSanitizationService,
+            ObjectProvider<ZyntroMetrics> metricsProvider
+    ) {
+        this.s3Client = s3Client;
+        this.s3Presigner = s3Presigner;
+        this.props = props;
+        this.imageSanitizationService = imageSanitizationService;
+        this.metricsProvider = metricsProvider;
+    }
+
+    public S3MediaStorageService(S3Client s3Client, S3Presigner s3Presigner, MediaProperties props) {
+        this(s3Client, s3Presigner, props, new ImageSanitizationService(), null);
+    }
 
     @Override
     public boolean ensureBucketReady() {
@@ -144,6 +167,55 @@ public class S3MediaStorageService implements MediaStorageService {
     }
 
     @Override
+    public MediaUploadResponse uploadSanitizedImage(byte[] rawBytes) {
+        ZyntroMetrics metrics = metricsProvider != null ? metricsProvider.getIfAvailable() : null;
+        try {
+            ImageSanitizationService.SanitizedImage sanitized =
+                    imageSanitizationService.sanitize(rawBytes, props.maxFileSizeBytes(), allowedContentTypeSet());
+            String ext = EXTENSION_BY_MIME.getOrDefault(sanitized.contentType(), "png");
+            Instant now = clock.instant();
+            String objectKey = "products/uploads/" + YEAR_MONTH.format(now) + "/" + UUID.randomUUID() + "." + ext;
+
+            s3Client.putObject(
+                    PutObjectRequest.builder()
+                            .bucket(props.bucket())
+                            .key(objectKey)
+                            .contentType(sanitized.contentType())
+                            .contentLength((long) sanitized.bytes().length)
+                            .cacheControl("public, max-age=31536000, immutable")
+                            .build(),
+                    RequestBody.fromBytes(sanitized.bytes())
+            );
+            if (metrics != null) {
+                metrics.recordMediaUpload("proxy", "success");
+            }
+            return new MediaUploadResponse(
+                    objectKey,
+                    buildPublicUrl(objectKey),
+                    sanitized.contentType(),
+                    sanitized.bytes().length,
+                    sanitized.width(),
+                    sanitized.height(),
+                    sanitized.exifStripped()
+            );
+        } catch (AppException ex) {
+            if (metrics != null) {
+                metrics.recordMediaUpload("proxy", "rejected");
+            }
+            throw ex;
+        } catch (RuntimeException ex) {
+            if (metrics != null) {
+                metrics.recordMediaUpload("proxy", "error");
+            }
+            throw new AppException(
+                    "MEDIA_STORAGE_UNAVAILABLE",
+                    "Could not upload media object to storage.",
+                    HttpStatus.SERVICE_UNAVAILABLE
+            );
+        }
+    }
+
+    @Override
     public void verifyUploadedObject(String rawObjectKey) {
         String objectKey = normalizeAndValidateKey(rawObjectKey);
         HeadObjectResponse head;
@@ -181,6 +253,7 @@ public class S3MediaStorageService implements MediaStorageService {
 
         long length = head.contentLength() == null ? 0L : head.contentLength();
         if (length <= 0 || length > props.maxFileSizeBytes()) {
+            deleteObjectQuietly(objectKey);
             throw new AppException(
                     "MEDIA_TOO_LARGE",
                     "Uploaded media '" + objectKey + "' exceeds maximum allowed size.",
@@ -189,6 +262,7 @@ public class S3MediaStorageService implements MediaStorageService {
         }
         String storedType = normalizeContentType(head.contentType());
         if (!allowedContentTypeSet().contains(storedType)) {
+            deleteObjectQuietly(objectKey);
             throw new AppException(
                     "INVALID_MEDIA_TYPE",
                     "Uploaded media '" + objectKey + "' has unsupported content type '" + storedType + "'.",
@@ -201,7 +275,7 @@ public class S3MediaStorageService implements MediaStorageService {
             headerBytes = s3Client.getObjectAsBytes(GetObjectRequest.builder()
                     .bucket(props.bucket())
                     .key(objectKey)
-                    .range("bytes=0-15")
+                    .range("bytes=0-31")
                     .build()).asByteArray();
         } catch (NoSuchKeyException ex) {
             throw new AppException(
@@ -230,35 +304,14 @@ public class S3MediaStorageService implements MediaStorageService {
             );
         }
 
-        if (!matchesDeclaredImageMagicBytes(storedType, headerBytes)) {
+        if (!imageSanitizationService.matchesDeclaredMagicBytes(storedType, headerBytes)) {
+            deleteObjectQuietly(objectKey);
             throw new AppException(
                     "INVALID_MEDIA_TYPE",
                     "Uploaded media '" + objectKey + "' binary signature does not match '" + storedType + "'.",
                     HttpStatus.BAD_REQUEST
             );
         }
-    }
-
-    private boolean matchesDeclaredImageMagicBytes(String contentType, byte[] b) {
-        if (b == null) {
-            return false;
-        }
-        return switch (contentType) {
-            case "image/jpeg" -> b.length >= 3
-                    && (b[0] & 0xFF) == 0xFF
-                    && (b[1] & 0xFF) == 0xD8
-                    && (b[2] & 0xFF) == 0xFF;
-            case "image/png" -> b.length >= 8
-                    && (b[0] & 0xFF) == 0x89
-                    && b[1] == 'P' && b[2] == 'N' && b[3] == 'G'
-                    && b[4] == 0x0D && b[5] == 0x0A && b[6] == 0x1A && b[7] == 0x0A;
-            case "image/webp" -> b.length >= 12
-                    && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
-                    && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P';
-            case "image/avif" -> b.length >= 12
-                    && b[4] == 'f' && b[5] == 't' && b[6] == 'y' && b[7] == 'p';
-            default -> false;
-        };
     }
 
     @Override
@@ -279,6 +332,9 @@ public class S3MediaStorageService implements MediaStorageService {
     public String buildPublicUrl(String rawObjectKey) {
         String objectKey = normalizeAndValidateKey(rawObjectKey);
         String base = props.publicBaseUrl().replaceAll("/+$", "");
+        if (Boolean.FALSE.equals(props.includeBucketInPublicUrl())) {
+            return base + "/" + objectKey;
+        }
         return base + "/" + props.bucket() + "/" + objectKey;
     }
 

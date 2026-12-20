@@ -1,0 +1,135 @@
+{
+  "id": null,
+  "uid": "zyntro-api-overview",
+  "title": "ZYNTRO API Overview",
+  "tags": ["zyntro", "spring-boot", "production"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "API Availability",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "zyntro-prometheus" },
+      "targets": [{ "expr": "up{job=\"zyntro-api\"}", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+          ],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Request Rate (RPS)",
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "zyntro-prometheus" },
+      "targets": [{ "expr": "sum(rate(http_server_requests_seconds_count{job=\"zyntro-api\"}[5m]))", "refId": "A" }],
+      "fieldConfig": { "defaults": { "unit": "reqps", "decimals": 2 } }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "HTTP 5xx Ratio",
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "zyntro-prometheus" },
+      "targets": [
+        {
+          "expr": "(sum(rate(http_server_requests_seconds_count{job=\"zyntro-api\",status=~\"5..\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job=\"zyntro-api\"}[5m])), 0.001)) * 100",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 0.5 }, { "color": "red", "value": 2 }] }
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "JVM Heap Used %",
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "zyntro-prometheus" },
+      "targets": [
+        {
+          "expr": "(sum(jvm_memory_used_bytes{job=\"zyntro-api\",area=\"heap\"}) / clamp_min(sum(jvm_memory_max_bytes{job=\"zyntro-api\",area=\"heap\"}), 1)) * 100",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 75 }, { "color": "red", "value": 90 }] }
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "HTTP Latency p95 / p99",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "zyntro-prometheus" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job=\"zyntro-api\"}[5m])))",
+          "legendFormat": "p95",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(http_server_requests_seconds_bucket{job=\"zyntro-api\"}[5m])))",
+          "legendFormat": "p99",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "HikariCP PostgreSQL Pool",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "zyntro-prometheus" },
+      "targets": [
+        { "expr": "hikaricp_connections_active{job=\"zyntro-api\"}", "legendFormat": "active", "refId": "A" },
+        { "expr": "hikaricp_connections_idle{job=\"zyntro-api\"}", "legendFormat": "idle", "refId": "B" },
+        { "expr": "hikaricp_connections_pending{job=\"zyntro-api\"}", "legendFormat": "pending", "refId": "C" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short" } }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Checkout & Webhook Counters (rate/min)",
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "zyntro-prometheus" },
+      "targets": [
+        { "expr": "sum by (outcome) (rate(zyntro_orders_checkout_total{job=\"zyntro-api\"}[5m])) * 60", "legendFormat": "checkout {{outcome}}", "refId": "A" },
+        { "expr": "sum by (outcome) (rate(zyntro_payments_webhook_total{job=\"zyntro-api\"}[5m])) * 60", "legendFormat": "webhook {{outcome}}", "refId": "B" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops" } }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Search Engine & Media Uploads (rate/min)",
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "zyntro-prometheus" },
+      "targets": [
+        { "expr": "sum by (engine) (rate(zyntro_search_queries_total{job=\"zyntro-api\"}[5m])) * 60", "legendFormat": "search {{engine}}", "refId": "A" },
+        { "expr": "sum by (mode, outcome) (rate(zyntro_media_uploads_total{job=\"zyntro-api\"}[5m])) * 60", "legendFormat": "media {{mode}}/{{outcome}}", "refId": "B" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops" } }
+    }
+  ]
+}

@@ -248,40 +248,22 @@ export function ProductsManager({ categories, brands, templates, onFeedback }: P
     setUploading(true);
     onFeedback(null, null);
     try {
-      const presignRes = await zyntroApi.adminPresignMediaUpload({
-        filename: file.name,
-        contentType: file.type,
-        fileSizeBytes: file.size,
-      });
-      const presign = presignRes.data;
-      if (!presign) throw new Error("Missing presign response.");
-      if (!/^https?:\/\//i.test(presign.uploadUrl)) {
-        throw new Error("Invalid presigned upload URL scheme.");
-      }
-
-      const putResp = await fetch(presign.uploadUrl, {
-        method: "PUT",
-        credentials: "omit",
-        signal: AbortSignal.timeout(30000),
-        headers: presign.requiredHeaders,
-        body: file,
-      });
-      if (!putResp.ok) {
-        throw new Error(`MinIO upload failed (HTTP ${putResp.status}).`);
-      }
+      const uploadRes = await zyntroApi.adminUploadMedia(file);
+      const uploaded = uploadRes.data;
+      if (!uploaded) throw new Error("Missing media upload response.");
 
       setGallery((prev) => [
         ...prev,
         {
-          objectKey: presign.objectKey,
-          url: presign.publicUrl,
+          objectKey: uploaded.objectKey,
+          url: uploaded.publicUrl,
           altEn: nameEn || file.name,
           altAr: nameAr || file.name,
           sortOrder: prev.length,
           primary: prev.length === 0,
         },
       ]);
-      onFeedback(`Uploaded image to MinIO: ${presign.objectKey}`, null);
+      onFeedback(`Uploaded and sanitized image: ${uploaded.objectKey}`, null);
     } catch (err) {
       onFeedback(null, extractErrorMessage(err, "MinIO upload failed."));
     } finally {

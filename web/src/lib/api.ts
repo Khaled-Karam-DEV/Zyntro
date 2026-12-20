@@ -8,6 +8,16 @@ export interface ApiEnvelope<T> {
   timestamp: string;
 }
 
+export interface MediaUploadResponse {
+  objectKey: string;
+  publicUrl: string;
+  contentType: string;
+  fileSizeBytes: number;
+  width: number;
+  height: number;
+  exifStripped: boolean;
+}
+
 export interface UserSummary {
   id: string;
   email: string;
@@ -1251,12 +1261,13 @@ export async function request<T>(
     (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
       ? AbortSignal.timeout(10000)
       : undefined);
+  const isFormData = typeof FormData !== "undefined" && rest.body instanceof FormData;
   const response = await fetch(`${API_BASE}${path}`, {
     ...rest,
     signal,
     credentials: "include",
     headers: {
-      ...(rest.body ? { "Content-Type": "application/json" } : {}),
+      ...(rest.body && !isFormData ? { "Content-Type": "application/json" } : {}),
       ...(isMutating ? { "X-Requested-With": "XMLHttpRequest" } : {}),
       ...(authModeCookie ? { "X-Auth-Mode": "cookie" } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -1619,6 +1630,21 @@ export const zyntroApi = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+
+  adminUploadMedia: (file: File, options?: { signal?: AbortSignal }) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    const signal =
+      options?.signal ??
+      (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+        ? AbortSignal.timeout(30000)
+        : undefined);
+    return request<MediaUploadResponse>("/api/v1/admin/media/upload", {
+      method: "POST",
+      body: formData,
+      signal,
+    });
+  },
 
   adminListProducts: (params: {
     status?: ProductStatus;

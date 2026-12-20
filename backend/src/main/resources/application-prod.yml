@@ -1,0 +1,23 @@
+server:
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:NONE}
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+zyntro:
+  security:
+    jwt:
+      cookie-secure: true
+  catalog:
+    seed-enabled: ${ZYNTRO_CATALOG_SEED_ENABLED:false}
+  inventory:
+    bootstrap-enabled: ${ZYNTRO_INVENTORY_BOOTSTRAP_ENABLED:false}
+  payment:
+    sandbox-enabled: false
+    offers-bootstrap-enabled: ${ZYNTRO_SELLER_OFFERS_BOOTSTRAP_ENABLED:false}
+  media:
+    bootstrap-enabled: ${ZYNTRO_MEDIA_BOOTSTRAP_ENABLED:false}
+  search:
+    bootstrap-enabled: ${ZYNTRO_SEARCH_BOOTSTRAP_ENABLED:false}

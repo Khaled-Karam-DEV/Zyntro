@@ -9,6 +9,7 @@ import { AdminAnalyticsOverviewDto, adminApi } from "@/lib/adminApi";
 import { formatNumber, formatPrice } from "@/lib/format";
 import { adminCardClass, adminTableWrapClass, extractErrorMessage } from "@/components/admin/adminStyles";
 import { RevenueChart } from "@/components/admin/RevenueChart";
+import { SystemHealthStrip } from "@/components/admin/SystemHealthStrip";
 
 const DAY_OPTIONS = [7, 30, 60, 90] as const;
 
@@ -20,6 +21,7 @@ export default function AdminOverviewPage() {
   const [data, setData] = useState<AdminAnalyticsOverviewDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [healthRefreshKey, setHealthRefreshKey] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
   const seqRef = useRef(0);
 
@@ -124,7 +126,15 @@ export default function AdminOverviewPage() {
               </button>
             ))}
           </div>
-          <Button size="sm" variant="secondary" disabled={loading} onClick={() => void loadOverview(days)}>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={loading}
+            onClick={() => {
+              setHealthRefreshKey((k) => k + 1);
+              void loadOverview(days);
+            }}
+          >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>{t.adminRefreshBtn}</span>
           </Button>
@@ -236,6 +246,8 @@ export default function AdminOverviewPage() {
           </section>
         </>
       ) : null}
+
+      <SystemHealthStrip refreshKey={healthRefreshKey} />
     </div>
   );
 }

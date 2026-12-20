@@ -8,6 +8,10 @@ spring:
     default: dev
   config:
     import: optional:file:../.env[.properties]
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 6MB
 
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:zyntro}
@@ -46,10 +50,23 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
   endpoint:
     health:
       show-details: when_authorized
+      probes:
+        enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
 
 zyntro:
   app:
@@ -87,6 +104,7 @@ zyntro:
   security:
     jwt:
       secret: ${JWT_SECRET}
+      previous-secret: ${JWT_SECRET_PREVIOUS:}
       access-token-expiration-ms: 900000
       refresh-token-expiration-ms: 2592000000
       rotation-grace-window-seconds: 10
@@ -142,6 +160,7 @@ zyntro:
   media:
     endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
     public-base-url: ${MINIO_PUBLIC_BASE_URL:http://localhost:9000}
+    include-bucket-in-public-url: ${MINIO_INCLUDE_BUCKET_IN_PUBLIC_URL:true}
     region: ${MINIO_REGION:us-east-1}
     bucket: ${MINIO_BUCKET:zyntro-media}
     access-key: ${MINIO_USER:zyntro_minio}
@@ -158,6 +177,9 @@ zyntro:
     bootstrap-enabled: ${ZYNTRO_MEDIA_BOOTSTRAP_ENABLED:true}
     orphan-cleanup-enabled: ${ZYNTRO_MEDIA_ORPHAN_CLEANUP_ENABLED:true}
     orphan-cleanup-interval-ms: 3600000
+  observability:
+    prometheus-scrape-token: ${PROMETHEUS_SCRAPE_TOKEN:}
+    sentry-dsn: ${SENTRY_DSN:}
   search:
     enabled: ${ZYNTRO_SEARCH_ENABLED:true}
     base-url: ${TYPESENSE_BASE_URL:http://${TYPESENSE_HOST:localhost}:${TYPESENSE_PORT:8108}}

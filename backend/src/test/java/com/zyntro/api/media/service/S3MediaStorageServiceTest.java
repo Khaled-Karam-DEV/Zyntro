@@ -2,16 +2,20 @@ package com.zyntro.api.media.service;
 
 import com.zyntro.api.common.exception.AppException;
 import com.zyntro.api.media.config.MediaProperties;
+import com.zyntro.api.media.dto.MediaUploadResponse;
 import com.zyntro.api.media.dto.PresignUploadRequest;
 import com.zyntro.api.media.dto.PresignUploadResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.core.ResponseBytes;
+import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.HeadBucketRequest;
@@ -21,10 +25,14 @@ import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutBucketCorsRequest;
 import software.amazon.awssdk.services.s3.model.PutBucketPolicyRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.util.List;
 
@@ -137,5 +145,43 @@ class S3MediaStorageServiceTest {
                 AppException.class,
                 () -> service.verifyUploadedObject("products/uploads/2026/12/spoofed.png")
         ).getErrorCode());
+        verify(s3Client).deleteObject(any(DeleteObjectRequest.class));
+    }
+
+    @Test
+    void uploadSanitizedImageStoresImmutableCacheHeaderAndSupportsR2PublicUrls() throws Exception {
+        MediaProperties r2Props = new MediaProperties(
+                "https://r2.example.com",
+                "https://media.zyntro.com",
+                "auto",
+                "zyntro-media",
+                "key",
+                "secret",
+                300,
+                5_242_880L,
+                24,
+                List.of("image/jpeg", "image/png", "image/webp", "image/avif"),
+                List.of("https://zyntro.com"),
+                false,
+                false,
+                3_600_000L,
+                Boolean.FALSE
+        );
+        S3MediaStorageService r2Service = new S3MediaStorageService(s3Client, s3Presigner, r2Props);
+
+        BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        assertTrue(ImageIO.write(img, "png", baos));
+
+        MediaUploadResponse res = r2Service.uploadSanitizedImage(baos.toByteArray());
+        assertEquals("image/png", res.contentType());
+        assertEquals(16, res.width());
+        assertEquals(16, res.height());
+        assertTrue(res.exifStripped());
+        assertEquals("https://media.zyntro.com/" + res.objectKey(), res.publicUrl());
+
+        ArgumentCaptor<PutObjectRequest> putCaptor = ArgumentCaptor.forClass(PutObjectRequest.class);
+        verify(s3Client).putObject(putCaptor.capture(), any(RequestBody.class));
+        assertEquals("public, max-age=31536000, immutable", putCaptor.getValue().cacheControl());
     }
 }

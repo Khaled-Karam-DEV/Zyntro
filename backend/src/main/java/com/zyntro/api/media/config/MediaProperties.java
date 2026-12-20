@@ -1,6 +1,7 @@
 package com.zyntro.api.media.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
 import java.util.List;
 
@@ -19,8 +20,10 @@ public record MediaProperties(
         List<String> corsAllowedOrigins,
         boolean bootstrapEnabled,
         boolean orphanCleanupEnabled,
-        long orphanCleanupIntervalMs
+        long orphanCleanupIntervalMs,
+        Boolean includeBucketInPublicUrl
 ) {
+    @ConstructorBinding
     public MediaProperties {
         if (endpoint == null || endpoint.isBlank()) {
             endpoint = "http://localhost:9000";
@@ -52,5 +55,43 @@ public record MediaProperties(
         if (orphanCleanupIntervalMs <= 0) {
             orphanCleanupIntervalMs = 3_600_000L;
         }
+        if (includeBucketInPublicUrl == null) {
+            includeBucketInPublicUrl = Boolean.TRUE;
+        }
+    }
+
+    public MediaProperties(
+            String endpoint,
+            String publicBaseUrl,
+            String region,
+            String bucket,
+            String accessKey,
+            String secretKey,
+            long presignTtlSeconds,
+            long maxFileSizeBytes,
+            long orphanTtlHours,
+            List<String> allowedContentTypes,
+            List<String> corsAllowedOrigins,
+            boolean bootstrapEnabled,
+            boolean orphanCleanupEnabled,
+            long orphanCleanupIntervalMs
+    ) {
+        this(
+                endpoint,
+                publicBaseUrl,
+                region,
+                bucket,
+                accessKey,
+                secretKey,
+                presignTtlSeconds,
+                maxFileSizeBytes,
+                orphanTtlHours,
+                allowedContentTypes,
+                corsAllowedOrigins,
+                bootstrapEnabled,
+                orphanCleanupEnabled,
+                orphanCleanupIntervalMs,
+                Boolean.TRUE
+        );
     }
 }

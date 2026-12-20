@@ -3,8 +3,10 @@ package com.zyntro.api.auth.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zyntro.api.auth.security.JwtAuthenticationFilter;
 import com.zyntro.api.common.api.ApiResponse;
+import com.zyntro.api.observability.PrometheusScrapeAuthFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -31,6 +33,7 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final ObjectProvider<PrometheusScrapeAuthFilter> prometheusScrapeAuthFilterProvider;
     private final CorsProperties corsProperties;
     private final ObjectMapper objectMapper;
 
@@ -76,6 +79,8 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/v1/health",
                                 "/actuator/health",
+                                "/actuator/health/liveness",
+                                "/actuator/health/readiness",
                                 "/api/v1/auth/register",
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/refresh",
@@ -86,9 +91,16 @@ public class SecurityConfig {
                                 "/api/v1/auth/otp/login/send",
                                 "/api/v1/auth/otp/login/verify"
                         ).permitAll()
+                        .requestMatchers("/actuator/prometheus")
+                        .hasAnyRole("SUPER_ADMIN", "PROMETHEUS_SCRAPER")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+
+        PrometheusScrapeAuthFilter scrapeFilter = prometheusScrapeAuthFilterProvider.getIfAvailable();
+        if (scrapeFilter != null) {
+            http.addFilterBefore(scrapeFilter, JwtAuthenticationFilter.class);
+        }
 
         return http.build();
     }
@@ -109,9 +121,10 @@ public class SecurityConfig {
                 "X-Auth-Mode",
                 "X-Requested-With",
                 "Idempotency-Key",
-                "X-Guest-Cart-Token"
+                "X-Guest-Cart-Token",
+                "X-Request-Id"
         ));
-        config.setExposedHeaders(List.of("X-Guest-Cart-Token"));
+        config.setExposedHeaders(List.of("X-Guest-Cart-Token", "X-Request-Id"));
         config.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

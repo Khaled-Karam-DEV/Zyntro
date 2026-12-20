@@ -59,4 +59,32 @@ class JjwtServiceTest {
                 .extracting("errorCode", "status")
                 .containsExactly("INVALID_TOKEN", HttpStatus.UNAUTHORIZED);
     }
+
+    @Test
+    void dualKeyRotationAcceptsPreviousSecretAndSignsWithPrimary() {
+        String oldSecret = "zyntro-old-secret-key-must-also-be-at-least-256-bits-long-99999";
+        String unknownSecret = "zyntro-unknown-secret-key-must-be-at-least-256-bits-long-00000";
+
+        JjwtService oldService = new JjwtService(new JwtProperties(oldSecret, 900_000L, 2592000000L, 10, false));
+        UUID userId = UUID.randomUUID();
+        String oldToken = oldService.generateAccessToken(userId, Role.CATALOG_MANAGER).token();
+
+        JjwtService rotatedService = new JjwtService(new JwtProperties(TEST_SECRET, 900_000L, 2592000000L, 10, false, oldSecret));
+        ZyntroPrincipal parsedOld = rotatedService.parseAccessToken(oldToken);
+        assertThat(parsedOld.userId()).isEqualTo(userId);
+        assertThat(parsedOld.role()).isEqualTo(Role.CATALOG_MANAGER);
+
+        // New tokens are signed with the primary TEST_SECRET (verifiable without previousSecret).
+        String newToken = rotatedService.generateAccessToken(userId, Role.SUPER_ADMIN).token();
+        JjwtService primaryOnlyService = serviceWithExpiration(900_000L);
+        assertThat(primaryOnlyService.parseAccessToken(newToken).role()).isEqualTo(Role.SUPER_ADMIN);
+
+        // Tokens from an unrelated secret still fail closed.
+        JjwtService unknownService = new JjwtService(new JwtProperties(unknownSecret, 900_000L, 2592000000L, 10, false));
+        String badToken = unknownService.generateAccessToken(userId, Role.CUSTOMER).token();
+        assertThatThrownBy(() -> rotatedService.parseAccessToken(badToken))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode", "status")
+                .containsExactly("INVALID_TOKEN", HttpStatus.UNAUTHORIZED);
+    }
 }

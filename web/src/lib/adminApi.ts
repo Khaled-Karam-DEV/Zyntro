@@ -224,7 +224,28 @@ export interface FlashDealRequest {
   active: boolean;
 }
 
+export interface AdminComponentHealthDto {
+  status: "UP" | "DOWN" | "DISABLED" | string;
+  latencyMs: number;
+}
+
+export interface AdminSystemHealthDto {
+  overallStatus: "UP" | "DEGRADED" | "DOWN" | string;
+  version: string;
+  activeProfiles: string[];
+  uptimeSeconds: number;
+  jvmHeapUsedBytes: number;
+  jvmHeapMaxBytes: number;
+  components: Record<string, AdminComponentHealthDto>;
+  checkedAt: string;
+}
+
 export const adminApi = {
+  getSystemHealth: (options?: { signal?: AbortSignal }) =>
+    request<AdminSystemHealthDto>("/api/v1/admin/system/health", {
+      signal: options?.signal,
+    }),
+
   getAnalyticsOverview: (days = 30, options?: { signal?: AbortSignal }) =>
     request<AdminAnalyticsOverviewDto>(
       `/api/v1/admin/analytics/overview?days=${encodeURIComponent(String(days))}`,

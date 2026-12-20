@@ -16,6 +16,10 @@ out/
 # Local Seed Media (regenerated via scripts/fetch-real-seed-media.mjs)
 backend/seed-media/
 
+# Phase 12: Local Ops Backups & Prometheus Scrape Token
+backups/
+infra/monitoring/prometheus/scrape_token
+
 # Flutter
 mobile/build/
 mobile/.dart_tool/

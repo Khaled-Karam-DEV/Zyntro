@@ -1,0 +1,47 @@
+groups:
+  - name: zyntro-api-alerts
+    rules:
+      - alert: ZyntroApiDown
+        expr: up{job="zyntro-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ZYNTRO API target is unreachable"
+          description: "Prometheus has failed to scrape zyntro-api for more than 1 minute."
+
+      - alert: ZyntroHigh5xxRate
+        expr: |
+          (
+            sum(rate(http_server_requests_seconds_count{job="zyntro-api", status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_server_requests_seconds_count{job="zyntro-api"}[5m])), 0.001)
+          ) > 0.02
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ZYNTRO API 5xx error rate exceeds 2%"
+          description: "HTTP 5xx ratio has exceeded 2% over the past 5 minutes."
+
+      - alert: ZyntroHighLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(http_server_requests_seconds_bucket{job="zyntro-api"}[5m]))
+          ) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "ZYNTRO API p95 latency exceeds 800ms"
+          description: "95th percentile HTTP request duration has stayed above 800ms for 5 minutes."
+
+      - alert: ZyntroHikariPoolSaturated
+        expr: hikaricp_connections_pending{job="zyntro-api"} > 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "HikariCP PostgreSQL pool has pending threads"
+          description: "More than 5 requests have been waiting for PostgreSQL connections for 2 minutes."

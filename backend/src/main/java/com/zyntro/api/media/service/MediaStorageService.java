@@ -1,5 +1,6 @@
 package com.zyntro.api.media.service;
 
+import com.zyntro.api.media.dto.MediaUploadResponse;
 import com.zyntro.api.media.dto.PresignUploadRequest;
 import com.zyntro.api.media.dto.PresignUploadResponse;
 import com.zyntro.api.media.dto.StoredMediaObject;
@@ -12,6 +13,8 @@ public interface MediaStorageService {
     boolean ensureBucketReady();
 
     PresignUploadResponse createPresignedUpload(PresignUploadRequest request);
+
+    MediaUploadResponse uploadSanitizedImage(byte[] rawBytes);
 
     void verifyUploadedObject(String objectKey);
 

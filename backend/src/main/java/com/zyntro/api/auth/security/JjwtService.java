@@ -7,6 +7,7 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import io.jsonwebtoken.security.SignatureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -23,12 +24,17 @@ public class JjwtService implements JwtService {
     private static final String CLAIM_IAT_MS = "iat_ms";
 
     private final SecretKey signingKey;
+    private final SecretKey previousSigningKey;
     private final JwtProperties jwtProperties;
 
     public JjwtService(JwtProperties jwtProperties) {
         this.jwtProperties = jwtProperties;
         byte[] keyBytes = jwtProperties.secret().getBytes(StandardCharsets.UTF_8);
         this.signingKey = Keys.hmacShaKeyFor(keyBytes);
+        String prev = jwtProperties.previousSecret();
+        this.previousSigningKey = (prev != null && !prev.isBlank())
+                ? Keys.hmacShaKeyFor(prev.getBytes(StandardCharsets.UTF_8))
+                : null;
     }
 
     @Override
@@ -53,11 +59,7 @@ public class JjwtService implements JwtService {
     @Override
     public ZyntroPrincipal parseAccessToken(String token) {
         try {
-            Claims claims = Jwts.parser()
-                    .verifyWith(signingKey)
-                    .build()
-                    .parseSignedClaims(token)
-                    .getPayload();
+            Claims claims = parseClaimsWithFallback(token);
 
             UUID userId = UUID.fromString(claims.getSubject());
             Role role = Role.valueOf(claims.get(CLAIM_ROLE, String.class));
@@ -77,6 +79,25 @@ public class JjwtService implements JwtService {
             throw ex;
         } catch (JwtException | IllegalArgumentException ex) {
             throw new AppException("INVALID_TOKEN", "Invalid or expired access token.", HttpStatus.UNAUTHORIZED);
+        }
+    }
+
+    private Claims parseClaimsWithFallback(String token) {
+        try {
+            return Jwts.parser()
+                    .verifyWith(signingKey)
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+        } catch (SignatureException ex) {
+            if (previousSigningKey == null) {
+                throw ex;
+            }
+            return Jwts.parser()
+                    .verifyWith(previousSigningKey)
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
         }
     }
 }
