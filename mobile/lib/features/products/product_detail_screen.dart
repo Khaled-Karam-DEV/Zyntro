@@ -923,7 +923,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                             isAr
                                                 ? '(${summary.reviewCount} تقييم)'
                                                 : '(${summary.reviewCount} reviews)',
-                                            textDirection: TextDirection.ltr,
+                                            textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
                                             style: TextStyle(fontSize: 12.5, color: muted),
                                           ),
                                         ],
@@ -1030,7 +1030,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                                               isAr
                                                                   ? '${d.warranty!.durationMonths} شهراً'
                                                                   : '${d.warranty!.durationMonths} months',
-                                                              textDirection: TextDirection.ltr,
+                                                              textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
                                                               style: TextStyle(
                                                                 fontSize: 12.5,
                                                                 fontWeight: FontWeight.w700,

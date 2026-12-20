@@ -142,17 +142,30 @@ class _SellerOffersSectionState extends State<SellerOffersSection> {
               ),
             ),
             if (_data!.lowestOfferPrice != null)
-              Directionality(
-                textDirection: TextDirection.ltr,
-                child: Text(
-                  '${isAr ? "من" : "From"} ${formatEgp(_data!.lowestOfferPrice!)} $curr',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: ZyntroColors.primary,
-                    fontFeatures: [FontFeature.tabularFigures()],
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    isAr ? 'من ' : 'From ',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: ZyntroColors.primary,
+                    ),
                   ),
-                ),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      '${formatEgp(_data!.lowestOfferPrice!)} $curr',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: ZyntroColors.primary,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ],
               ),
           ],
         ),
@@ -233,7 +246,7 @@ class _SellerOffersSectionState extends State<SellerOffersSection> {
                             ),
                           if (offer.warrantyMonths > 0)
                             Directionality(
-                              textDirection: TextDirection.ltr,
+                              textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
                               child: Text(
                                 isAr
                                     ? 'ضمان ${offer.warrantyMonths} شهر'
@@ -241,6 +254,7 @@ class _SellerOffersSectionState extends State<SellerOffersSection> {
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: cs.onSurfaceVariant,
+                                  fontFeatures: const [FontFeature.tabularFigures()],
                                 ),
                               ),
                             ),

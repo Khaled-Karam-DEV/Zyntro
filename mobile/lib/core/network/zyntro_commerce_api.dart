@@ -2,6 +2,88 @@ import '../state/app_state.dart';
 import 'zyntro_api_client.dart';
 import 'zyntro_payment_api.dart';
 
+String localizeOrderStatus(String status, {required bool isArabic}) {
+  final normalized = status.trim().toUpperCase();
+  if (!isArabic) {
+    return normalized.replaceAll('_', ' ');
+  }
+  switch (normalized) {
+    case 'AWAITING_PAYMENT':
+      return 'بانتظار الدفع';
+    case 'PENDING_CONFIRMATION':
+      return 'بانتظار التأكيد';
+    case 'CONFIRMED':
+      return 'مؤكد';
+    case 'PROCESSING':
+      return 'قيد التجهيز';
+    case 'SHIPPED':
+      return 'تم الشحن';
+    case 'OUT_FOR_DELIVERY':
+      return 'خرج للتوصيل';
+    case 'READY_FOR_PICKUP':
+      return 'جاهز للاستلام';
+    case 'DELIVERED':
+      return 'تم التسليم';
+    case 'CANCELLED':
+      return 'ملغي';
+    case 'PAYMENT_EXPIRED':
+    case 'EXPIRED':
+      return 'انتهت مهلة الدفع';
+    case 'PAID_OUT_OF_STOCK':
+      return 'مدفوع — نفد المخزون';
+    case 'REFUND_REQUIRED':
+      return 'يتطلب استرداداً';
+    case 'REFUNDED':
+      return 'تم الاسترداد';
+    default:
+      return normalized.replaceAll('_', ' ');
+  }
+}
+
+String localizePaymentStatus(String status, {required bool isArabic}) {
+  final normalized = status.trim().toUpperCase();
+  if (!isArabic) {
+    return normalized.replaceAll('_', ' ');
+  }
+  switch (normalized) {
+    case 'PENDING':
+      return 'قيد الانتظار';
+    case 'AUTHORIZED':
+      return 'مصرح به';
+    case 'PAID':
+      return 'مدفوع';
+    case 'FAILED':
+      return 'فشل الدفع';
+    case 'EXPIRED':
+      return 'منتهي الصلاحية';
+    case 'REFUND_REQUIRED':
+      return 'يتطلب استرداداً';
+    case 'REFUNDED':
+      return 'تم الاسترداد';
+    case 'COD_PENDING':
+      return 'عند الاستلام';
+    default:
+      return normalized.replaceAll('_', ' ');
+  }
+}
+
+String localizePaymentMethod(String method, {required bool isArabic}) {
+  final normalized = method.trim().toUpperCase();
+  if (!isArabic) {
+    return normalized.replaceAll('_', ' ');
+  }
+  switch (normalized) {
+    case 'COD':
+      return 'الدفع عند الاستلام';
+    case 'CARD':
+      return 'بطاقة بنكية';
+    case 'INSTALLMENT':
+      return 'تقسيط شهري';
+    default:
+      return normalized.replaceAll('_', ' ');
+  }
+}
+
 class CartItemModel {
   const CartItemModel({
     required this.productId,

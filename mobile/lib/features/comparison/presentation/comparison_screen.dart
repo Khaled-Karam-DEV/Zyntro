@@ -274,11 +274,24 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
                 if (data.droppedSlugs.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(
-                      isAr
-                          ? 'تم تخطي منتجات غير متاحة: ${data.droppedSlugs.join(', ')}'
-                          : 'Skipped unavailable products: ${data.droppedSlugs.join(', ')}',
-                      style: const TextStyle(fontSize: 11.5, color: Colors.amber),
+                    child: Wrap(
+                      spacing: 4,
+                      runSpacing: 2,
+                      children: [
+                        Text(
+                          isAr
+                              ? 'تم تخطي منتجات غير متاحة:'
+                              : 'Skipped unavailable products:',
+                          style: const TextStyle(fontSize: 11.5, color: Colors.amber),
+                        ),
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            data.droppedSlugs.join(', '),
+                            style: const TextStyle(fontSize: 11.5, color: Colors.amber),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 if (data.categoryMismatchWarning)
@@ -485,20 +498,23 @@ class _ComparisonScreenState extends State<ComparisonScreen> {
                     color: raised,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: (product.primaryImageUrl != null && product.primaryImageUrl!.isNotEmpty)
-                      ? Padding(
-                          padding: const EdgeInsets.all(6),
-                          child: Image.network(
-                            product.primaryImageUrl!,
-                            cacheWidth: 260,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, _, _) => Icon(
-                              Icons.compare_arrows_rounded,
-                              color: muted,
+                  child: (() {
+                    final resolved = _api.resolveMediaUrl(product.primaryImageUrl);
+                    return (resolved != null && resolved.isNotEmpty)
+                        ? Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Image.network(
+                              resolved,
+                              cacheWidth: 260,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) => Icon(
+                                Icons.compare_arrows_rounded,
+                                color: muted,
+                              ),
                             ),
-                          ),
-                        )
-                      : Icon(Icons.compare_arrows_rounded, color: muted),
+                          )
+                        : Icon(Icons.compare_arrows_rounded, color: muted);
+                  })(),
                 ),
               ),
               PositionedDirectional(

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/network/zyntro_api_client.dart';
+import '../../core/network/zyntro_commerce_api.dart';
 import '../../core/network/zyntro_payment_api.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/zyntro_theme.dart';
@@ -229,13 +230,17 @@ class _SandboxPaymentScreenState extends State<SandboxPaymentScreen> {
                               ),
                               _row(
                                 isAr ? 'الطريقة' : 'Method',
-                                s.paymentMethod,
+                                localizePaymentMethod(s.paymentMethod, isArabic: isAr),
+                                ltr: !isAr,
                               ),
                               if (s.installmentProviderName != null &&
                                   s.tenureMonths != null)
                                 _row(
                                   isAr ? 'خطة التقسيط' : 'Plan',
-                                  '${s.installmentProviderName} (${s.tenureMonths}m)',
+                                  isAr
+                                      ? '${s.installmentProviderName} (${s.tenureMonths} شهر)'
+                                      : '${s.installmentProviderName} (${s.tenureMonths}m)',
+                                  ltr: !isAr,
                                 ),
                               if (s.monthlyAmount != null)
                                 _row(
@@ -310,7 +315,7 @@ class _SandboxPaymentScreenState extends State<SandboxPaymentScreen> {
     );
   }
 
-  Widget _row(String label, String value) {
+  Widget _row(String label, String value, {bool ltr = true}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
@@ -318,7 +323,7 @@ class _SandboxPaymentScreenState extends State<SandboxPaymentScreen> {
         children: [
           Text(label, style: const TextStyle(fontSize: 13)),
           Directionality(
-            textDirection: TextDirection.ltr,
+            textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
             child: Text(
               value,
               style: const TextStyle(

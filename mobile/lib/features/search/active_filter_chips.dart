@@ -59,7 +59,7 @@ class ActiveFilterChips extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = isDark ? ZyntroColors.primaryDark : ZyntroColors.primary;
-    final chipBg = accent.withValues(alpha: isDark ? 0.16 : 0.10);
+    final chipBg = isDark ? ZyntroColors.darkRaised : ZyntroColors.lightRaised;
     final muted = isDark ? ZyntroColors.darkMuted : ZyntroColors.lightMuted;
     final currency = isArabic ? 'ج.م' : 'EGP';
 

@@ -69,7 +69,7 @@ class ProductInstallmentStrip extends StatelessWidget {
                   ),
                   if (zeroMonths != null && zeroMonths > 0)
                     Directionality(
-                      textDirection: TextDirection.ltr,
+                      textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
                       child: Text(
                         isAr
                             ? '• حتى $zeroMonths شهر 0% فوائد'
@@ -94,8 +94,8 @@ class ProductInstallmentStrip extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 2),
-            const Icon(
-              Icons.chevron_right_rounded,
+            Icon(
+              isAr ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
               size: 18,
               color: ZyntroColors.primary,
             ),
@@ -176,7 +176,7 @@ class _InstallmentCalculatorSheetState
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -234,8 +234,8 @@ class _InstallmentCalculatorSheetState
                         padding: const EdgeInsetsDirectional.only(end: 6),
                         child: ChoiceChip(
                           label: Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: Text('${m}m'),
+                            textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
+                            child: Text(isAr ? '$m شهر' : '${m}m'),
                           ),
                           selected: _selectedTenure == m,
                           onSelected: (_) =>
@@ -352,7 +352,7 @@ class _PlanCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Directionality(
-                          textDirection: TextDirection.ltr,
+                          textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
                           child: Text(
                             isAr ? '0% فوائد' : '0% APR',
                             style: const TextStyle(
@@ -422,7 +422,7 @@ class _PlanCard extends StatelessWidget {
           style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
         ),
         Directionality(
-          textDirection: TextDirection.ltr,
+          textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
           child: Text(
             value,
             style: const TextStyle(

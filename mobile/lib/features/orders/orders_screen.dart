@@ -118,7 +118,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      o.status.replaceAll('_', ' '),
+                                      localizeOrderStatus(o.status, isArabic: isAr),
                                       style: const TextStyle(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w700,

@@ -467,7 +467,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                 ),
                 Icon(
-                  isAr ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
+                  Icons.arrow_forward_rounded,
                   size: 16,
                   color: accent,
                 ),
@@ -571,24 +571,27 @@ class _SearchScreenState extends State<SearchScreen> {
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(10),
-                            child: item.primaryImageUrl != null &&
-                                    item.primaryImageUrl!.isNotEmpty
-                                ? Image.network(
-                                    item.primaryImageUrl!,
-                                    fit: BoxFit.contain,
-                                    errorBuilder: (_, _, _) => const Center(
+                            child: (() {
+                              final resolved = _api.resolveMediaUrl(item.primaryImageUrl);
+                              return resolved != null && resolved.isNotEmpty
+                                  ? Image.network(
+                                      resolved,
+                                      cacheWidth: 120,
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, _, _) => const Center(
+                                        child: ZyntroHardwareIcon(
+                                          kind: HardwareKind.smartphone,
+                                          size: 22,
+                                        ),
+                                      ),
+                                    )
+                                  : const Center(
                                       child: ZyntroHardwareIcon(
                                         kind: HardwareKind.smartphone,
                                         size: 22,
                                       ),
-                                    ),
-                                  )
-                                : const Center(
-                                    child: ZyntroHardwareIcon(
-                                      kind: HardwareKind.smartphone,
-                                      size: 22,
-                                    ),
-                                  ),
+                                    );
+                            })(),
                           ),
                         ),
                         const SizedBox(width: 12),
