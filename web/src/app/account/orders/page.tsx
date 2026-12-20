@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { useApp } from "@/context/AppContext";
 import { OrderSummaryDto, zyntroApi } from "@/lib/api";
 import { formatPrice, sanitizeImageSrc } from "@/lib/format";
+import { translateOrderStatus } from "@/components/admin/AdminStatusBadge";
 
 export default function OrdersPage() {
   const { t, locale, user, authReady } = useApp();
@@ -74,25 +75,25 @@ export default function OrdersPage() {
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="font-mono-tabular text-sm font-bold" dir="ltr">
-                        {o.orderNumber}
+                      <p className="font-mono-tabular text-sm font-bold">
+                        <bdi dir="ltr">{o.orderNumber}</bdi>
                       </p>
                       <p className="truncate text-xs text-[var(--text-secondary)]">{o.firstItemTitle}</p>
                       <p className="mt-1 text-[11px] font-semibold text-[var(--accent)]">
-                        {o.status.replace(/_/g, " ")}
+                        {translateOrderStatus(o.status, t)}
                       </p>
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
                     <div className="text-end">
-                      <p className="font-mono-tabular text-sm font-bold" dir="ltr">
-                        {formatPrice(o.grandTotal)} {t.currency}
+                      <p className="font-mono-tabular text-sm font-bold">
+                        <bdi dir="ltr">{formatPrice(o.grandTotal)} {t.currency}</bdi>
                       </p>
-                      <p className="text-[11px] text-[var(--text-muted)]" dir="ltr">
-                        {o.itemCount} item(s)
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        <bdi className="font-mono-tabular" dir="ltr">{o.itemCount}</bdi> {t.itemCountLabel}
                       </p>
                     </div>
-                    <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+                    <ChevronRight className="h-4 w-4 text-[var(--text-muted)] rtl:rotate-180" />
                   </div>
                 </Link>
               );

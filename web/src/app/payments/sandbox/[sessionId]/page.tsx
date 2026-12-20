@@ -46,7 +46,7 @@ export default function SandboxPaymentPage() {
         if (err instanceof ApiClientError && err.errorCode === "SANDBOX_DISABLED") {
           setError(t.sandboxDisabled);
         } else {
-          setError(extractErrorMessage(err, "Unable to load payment session."));
+          setError(extractErrorMessage(err, t.loadPaymentSessionError));
         }
       })
       .finally(() => {
@@ -55,7 +55,7 @@ export default function SandboxPaymentPage() {
         }
       });
     return () => controller.abort();
-  }, [authReady, user, params?.sessionId, locale, t.sandboxDisabled]);
+  }, [authReady, user, params?.sessionId, locale, t.sandboxDisabled, t.loadPaymentSessionError]);
 
   const handleComplete = async (outcome: "SUCCESS" | "FAILED") => {
     if (!session || submitting) return;
@@ -71,7 +71,7 @@ export default function SandboxPaymentPage() {
       const target = sanitizeHref(res.data?.returnUrl ?? session.returnUrl, fallbackUrl);
       router.push(target);
     } catch (err) {
-      setError(extractErrorMessage(err, "Payment simulation failed."));
+      setError(extractErrorMessage(err, t.paymentSimulationFailedError));
       setSubmitting(false);
     }
   };
@@ -83,7 +83,7 @@ export default function SandboxPaymentPage() {
         {authReady && !user ? (
           <div className="rounded-[18px] bg-[var(--bg-surface)] p-8 text-center space-y-4">
             <p className="text-sm text-[var(--text-secondary)]">
-              {locale === "ar" ? "سجّل الدخول لعرض جلسة الدفع." : "Please sign in to view your payment session."}
+              {t.signInToPaymentSessionPrompt}
             </p>
             <Link href="/login" className="inline-block">
               <Button size="lg">{t.loginRegister}</Button>
@@ -113,8 +113,8 @@ export default function SandboxPaymentPage() {
             <div className="rounded-[14px] bg-[var(--bg-raised)] p-4 space-y-2.5 text-sm">
               <div className="flex justify-between">
                 <span className="text-[var(--text-secondary)]">{t.sandboxOrderLabel}</span>
-                <span className="font-mono-tabular font-bold" dir="ltr">
-                  {session.orderNumber}
+                <span className="font-mono-tabular font-bold">
+                  <bdi dir="ltr">{session.orderNumber}</bdi>
                 </span>
               </div>
               <div className="flex justify-between">
@@ -126,7 +126,7 @@ export default function SandboxPaymentPage() {
               {session.installmentProviderName && session.tenureMonths && session.monthlyAmount != null && (
                 <div className="flex justify-between text-xs border-t border-[var(--border-hairline)] pt-2">
                   <span className="text-[var(--text-secondary)]">
-                    {session.installmentProviderName} ({session.tenureMonths}m)
+                    {session.installmentProviderName} (<bdi dir="ltr">{session.tenureMonths}{t.installmentTenureSuffix}</bdi>)
                   </span>
                   <span className="font-mono-tabular font-semibold" dir="ltr">
                     {formatNumber(session.monthlyAmount, 2)} {t.installmentPerMonth}

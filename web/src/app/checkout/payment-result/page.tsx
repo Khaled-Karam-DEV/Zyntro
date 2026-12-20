@@ -59,7 +59,7 @@ function PaymentResultContent() {
         }
       } catch (err) {
         if (cancelled || controller.signal.aborted) return;
-        setError(extractErrorMessage(err, "Unable to verify payment status."));
+        setError(extractErrorMessage(err, t.verifyPaymentError));
         setLoading(false);
       }
     };
@@ -72,7 +72,7 @@ function PaymentResultContent() {
       controller.abort();
       if (timeoutId !== null) window.clearTimeout(timeoutId);
     };
-  }, [authReady, user, orderId, locale]);
+  }, [authReady, user, orderId, locale, t.verifyPaymentError]);
 
   const handleRetry = async () => {
     if (!orderId || retrying) return;
@@ -84,9 +84,9 @@ function PaymentResultContent() {
       if (navigateToPaymentCheckout(rawUrl, router)) {
         return;
       }
-      setError("Payment session URL is unavailable.");
+      setError(t.paymentSessionUrlUnavailableError);
     } catch (err) {
-      setError(extractErrorMessage(err, "Unable to restart payment."));
+      setError(extractErrorMessage(err, t.restartPaymentError));
     } finally {
       setRetrying(false);
     }
@@ -95,7 +95,7 @@ function PaymentResultContent() {
   if (!orderId) {
     return (
       <div className="rounded-[18px] bg-[var(--bg-surface)] p-8 text-center text-sm text-[var(--text-secondary)]">
-        Missing order reference.
+        {t.missingOrderRefError}
       </div>
     );
   }
@@ -104,7 +104,7 @@ function PaymentResultContent() {
     return (
       <div className="rounded-[18px] bg-[var(--bg-surface)] p-8 text-center space-y-4">
         <p className="text-sm text-[var(--text-secondary)]">
-          {locale === "ar" ? "سجّل الدخول لعرض حالة الدفع." : "Please sign in to view your payment status."}
+          {t.signInToPaymentStatusPrompt}
         </p>
         <Link href="/login" className="inline-block">
           <Button size="lg">{t.loginRegister}</Button>
@@ -181,8 +181,8 @@ function PaymentResultContent() {
       <div className="rounded-[14px] bg-[var(--bg-raised)] p-4 text-sm space-y-2 text-start">
         <div className="flex justify-between">
           <span className="text-[var(--text-secondary)]">{t.orderNumberLabel}</span>
-          <span className="font-mono-tabular font-bold" dir="ltr">
-            {statusData.orderNumber}
+          <span className="font-mono-tabular font-bold">
+            <bdi dir="ltr">{statusData.orderNumber}</bdi>
           </span>
         </div>
         <div className="flex justify-between">

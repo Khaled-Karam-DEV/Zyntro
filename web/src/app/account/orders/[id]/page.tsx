@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { CheckCircle2, CreditCard, MapPin, Store, Clock } from "lucide-react";
+import { ArrowLeft, CheckCircle2, CreditCard, MapPin, Store, Clock } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/Button";
@@ -12,6 +12,7 @@ import { OrderDetailDto, extractErrorMessage, zyntroApi } from "@/lib/api";
 import { formatNumber, formatPrice, sanitizeImageSrc } from "@/lib/format";
 import { navigateToPaymentCheckout } from "@/components/payment/paymentNavigation";
 import { useReservationCountdown } from "@/components/payment/useReservationCountdown";
+import { translateOrderStatus, translatePaymentStatus } from "@/components/admin/AdminStatusBadge";
 
 export default function OrderDetailPage() {
   const params = useParams<{ id: string }>();
@@ -32,14 +33,18 @@ export default function OrderDetailPage() {
   );
 
   useEffect(() => {
-    if (!authReady || !user || !params?.id) return;
+    if (!authReady) return;
+    if (!user || !params?.id) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     zyntroApi
       .getMyOrder(params.id, locale)
       .then((res) => setOrder(res.data ?? null))
-      .catch((err) => setError(extractErrorMessage(err, "Order not found.")))
+      .catch((err) => setError(extractErrorMessage(err, t.orderNotFoundError)))
       .finally(() => setLoading(false));
-  }, [authReady, user, params?.id, locale]);
+  }, [authReady, user, params?.id, locale, t.orderNotFoundError]);
 
   const handleCancel = async () => {
     if (!order || !window.confirm(t.orderCancelConfirm)) return;
@@ -49,7 +54,7 @@ export default function OrderDetailPage() {
       const res = await zyntroApi.cancelMyOrder(order.id, reason.trim() || undefined, locale);
       if (res.data) setOrder(res.data);
     } catch (err) {
-      setError(extractErrorMessage(err, "Unable to cancel order."));
+      setError(extractErrorMessage(err, t.cancelOrderError));
     } finally {
       setCancelling(false);
     }
@@ -65,9 +70,9 @@ export default function OrderDetailPage() {
       if (navigateToPaymentCheckout(rawUrl, router)) {
         return;
       }
-      setError("Payment session URL is unavailable.");
+      setError(t.paymentSessionUrlUnavailableError);
     } catch (err) {
-      setError(extractErrorMessage(err, "Unable to initiate payment."));
+      setError(extractErrorMessage(err, t.initiatePaymentError));
     } finally {
       setPaying(false);
     }
@@ -78,8 +83,9 @@ export default function OrderDetailPage() {
       <Navbar />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
         <div className="mb-4 flex items-center justify-between">
-          <Link href="/account/orders" className="text-xs font-semibold text-[var(--accent)] hover:underline">
-            ← {t.ordersTitle}
+          <Link href="/account/orders" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)] hover:underline">
+            <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+            <span>{t.ordersTitle}</span>
           </Link>
         </div>
 
@@ -87,9 +93,7 @@ export default function OrderDetailPage() {
           <div className="mb-5 flex items-center gap-2.5 rounded-[14px] bg-[var(--bg-surface)] p-4 text-sm text-[var(--positive)]">
             <CheckCircle2 className="h-5 w-5 shrink-0" />
             <span>
-              {locale === "ar"
-                ? "تم استلام طلبك بنجاح بالدفع عند الاستلام!"
-                : "Your Cash on Delivery order has been placed successfully!"}
+              {order?.paymentMethod === "COD" ? t.orderPlacedSuccessCod : t.orderPlacedSuccessOnline}
             </span>
           </div>
         )}
@@ -100,7 +104,14 @@ export default function OrderDetailPage() {
           </div>
         )}
 
-        {loading ? (
+        {authReady && !user ? (
+          <div className="rounded-[16px] bg-[var(--bg-surface)] p-10 text-center space-y-4">
+            <p className="text-sm text-[var(--text-secondary)]">{t.signInToCheckoutPrompt}</p>
+            <Link href="/login" className="inline-block">
+              <Button size="lg">{t.loginRegister}</Button>
+            </Link>
+          </div>
+        ) : loading ? (
           <div className="rounded-[16px] bg-[var(--bg-surface)] p-10 text-center text-sm text-[var(--text-secondary)]">
             ...
           </div>
@@ -111,22 +122,22 @@ export default function OrderDetailPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-xs text-[var(--text-muted)]">{t.orderNumberLabel}</p>
-                    <h1 className="font-mono-tabular text-xl font-bold" dir="ltr">
-                      {order.orderNumber}
+                    <h1 className="font-mono-tabular text-xl font-bold">
+                      <bdi dir="ltr">{order.orderNumber}</bdi>
                     </h1>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-full bg-[var(--bg-raised)] px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
-                      {order.paymentMethod} · {order.paymentStatus.replace(/_/g, " ")}
+                      <bdi dir="ltr">{order.paymentMethod}</bdi> · {translatePaymentStatus(order.paymentStatus, t)}
                     </span>
                     <span className="rounded-full bg-[var(--accent)] px-3 py-1 text-xs font-bold text-white">
-                      {order.status.replace(/_/g, " ")}
+                      {translateOrderStatus(order.status, t)}
                     </span>
                   </div>
                 </div>
                 {order.paymentProvider && (
                   <p className="mt-2 text-xs text-[var(--text-muted)]">
-                    {t.orderPaymentProviderLabel}: <span dir="ltr">{order.paymentProvider}</span>
+                    {t.orderPaymentProviderLabel}: <bdi dir="ltr">{order.paymentProvider}</bdi>
                   </p>
                 )}
                 {order.status === "AWAITING_PAYMENT" && order.reservationExpiresAt && (
@@ -171,8 +182,9 @@ export default function OrderDetailPage() {
                           {item.variantLabel && (
                             <p className="text-xs text-[var(--text-secondary)]">{item.variantLabel}</p>
                           )}
-                          <p className="text-[11px] text-[var(--text-muted)]" dir="ltr">
-                            SKU: {item.sku} · Qty: {item.quantity}
+                          <p className="text-[11px] text-[var(--text-muted)]">
+                            <bdi dir="ltr">{t.skuLabel}: {item.sku}</bdi> · {t.qtyLabel}:{" "}
+                            <bdi className="font-mono-tabular" dir="ltr">{item.quantity}</bdi>
                           </p>
                           {item.sellerName && (
                             <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
@@ -197,7 +209,7 @@ export default function OrderDetailPage() {
                 <div className="space-y-2.5">
                   {order.history.map((h, i) => (
                     <div key={`${h.toStatus}-${i}`} className="rounded-[10px] bg-[var(--bg-raised)] p-3 text-xs">
-                      <p className="font-bold">{h.toStatus.replace(/_/g, " ")}</p>
+                      <p className="font-bold">{translateOrderStatus(h.toStatus, t)}</p>
                       {h.note && <p className="mt-0.5 text-[var(--text-secondary)]">{h.note}</p>}
                     </div>
                   ))}
@@ -223,7 +235,7 @@ export default function OrderDetailPage() {
                 {order.fulfillmentType === "HOME_DELIVERY" ? (
                   <div className="space-y-1 text-xs text-[var(--text-secondary)]">
                     <p className="font-semibold text-[var(--text-primary)]">{order.recipientName}</p>
-                    <p dir="ltr">{order.recipientPhone}</p>
+                    <p><bdi dir="ltr">{order.recipientPhone}</bdi></p>
                     <p>
                       {order.shippingGovernorate}
                       {order.shippingArea ? `, ${order.shippingArea}` : ""}
@@ -277,7 +289,7 @@ export default function OrderDetailPage() {
                   <h2 className="text-sm font-bold">{t.orderInstallmentSummaryTitle}</h2>
                   <div className="flex justify-between">
                     <span className="text-[var(--text-secondary)]">
-                      {order.installmentPlan.providerName} ({order.installmentPlan.tenureMonths}m)
+                      {order.installmentPlan.providerName} (<bdi dir="ltr">{order.installmentPlan.tenureMonths}{t.installmentTenureSuffix}</bdi>)
                     </span>
                     <span className="font-mono-tabular font-bold text-[var(--accent)]" dir="ltr">
                       {formatNumber(order.installmentPlan.monthlyAmount, 2)} {t.installmentPerMonth}

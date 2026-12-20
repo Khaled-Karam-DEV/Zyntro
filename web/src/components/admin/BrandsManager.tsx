@@ -125,13 +125,13 @@ export function BrandsManager({ brands, onChanged, onFeedback }: Props) {
         </div>
 
         <div className="overflow-x-auto rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="border-b border-[var(--border-hairline)] bg-[var(--bg-raised)] text-[var(--text-muted)]">
               <tr>
                 <th className="px-3 py-2.5 font-medium">Brand</th>
                 <th className="px-3 py-2.5 font-medium">Categories</th>
                 <th className="px-3 py-2.5 font-medium">Status</th>
-                <th className="px-3 py-2.5 font-medium text-right">Actions</th>
+                <th className="px-3 py-2.5 font-medium text-end">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-hairline)]">
@@ -153,7 +153,7 @@ export function BrandsManager({ brands, onChanged, onFeedback }: Props) {
                       {brand.active ? (brand.featured ? "Featured" : "Active") : "Disabled"}
                     </Badge>
                   </td>
-                  <td className="px-3 py-2.5 text-right">
+                  <td className="px-3 py-2.5 text-end">
                     <div className="inline-flex items-center gap-1">
                       <button
                         type="button"

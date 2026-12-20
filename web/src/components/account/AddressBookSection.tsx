@@ -61,7 +61,7 @@ export function AddressBookSection({ onAddressesChanged, defaultOpenForm = false
     setError(null);
     const zone = currentZones.find((z) => z.id === selectedZoneId);
     if (!zone || !currentGov) {
-      setError("Please select a delivery zone.");
+      setError(t.selectDeliveryZoneError);
       return;
     }
     setSaving(true);
@@ -88,7 +88,7 @@ export function AddressBookSection({ onAddressesChanged, defaultOpenForm = false
         setFormOpen(false);
       }
     } catch (err) {
-      setError(extractErrorMessage(err, "Unable to save address."));
+      setError(extractErrorMessage(err, t.saveAddressError));
     } finally {
       setSaving(false);
     }
@@ -101,7 +101,7 @@ export function AddressBookSection({ onAddressesChanged, defaultOpenForm = false
       setAddresses(next);
       onAddressesChanged?.(next);
     } catch (err) {
-      setError(extractErrorMessage(err, "Unable to update default address."));
+      setError(extractErrorMessage(err, t.updateDefaultAddressError));
     }
   };
 
@@ -112,7 +112,7 @@ export function AddressBookSection({ onAddressesChanged, defaultOpenForm = false
       setAddresses(next);
       onAddressesChanged?.(next);
     } catch (err) {
-      setError(extractErrorMessage(err, "Unable to delete address."));
+      setError(extractErrorMessage(err, t.deleteAddressError));
     }
   };
 
@@ -157,7 +157,7 @@ export function AddressBookSection({ onAddressesChanged, defaultOpenForm = false
                 )}
               </div>
               <p className="text-xs text-[var(--text-secondary)]">
-                {addr.recipientName} · <span dir="ltr">{addr.phone}</span>
+                {addr.recipientName} · <bdi dir="ltr">{addr.phone}</bdi>
               </p>
               <p className="text-xs text-[var(--text-secondary)]">
                 {addr.governorate}
