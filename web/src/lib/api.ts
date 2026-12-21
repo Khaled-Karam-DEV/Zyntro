@@ -1191,8 +1191,10 @@ export interface PickupStoresResponse {
   stores: PickupStore[];
 }
 
+const IS_DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 if (
+  !IS_DEMO_MODE &&
   typeof window !== "undefined" &&
   process.env.NODE_ENV === "production" &&
   (!process.env.NEXT_PUBLIC_API_URL ||
@@ -1261,6 +1263,10 @@ export async function request<T>(
   options: RequestInit & { token?: string; authModeCookie?: boolean; skipAuthRetry?: boolean } = {},
   _retried = false
 ): Promise<ApiEnvelope<T>> {
+  if (IS_DEMO_MODE) {
+    const { handleDemoRequest } = await import("./demoApi");
+    return handleDemoRequest<T>(path, options);
+  }
   const { token, authModeCookie, skipAuthRetry, headers, ...rest } = options;
   const method = (rest.method ?? "GET").toUpperCase();
   const isMutating = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";

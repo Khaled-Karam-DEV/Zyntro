@@ -1,10 +1,24 @@
 import { cache } from "react";
+import fs from "node:fs";
+import path from "node:path";
 import type { Metadata } from "next";
 import ProductDetailClient from "./ProductDetailClient";
 import type { ApiEnvelope, ProductDetail } from "@/lib/api";
 import { sanitizeImageSrc } from "@/lib/format";
 
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+let demoDetailsCache: Record<string, ProductDetail> | null = null;
+
+function loadDemoProductDetails(): Record<string, ProductDetail> | null {
+  if (demoDetailsCache) return demoDetailsCache;
+  try {
+    const filePath = path.join(process.cwd(), "public", "demo-data", "product-details-en.json");
+    demoDetailsCache = JSON.parse(fs.readFileSync(filePath, "utf8")) as Record<string, ProductDetail>;
+    return demoDetailsCache;
+  } catch {
+    return null;
+  }
+}
 
 function getSiteUrl(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
@@ -23,6 +37,10 @@ function safeImageUrl(raw: string | undefined | null): string | undefined {
 const fetchProductForSeo = cache(async (slug: string): Promise<ProductDetail | null> => {
   if (!SLUG_REGEX.test(slug)) {
     return null;
+  }
+  if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") {
+    const map = loadDemoProductDetails();
+    return map?.[slug] ?? null;
   }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 2500);
