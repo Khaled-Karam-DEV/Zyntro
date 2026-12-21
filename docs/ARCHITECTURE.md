@@ -168,7 +168,7 @@ The public Vercel deployment runs completely standalone at **$0/mo** without req
 ```mermaid
 flowchart LR
     GH["GitHub main Branch"] -->|"Push triggers auto-deploy"| VC["Vercel Build (Root: web, NEXT_PUBLIC_DEMO_MODE=true)"]
-    VC --> CDN["Vercel Edge CDN (web-delta-three-q7vnpyvi79.vercel.app)"]
+    VC --> CDN["Vercel Edge CDN (zyntro-store.vercel.app)"]
 
     subgraph Browser["Visitor Browser"]
         UI["Next.js 15 App Router UI (EN / AR RTL)"]

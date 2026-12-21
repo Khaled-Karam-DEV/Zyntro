@@ -1,6 +1,6 @@
 # Zyntro — Bilingual Omnichannel Electronics E-Commerce Platform
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-100400?logo=vercel&logoColor=white)](https://web-delta-three-q7vnpyvi79.vercel.app)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-100400?logo=vercel&logoColor=white)](https://zyntro-store.vercel.app)
 [![Backend](https://img.shields.io/badge/Spring%20Boot-3.5.16-6DB33F?logo=springboot&logoColor=white)](backend/)
 [![Web](https://img.shields.io/badge/Next.js-15.5.31-000000?logo=nextdotjs&logoColor=white)](web/)
 [![Mobile](https://img.shields.io/badge/Flutter-3.44.2-02569B?logo=flutter&logoColor=white)](mobile/)
@@ -8,7 +8,7 @@
 
 **Zyntro** is a production-styled, full-stack **bilingual (English & Arabic RTL)** electronics and home appliances e-commerce platform spanning three surfaces — **Web Storefront & Admin Studio**, **Flutter Mobile App (iOS / Android)**, and a **Spring Boot modular monolith REST API** backed by polyglot persistence (**PostgreSQL**, **MongoDB**, **Redis**, **Typesense**, and **S3/MinIO**).
 
-> **Interactive Web Demo (Static Mode on Vercel):** https://web-delta-three-q7vnpyvi79.vercel.app  
+> **Interactive Web Demo (Static Mode on Vercel):** https://zyntro-store.vercel.app  
 > Browse all **160 seeded products**, switch instantly between **English (LTR)** and **Arabic (RTL)** (preserving Western digits `0-9`), filter/search products, compare specs side-by-side, estimate Egypt delivery windows & installments, and test the cart (`ZYNTRO10` demo coupon for 10% off).  
 > *(Authentication, real checkout transactions, and admin mutations run against the full local Docker + Spring Boot stack.)*
 
