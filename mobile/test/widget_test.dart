@@ -323,7 +323,7 @@ void main() {
     await tester.pumpWidget(ZyntroApp(apiClient: apiClient));
     await tester.pumpAndSettle();
 
-    expect(find.text('Zyntro'), findsOneWidget);
+    expect(find.byKey(const Key('home_brand_logo')), findsOneWidget);
     expect(find.text('Smarter tech.\nElevated living.'), findsOneWidget);
     expect(find.text('Flash deals'), findsOneWidget);
 
@@ -345,8 +345,15 @@ void main() {
     final unselectedAccountLabel = tester.widget<Text>(find.text('Account'));
     expect(unselectedAccountLabel.style?.color, Colors.white);
 
-    // Toggle Arabic RTL
+    // Toggle Arabic RTL and verify Brand Shop + Browse categories render
     await tester.tap(find.byKey(const Key('locale_toggle_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('تسوق حسب الماركة'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('تصفح حسب القسم'),
+      200.0,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     expect(find.text('تصفح حسب القسم'), findsOneWidget);
 

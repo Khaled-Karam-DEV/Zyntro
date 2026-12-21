@@ -3,40 +3,51 @@ import 'package:flutter/material.dart';
 class ZyntroColors {
   ZyntroColors._();
 
-  static const Color primary = Color(0xFF1D4ED8);
-  static const Color primaryDark = Color(0xFF3B82F6);
-  static const Color darkButtonBg = Color(0xFFEEF0F5);
-  static const Color darkButtonFg = Color(0xFF0F1116);
-  static const Color hotRed = Color(0xFFDC2626);
+  // B.TECH Bukra Design System Palette
+  static const Color primary = Color(0xFFFF531C);
+  static const Color primaryHover = Color(0xFFFF6F36);
+  static const Color primaryDark = Color(0xFFFF531C);
+  static const Color darkButtonBg = Color(0xFFFF531C);
+  static const Color darkButtonFg = Colors.white;
+  static const Color hotRed = Color(0xFFC22025);
 
-  static const Color lightCanvas = Color(0xFFF5F7FA);
+  static const Color accentSoftLight = Color(0xFFFFF5F1);
+  static const Color accentGradFromLight = Color(0xFFFFF6F0);
+  static const Color accentGradToLight = Color(0xFFFFEBDE);
+
+  static const Color accentSoftDark = Color(0xFF2A1811);
+  static const Color accentGradFromDark = Color(0xFF2A1811);
+  static const Color accentGradToDark = Color(0xFF22130D);
+
+  static const Color lightCanvas = Color(0xFFFFFFFF);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightRaised = Color(0xFFECEFF4);
-  static const Color lightBorder = Color.fromRGBO(15, 17, 22, 0.08);
-  static const Color lightText = Color(0xFF0F1116);
-  static const Color lightMuted = Color(0xFF5B6270);
+  static const Color lightRaised = Color(0xFFF5F2F0);
+  static const Color lightBorder = Color(0xFFE2DDD9);
+  static const Color lightStrongBorder = Color(0xFFCBC6C4);
+  static const Color lightText = Color(0xFF100400);
+  static const Color lightMuted = Color(0xFF777370);
 
-  static const Color darkCanvas = Color(0xFF0F1116);
-  static const Color darkSurface = Color(0xFF17191F);
-  static const Color darkRaised = Color(0xFF1E212A);
-  static const Color darkBorder = Color.fromRGBO(255, 255, 255, 0.08);
-  static const Color darkText = Color(0xFFEEF0F5);
-  static const Color darkMuted = Color(0xFF8B93A5);
+  static const Color darkCanvas = Color(0xFF100400);
+  static const Color darkSurface = Color(0xFF180D09);
+  static const Color darkRaised = Color(0xFF241813);
+  static const Color darkBorder = Color.fromRGBO(226, 221, 217, 0.14);
+  static const Color darkText = Color(0xFFFCFBFA);
+  static const Color darkMuted = Color(0xFFACA7A5);
 
-  static const Color utilityDark = Color(0xFF0F1116);
+  static const Color utilityDark = Color(0xFF100400);
 }
 
 class ZyntroRadii {
   ZyntroRadii._();
 
-  static const double hero = 16.0;
-  static const double panel = 16.0;
-  static const double category = 14.0;
-  static const double card = 14.0;
-  static const double media = 12.0;
-  static const double button = 12.0;
-  static const double input = 12.0;
-  static const double badge = 8.0;
+  static const double hero = 24.0;
+  static const double panel = 20.0;
+  static const double category = 12.0;
+  static const double card = 20.0;
+  static const double media = 16.0;
+  static const double button = 999.0;
+  static const double input = 999.0;
+  static const double badge = 999.0;
 }
 
 class ZyntroTheme {
@@ -68,13 +79,14 @@ class ZyntroTheme {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(ZyntroRadii.card),
+          side: const BorderSide(color: ZyntroColors.lightRaised),
         ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: ZyntroColors.lightSurface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
       ),
       navigationBarTheme: const NavigationBarThemeData(
@@ -96,8 +108,8 @@ class ZyntroTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: ZyntroColors.lightText,
-          backgroundColor: ZyntroColors.lightRaised,
-          side: BorderSide.none,
+          backgroundColor: ZyntroColors.lightSurface,
+          side: const BorderSide(color: ZyntroColors.lightStrongBorder),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(ZyntroRadii.button),
           ),
@@ -106,19 +118,19 @@ class ZyntroTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: ZyntroColors.lightRaised,
-        contentPadding: const EdgeInsetsDirectional.symmetric(horizontal: 14, vertical: 12),
+        fillColor: ZyntroColors.lightSurface,
+        contentPadding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(ZyntroRadii.input),
-          borderSide: BorderSide.none,
+          borderSide: const BorderSide(color: ZyntroColors.lightBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(ZyntroRadii.input),
-          borderSide: BorderSide.none,
+          borderSide: const BorderSide(color: ZyntroColors.lightBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(ZyntroRadii.input),
-          borderSide: const BorderSide(color: ZyntroColors.primary, width: 1.5),
+          borderSide: const BorderSide(color: ZyntroColors.lightText, width: 1.5),
         ),
       ),
     );
@@ -150,13 +162,14 @@ class ZyntroTheme {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(ZyntroRadii.card),
+          side: const BorderSide(color: ZyntroColors.darkBorder),
         ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: ZyntroColors.darkSurface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
       ),
       navigationBarTheme: const NavigationBarThemeData(
@@ -178,8 +191,8 @@ class ZyntroTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: ZyntroColors.darkText,
-          backgroundColor: ZyntroColors.darkRaised,
-          side: BorderSide.none,
+          backgroundColor: ZyntroColors.darkSurface,
+          side: const BorderSide(color: ZyntroColors.darkBorder),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(ZyntroRadii.button),
           ),
@@ -189,14 +202,14 @@ class ZyntroTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: ZyntroColors.darkRaised,
-        contentPadding: const EdgeInsetsDirectional.symmetric(horizontal: 14, vertical: 12),
+        contentPadding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(ZyntroRadii.input),
-          borderSide: BorderSide.none,
+          borderSide: const BorderSide(color: ZyntroColors.darkBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(ZyntroRadii.input),
-          borderSide: BorderSide.none,
+          borderSide: const BorderSide(color: ZyntroColors.darkBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(ZyntroRadii.input),

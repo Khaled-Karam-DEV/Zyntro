@@ -26,14 +26,21 @@ class ProductInstallmentStrip extends StatelessWidget {
     final monthly = formatEgpDecimal(calculation.lowestMonthlyAmount!);
     final zeroMonths = calculation.maxZeroInterestMonths;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(ZyntroRadii.card),
+      borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(ZyntroRadii.card),
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.centerEnd,
+            end: AlignmentDirectional.centerStart,
+            colors: isDark
+                ? const [ZyntroColors.accentGradFromDark, ZyntroColors.accentGradToDark]
+                : const [ZyntroColors.accentGradFromLight, ZyntroColors.accentGradToLight],
+          ),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           children: [

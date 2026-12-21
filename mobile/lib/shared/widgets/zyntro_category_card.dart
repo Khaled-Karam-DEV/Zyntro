@@ -28,40 +28,52 @@ class ZyntroCategoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surface = Theme.of(context).cardColor;
-    final muted = isDark ? ZyntroColors.darkMuted : ZyntroColors.lightMuted;
+    final tileBg = isDark ? ZyntroColors.darkRaised : ZyntroColors.lightRaised;
+    final textPrimary = isDark ? ZyntroColors.darkText : ZyntroColors.lightText;
     final assetPath = _studioImageSlugs.contains(category.id)
         ? 'assets/images/categories/${category.id}.jpg'
         : null;
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(ZyntroRadii.card),
+      borderRadius: BorderRadius.circular(ZyntroRadii.category),
       child: Container(
-        width: 144,
-        padding: const EdgeInsetsDirectional.all(10),
+        width: 124,
+        padding: const EdgeInsetsDirectional.all(12),
         decoration: BoxDecoration(
-          color: surface,
-          borderRadius: BorderRadius.circular(ZyntroRadii.card),
+          color: tileBg,
+          borderRadius: BorderRadius.circular(ZyntroRadii.category),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
+            Text(
+              isArabic ? category.nameAr : category.nameEn,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                height: 1.2,
+                color: textPrimary,
+              ),
+            ),
+            const SizedBox(height: 8),
             Expanded(
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(
                   width: double.infinity,
-                  color: const Color(0xFFF1F4F8),
                   child: assetPath != null
                       ? Image.asset(
                           assetPath,
-                          fit: BoxFit.cover,
+                          cacheWidth: 320,
+                          fit: BoxFit.contain,
                           errorBuilder: (_, _, _) => Center(
                             child: ZyntroHardwareIcon(
                               kind: category.kind,
                               size: 36,
+                              accent: textPrimary,
                             ),
                           ),
                         )
@@ -69,29 +81,11 @@ class ZyntroCategoryCard extends StatelessWidget {
                           child: ZyntroHardwareIcon(
                             kind: category.kind,
                             size: 36,
+                            accent: textPrimary,
                           ),
                         ),
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    isArabic ? category.nameAr : category.nameEn,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Icon(
-                  Icons.arrow_forward_rounded,
-                  size: 14,
-                  color: muted,
-                ),
-              ],
             ),
           ],
         ),

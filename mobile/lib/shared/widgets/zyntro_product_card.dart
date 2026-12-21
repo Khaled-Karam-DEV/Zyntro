@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../core/network/zyntro_api_client.dart';
 import '../../core/theme/zyntro_theme.dart';
@@ -65,10 +64,17 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
     final p = widget.product;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final mediaBg = isDark ? ZyntroColors.darkRaised : ZyntroColors.lightRaised;
+    final borderColor = isDark ? ZyntroColors.darkBorder : ZyntroColors.lightRaised;
+    final chipBorder = isDark ? ZyntroColors.darkBorder : ZyntroColors.lightBorder;
+    final textPrimary = isDark ? ZyntroColors.darkText : ZyntroColors.lightText;
     final muted = isDark ? ZyntroColors.darkMuted : ZyntroColors.lightMuted;
     final accent = isDark ? ZyntroColors.primaryDark : ZyntroColors.primary;
     final currency = widget.isArabic ? 'ج.م' : 'EGP';
     final savingsLabel = _computeSavingsLabel(p, widget.isArabic, currency);
+    final wishlisted = widget.onWishlistTap != null ? widget.isWishlisted : _liked;
+    final addLabel = p.inStock
+        ? (widget.isArabic ? 'أضف للسلة' : 'Add to cart')
+        : (widget.isArabic ? 'غير متوفر' : 'Out of stock');
 
     return InkWell(
       onTap: widget.onTap,
@@ -78,16 +84,16 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(ZyntroRadii.card),
+          border: Border.all(color: borderColor),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Borderless Media Stage
+            // B.TECH Warm-Stone Square-Feel Media Stage
             SizedBox(
-              height: 108,
+              height: 118,
               width: double.infinity,
               child: Stack(
-                clipBehavior: Clip.none,
                 children: [
                   Positioned.fill(
                     child: Container(
@@ -99,7 +105,7 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
                         borderRadius: BorderRadius.circular(ZyntroRadii.media),
                         child: (p.imageUrl != null && p.imageUrl!.isNotEmpty)
                             ? Padding(
-                                padding: const EdgeInsets.all(4),
+                                padding: const EdgeInsets.all(10),
                                 child: Image.network(
                                   p.imageUrl!,
                                   cacheWidth: 420,
@@ -116,7 +122,7 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
                                     child: ZyntroHardwareIcon(
                                       kind: p.kind,
                                       size: 38,
-                                      accent: isDark ? ZyntroColors.darkText : ZyntroColors.lightText,
+                                      accent: textPrimary,
                                     ),
                                   ),
                                 ),
@@ -125,59 +131,66 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
                                 child: ZyntroHardwareIcon(
                                   kind: p.kind,
                                   size: 38,
-                                  accent: isDark ? ZyntroColors.darkText : ZyntroColors.lightText,
+                                  accent: textPrimary,
                                 ),
                               ),
                       ),
                     ),
                   ),
-                  if (savingsLabel != null)
-                    Positioned(
-                      top: -4,
-                      left: -4,
-                      child: _DiscountCornerRibbon(
-                        label: savingsLabel,
-                        isArabic: widget.isArabic,
-                      ),
-                    ),
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: InkWell(
-                      onTap: widget.onWishlistTap ?? () => setState(() => _liked = !_liked),
-                      borderRadius: BorderRadius.circular(ZyntroRadii.badge),
+                  if (!p.inStock)
+                    PositionedDirectional(
+                      bottom: 8,
+                      start: 8,
                       child: Container(
-                        width: 26,
-                        height: 26,
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(
                           color: Theme.of(context).cardColor,
                           borderRadius: BorderRadius.circular(ZyntroRadii.badge),
                         ),
+                        child: Text(
+                          widget.isArabic ? 'غير متوفر' : 'Out of stock',
+                          style: const TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w600,
+                            color: ZyntroColors.hotRed,
+                          ),
+                        ),
+                      ),
+                    ),
+                  // Top-end ghost wishlist button
+                  PositionedDirectional(
+                    top: 6,
+                    end: 6,
+                    child: InkWell(
+                      onTap: widget.onWishlistTap ?? () => setState(() => _liked = !_liked),
+                      customBorder: const CircleBorder(),
+                      child: SizedBox(
+                        width: 28,
+                        height: 28,
                         child: Icon(
-                          (widget.onWishlistTap != null ? widget.isWishlisted : _liked)
-                              ? Icons.favorite_rounded
-                              : Icons.favorite_border_rounded,
-                          size: 14,
-                          color: (widget.onWishlistTap != null ? widget.isWishlisted : _liked)
-                              ? accent
-                              : muted,
+                          wishlisted ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                          size: 18,
+                          color: wishlisted ? accent : textPrimary,
                         ),
                       ),
                     ),
                   ),
+                  // Top-start subtle compare toggle
                   if (widget.onCompareTap != null)
-                    Positioned(
-                      top: 36,
-                      right: 6,
+                    PositionedDirectional(
+                      top: 6,
+                      start: 6,
                       child: InkWell(
                         onTap: widget.onCompareTap,
-                        borderRadius: BorderRadius.circular(ZyntroRadii.badge),
+                        customBorder: const CircleBorder(),
                         child: Container(
                           width: 26,
                           height: 26,
                           decoration: BoxDecoration(
-                            color: widget.inCompare ? accent : Theme.of(context).cardColor,
-                            borderRadius: BorderRadius.circular(ZyntroRadii.badge),
+                            color: widget.inCompare
+                                ? accent
+                                : Theme.of(context).cardColor.withValues(alpha: 0.9),
+                            shape: BoxShape.circle,
                           ),
                           child: Icon(
                             Icons.compare_arrows_rounded,
@@ -187,216 +200,164 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
                         ),
                       ),
                     ),
+                  // Bottom-end signature B.TECH Orange Circular + Quick-Add
+                  PositionedDirectional(
+                    bottom: 8,
+                    end: 8,
+                    child: Semantics(
+                      button: true,
+                      enabled: p.inStock,
+                      label: addLabel,
+                      child: InkWell(
+                        onTap: p.inStock ? widget.onAddToCart : null,
+                        customBorder: const CircleBorder(),
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: p.inStock ? accent : ZyntroColors.lightBorder,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.add_rounded,
+                            size: 20,
+                            color: p.inStock ? Colors.white : const Color(0xFFACA7A5),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
 
-            // Brand & Rating
+            // Bold Price + Optional Strikethrough
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              children: [
+                Text(
+                  '${formatEgp(p.priceEgp)} $currency',
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: textPrimary,
+                  ),
+                ),
+                if (p.oldPriceEgp != null && p.oldPriceEgp! > p.priceEgp)
+                  Text(
+                    formatEgp(p.oldPriceEgp!),
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      decoration: TextDecoration.lineThrough,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: muted,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 2),
+
+            // Monthly installment line
+            Text(
+              '${widget.isArabic ? 'من' : 'From'} ${formatEgp(p.monthlyInstallmentEgp)} $currency/${widget.isArabic ? 'شهر' : 'mo'}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w400, color: muted),
+            ),
+
+            // Inline B.TECH Orange Savings Promo Text
+            if (savingsLabel != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                savingsLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: accent,
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 6),
+
+            // Brand + Rating
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  p.brand,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w500,
-                    color: muted,
+                Expanded(
+                  child: Text(
+                    p.brand,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: textPrimary,
+                    ),
                   ),
                 ),
                 if (p.reviewCount > 0 || p.rating > 0)
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.star_rounded, size: 13, color: accent),
+                      Icon(Icons.star_rounded, size: 12, color: accent),
                       const SizedBox(width: 2),
                       Text(
                         p.rating.toStringAsFixed(1),
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500),
                       ),
-                      if (p.reviewCount > 0) ...[
-                        const SizedBox(width: 2),
-                        Text(
-                          '(${p.reviewCount})',
-                          style: TextStyle(fontSize: 10, color: muted),
-                        ),
-                      ],
                     ],
-                  )
-                else
-                  Text(
-                    widget.isArabic ? 'جديد' : 'New',
-                    style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: muted),
                   ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
 
+            // 2-line product title
             Text(
               widget.isArabic ? p.titleAr : p.titleEn,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.25),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              p.specChip,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textDirection: TextDirection.ltr,
-              style: TextStyle(fontSize: 10.5, color: muted),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w400,
+                height: 1.25,
+                color: isDark ? ZyntroColors.darkMuted : const Color(0xFF615E5B),
+              ),
             ),
 
             const Spacer(),
 
-            Text(
-              '${formatEgp(p.priceEgp)} $currency',
-              textDirection: TextDirection.ltr,
-              style: TextStyle(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w700,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                color: isDark ? ZyntroColors.darkText : ZyntroColors.lightText,
-              ),
-            ),
-            Text(
-              '${widget.isArabic ? 'من' : 'From'} ${formatEgp(p.monthlyInstallmentEgp)} $currency/${widget.isArabic ? 'شهر' : 'mo'}',
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: muted),
-            ),
-            const SizedBox(height: 8),
-
-            // 8px Button
-            SizedBox(
-              width: double.infinity,
-              height: 34,
-              child: ElevatedButton.icon(
-                onPressed: p.inStock ? widget.onAddToCart : null,
-                icon: const Icon(Icons.add_shopping_cart_rounded, size: 14),
-                label: Text(
-                  p.inStock
-                      ? (widget.isArabic ? 'أضف للسلة' : 'Add to cart')
-                      : (widget.isArabic ? 'غير متوفر' : 'Out of stock'),
-                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500),
+            // Pill spec chip
+            if (p.specChip.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(ZyntroRadii.badge),
+                  border: Border.all(color: chipBorder),
+                ),
+                child: Text(
+                  p.specChip,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500,
+                    color: textPrimary,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
     );
   }
-}
-
-class _DiscountCornerRibbon extends StatelessWidget {
-  const _DiscountCornerRibbon({
-    required this.label,
-    required this.isArabic,
-  });
-
-  final String label;
-  final bool isArabic;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: SizedBox(
-        width: 78,
-        height: 78,
-        child: ClipRect(
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              // 3D fold tabs tucked behind top and left edges
-              Positioned.fill(
-                child: CustomPaint(painter: _RibbonFoldPainter()),
-              ),
-              Positioned(
-                top: 24.5,
-                left: -25,
-                child: Transform.rotate(
-                  angle: -math.pi / 4,
-                  child: Container(
-                    width: 116,
-                    height: 17,
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Color(0xFFF87171),
-                          Color(0xFFEF4444),
-                          Color(0xFFDC2626),
-                          Color(0xFFB91C1C),
-                          Color(0xFF991B1B),
-                        ],
-                        stops: [0.0, 0.18, 0.55, 0.88, 1.0],
-                      ),
-                      border: Border.symmetric(
-                        horizontal: BorderSide(
-                          color: Colors.white.withValues(alpha: 0.38),
-                          width: 0.6,
-                        ),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF7F1D1D).withValues(alpha: 0.45),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        label,
-                        textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
-                        maxLines: 1,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 8.5,
-                          fontWeight: FontWeight.w800,
-                          shadows: [
-                            Shadow(
-                              color: Color(0x88000000),
-                              offset: Offset(0, 0.8),
-                              blurRadius: 1.5,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RibbonFoldPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0xFF7F1D1D);
-    // Top-right behind-edge fold shadow
-    final topFold = Path()
-      ..moveTo(size.width, 0)
-      ..lineTo(size.width, 4)
-      ..lineTo(size.width - 4, 4)
-      ..close();
-    // Bottom-left behind-edge fold shadow
-    final leftFold = Path()
-      ..moveTo(0, size.height)
-      ..lineTo(4, size.height - 4)
-      ..lineTo(4, size.height)
-      ..close();
-    canvas.drawPath(topFold, paint);
-    canvas.drawPath(leftFold, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

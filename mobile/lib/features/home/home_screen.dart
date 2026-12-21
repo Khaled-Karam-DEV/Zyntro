@@ -13,6 +13,19 @@ import '../delivery/location_picker_bar.dart';
 import '../products/product_detail_screen.dart';
 import '../search/search_screen.dart';
 
+const List<({String slug, String name})> _brandShopItems = [
+  (slug: 'samsung', name: 'Samsung'),
+  (slug: 'apple', name: 'Apple'),
+  (slug: 'lg', name: 'LG'),
+  (slug: 'sony', name: 'Sony'),
+  (slug: 'asus', name: 'ASUS'),
+  (slug: 'xiaomi', name: 'Xiaomi'),
+  (slug: 'tornado', name: 'Tornado'),
+  (slug: 'sonos', name: 'Sonos'),
+  (slug: 'bosch', name: 'Bosch'),
+  (slug: 'hp', name: 'HP'),
+];
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
@@ -130,7 +143,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final isAr = appState.isArabic;
     final isDark = appState.isDark;
     final muted = isDark ? ZyntroColors.darkMuted : ZyntroColors.lightMuted;
+    final textPrimary = isDark ? ZyntroColors.darkText : ZyntroColors.lightText;
+    final borderColor = isDark ? ZyntroColors.darkBorder : ZyntroColors.lightBorder;
     final accent = isDark ? ZyntroColors.primaryDark : ZyntroColors.primary;
+    final accentSoft = isDark ? ZyntroColors.accentSoftDark : ZyntroColors.accentSoftLight;
 
     final sourceProducts = _liveFeatured ?? mockProducts;
     final query = appState.searchQuery.trim().toLowerCase();
@@ -145,55 +161,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return CustomScrollView(
       slivers: [
-        // Dark Utility Strip
-        SliverToBoxAdapter(
-          child: Container(
-            color: isDark ? ZyntroColors.darkSurface : ZyntroColors.utilityDark,
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 9),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    isAr
-                        ? 'تقسيط 0% حتى 36 شهراً · توصيل في نفس اليوم'
-                        : 'Same-day delivery Cairo & Giza · 0% installments 36 mo',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: ZyntroColors.darkText,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                InkWell(
-                  onTap: () => appState.setNavIndex(3),
-                  child: Text(
-                    appState.session != null
-                        ? appState.session!.fullName.split(' ').first
-                        : (isAr ? 'تسجيل الدخول' : 'Sign in'),
-                    style: const TextStyle(
-                      color: ZyntroColors.primaryDark,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        // Sticky Compact Header + Search
+        // B.TECH Sticky Header with Nano Banana Logo + Pill Search + Delivery Bar
         SliverAppBar(
           pinned: true,
           floating: false,
-          toolbarHeight: 156,
+          toolbarHeight: 152,
           automaticallyImplyLeading: false,
           backgroundColor: Theme.of(context).cardColor,
           surfaceTintColor: Colors.transparent,
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Container(height: 1, color: borderColor),
+          ),
           flexibleSpace: Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 16, 10),
             child: Column(
@@ -201,48 +180,38 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: isDark ? ZyntroColors.darkText : ZyntroColors.lightText,
-                        borderRadius: BorderRadius.circular(ZyntroRadii.button),
-                      ),
-                      child: Icon(
-                        Icons.bolt_rounded,
-                        color: isDark ? ZyntroColors.darkCanvas : Colors.white,
-                        size: 19,
-                      ),
+                    Image.asset(
+                      isDark
+                          ? 'assets/images/brand/zyntro-logo-dark.png'
+                          : 'assets/images/brand/zyntro-logo-light.png',
+                      key: const Key('home_brand_logo'),
+                      height: 26,
+                      fit: BoxFit.contain,
+                      semanticLabel: 'Zyntro',
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Zyntro',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.1),
-                          ),
-                          Text(
-                            isAr ? 'إلكترونيات وأجهزة منزلية' : 'Electronics & appliances',
-                            style: TextStyle(fontSize: 10.5, color: muted, fontWeight: FontWeight.w500),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _HeaderChipButton(
+                    const Spacer(),
+                    InkWell(
                       key: const Key('locale_toggle_btn'),
                       onTap: appState.toggleLocale,
-                      child: Text(
-                        isAr ? 'EN' : 'AR',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                      borderRadius: BorderRadius.circular(ZyntroRadii.badge),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        child: Text(
+                          isAr ? 'EN' : 'عربي',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: textPrimary,
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 4),
                     Builder(
                       builder: (btnContext) {
-                        return _HeaderChipButton(
+                        return InkWell(
                           key: const Key('theme_toggle_btn'),
+                          customBorder: const CircleBorder(),
                           onTap: () {
                             final box = btnContext.findRenderObject() as RenderBox?;
                             if (box != null && box.hasSize && onToggleTheme != null) {
@@ -252,10 +221,18 @@ class _HomeScreenState extends State<HomeScreen> {
                               appState.toggleTheme();
                             }
                           },
-                          child: Icon(
-                            isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                            size: 16,
-                            color: isDark ? ZyntroColors.darkText : ZyntroColors.lightText,
+                          child: Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: isDark ? ZyntroColors.darkRaised : ZyntroColors.lightRaised,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                              size: 18,
+                              color: textPrimary,
+                            ),
                           ),
                         );
                       },
@@ -263,7 +240,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
                 SizedBox(
-                  height: 42,
+                  height: 44,
                   child: TextField(
                     key: const Key('home_search_field'),
                     controller: _searchController,
@@ -272,17 +249,18 @@ class _HomeScreenState extends State<HomeScreen> {
                     onTap: () => _openSearchScreen(),
                     onChanged: appState.setSearchQuery,
                     onSubmitted: (value) => _openSearchScreen(initialQuery: value),
+                    cursorColor: accent,
                     decoration: InputDecoration(
                       hintText: isAr
-                          ? 'ابحث عن شاشات، موبايلات، لابتوب...'
-                          : 'Search TVs, phones, laptops, PS5...',
-                      hintStyle: TextStyle(fontSize: 12.5, color: muted),
-                      prefixIcon: const Icon(Icons.search_rounded, size: 19),
-                      contentPadding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
+                          ? 'بتدور على إيه؟'
+                          : 'What are you looking for?',
+                      hintStyle: TextStyle(fontSize: 13, color: muted),
+                      prefixIcon: Icon(Icons.search_rounded, size: 20, color: textPrimary),
+                      contentPadding: const EdgeInsetsDirectional.symmetric(horizontal: 14),
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 DeliveryBar(
                   appState: appState,
                   apiClient: _api,
@@ -293,34 +271,46 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
 
-        // Inset 16px Mobile Hero Panel
+        // B.TECH Rounded 24px Espresso Hero Banner
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 8),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 6),
             child: Container(
-              padding: const EdgeInsetsDirectional.all(18),
+              padding: const EdgeInsetsDirectional.all(22),
               decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
+                color: ZyntroColors.utilityDark,
                 borderRadius: BorderRadius.circular(ZyntroRadii.hero),
+                gradient: const LinearGradient(
+                  begin: AlignmentDirectional.topStart,
+                  end: AlignmentDirectional.bottomEnd,
+                  colors: [
+                    Color(0xFF100400),
+                    Color(0xFF281108),
+                    Color(0xFF3E180A),
+                  ],
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     isAr ? 'مجموعة 2026' : '2026 collection',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: accent,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.4,
+                      color: ZyntroColors.primary,
                     ),
                   ),
                   const SizedBox(height: 10),
                   Text(
                     isAr ? 'تكنولوجيا أذكى.\nحياة أسهل.' : 'Smarter tech.\nElevated living.',
                     style: const TextStyle(
-                      fontSize: 23,
-                      fontWeight: FontWeight.w600,
-                      height: 1.16,
+                      fontSize: 25,
+                      fontWeight: FontWeight.w800,
+                      height: 1.12,
+                      letterSpacing: -0.4,
+                      color: Colors.white,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -328,17 +318,29 @@ class _HomeScreenState extends State<HomeScreen> {
                     isAr
                         ? 'هواتف وشاشات 4K وأجهزة منزلية بتقسيط 0% وضمان رسمي.'
                         : 'Flagship phones, 4K OLED TVs and smart appliances with 0% installments.',
-                    style: TextStyle(fontSize: 12.5, color: muted, height: 1.4),
+                    style: const TextStyle(fontSize: 12.5, color: Color(0xFFD6CEC9), height: 1.4),
                   ),
-                  const SizedBox(height: 14),
-                  Row(
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
                     children: [
                       ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: ZyntroColors.utilityDark,
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                        ),
                         onPressed: () => appState.setNavIndex(1),
                         child: Text(isAr ? 'تسوق الآن' : 'Shop flagships'),
                       ),
-                      const SizedBox(width: 10),
                       OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Color(0x55FFFFFF)),
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                        ),
                         onPressed: () => appState.setNavIndex(3),
                         child: Text(isAr ? 'حسابي' : 'OTP sign in'),
                       ),
@@ -350,15 +352,128 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
 
-        // Quiet Neutral Flash Deals Header Row + Tabular Countdown Keycaps
+        // Brand Shop Horizontal Circular Medallions (10 Real Logos)
+        SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 18, 16, 10),
+                child: Text(
+                  isAr ? 'تسوق حسب الماركة' : 'BRAND SHOP',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: isAr ? 0 : 0.2,
+                    color: textPrimary,
+                  ),
+                ),
+              ),
+              SizedBox(
+                height: 82,
+                child: ListView.separated(
+                  padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _brandShopItems.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) {
+                    final brand = _brandShopItems[index];
+                    return Semantics(
+                      button: true,
+                      label: brand.name,
+                      child: InkWell(
+                        onTap: () => _openSearchScreen(initialQuery: brand.name),
+                        customBorder: const CircleBorder(),
+                        child: Container(
+                          width: 74,
+                          height: 74,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Image.asset(
+                            'assets/images/brands/${brand.slug}.png',
+                            cacheWidth: 180,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) => Center(
+                              child: Text(
+                                brand.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: ZyntroColors.lightText,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // Flash Deals Header Row + Orange Pill
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 18, 16, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isAr ? 'عروض الفلاش' : 'Flash deals',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: textPrimary,
+                        ),
+                      ),
+                      Text(
+                        isAr ? 'خصومات حتى 19% لفترة محدودة' : 'Up to 19% off limited stock',
+                        style: TextStyle(fontSize: 11.5, color: muted),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: accentSoft,
+                    borderRadius: BorderRadius.circular(ZyntroRadii.badge),
+                  ),
+                  child: Text(
+                    isAr ? 'لفترة محدودة' : 'Limited time',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: accent,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        // B.TECH Orange ZYNTRO CARE Promo Banner
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 6),
             child: Container(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: 14, vertical: 12),
+              padding: const EdgeInsetsDirectional.all(18),
               decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(ZyntroRadii.panel),
+                color: ZyntroColors.primary,
+                borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
                 children: [
@@ -366,24 +481,49 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          isAr ? 'عروض الفلاش' : 'Flash deals',
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                        Row(
+                          children: [
+                            const Icon(Icons.verified_user_outlined, size: 16, color: Colors.white),
+                            const SizedBox(width: 6),
+                            Text(
+                              isAr ? 'زينترو كير' : 'ZYNTRO CARE',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.5,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
                         ),
+                        const SizedBox(height: 6),
                         Text(
-                          isAr ? 'خصومات حتى 19% لفترة محدودة' : 'Up to 19% off limited stock',
-                          style: TextStyle(fontSize: 11.5, color: muted),
+                          isAr ? 'حماية وضمان لأجهزتك' : 'Device protection & care',
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          isAr
+                              ? 'ضمان ممتد · توصيل سريع · تقسيط 0%'
+                              : 'Official warranty · Fast delivery · 0% plans',
+                          style: const TextStyle(fontSize: 11.5, color: Color(0xEEFFFFFF)),
                         ),
                       ],
                     ),
                   ),
-                  Text(
-                    isAr ? 'لفترة محدودة' : 'Limited time',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: accent,
+                  const SizedBox(width: 10),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: ZyntroColors.utilityDark,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     ),
+                    onPressed: () => appState.setNavIndex(1),
+                    child: Text(isAr ? 'استكشف' : 'Explore'),
                   ),
                 ],
               ),
@@ -391,20 +531,24 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
 
-        // Horizontal 14px Category Carousel
+        // Portrait B.TECH Category Carousel
         SliverToBoxAdapter(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 10),
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 18, 16, 10),
                 child: Text(
                   isAr ? 'تصفح حسب القسم' : 'Browse categories',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: textPrimary,
+                  ),
                 ),
               ),
               SizedBox(
-                height: 146,
+                height: 164,
                 child: ListView.separated(
                   padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
                   scrollDirection: Axis.horizontal,
@@ -424,25 +568,37 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
 
-        // Trending Products Responsive Grid
+        // Trending Products Grid
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 18, 16, 10),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 20, 16, 10),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   isAr ? 'الأكثر مبيعاً الآن' : 'Trending products',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: textPrimary,
+                  ),
                 ),
                 InkWell(
                   onTap: () => appState.setNavIndex(1),
-                  child: Text(
-                    isAr ? 'عرض الكل' : 'View all',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      color: accent,
+                  borderRadius: BorderRadius.circular(ZyntroRadii.badge),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: isDark ? ZyntroColors.darkRaised : ZyntroColors.lightRaised,
+                      borderRadius: BorderRadius.circular(ZyntroRadii.badge),
+                    ),
+                    child: Text(
+                      isAr ? 'عرض الكل' : 'View all',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: textPrimary,
+                      ),
                     ),
                   ),
                 ),
@@ -470,7 +626,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisCount: crossAxisCount,
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
-                  childAspectRatio: 0.62,
+                  childAspectRatio: 0.60,
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
@@ -523,32 +679,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _HeaderChipButton extends StatelessWidget {
-  const _HeaderChipButton({super.key, required this.onTap, required this.child});
-
-  final VoidCallback onTap;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(ZyntroRadii.button),
-      child: Container(
-        height: 36,
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          color: isDark ? ZyntroColors.darkRaised : ZyntroColors.lightRaised,
-          borderRadius: BorderRadius.circular(ZyntroRadii.button),
-        ),
-        alignment: Alignment.center,
-        child: child,
-      ),
     );
   }
 }
