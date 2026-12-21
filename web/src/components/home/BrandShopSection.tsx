@@ -40,20 +40,21 @@ export function BrandShopSection() {
   const [brokenLogos, setBrokenLogos] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     zyntroApi
-      .getCatalogBrands(undefined, locale)
+      .getCatalogBrands(undefined, locale, { signal: controller.signal })
       .then((res) => {
-        if (active && res.data && res.data.length > 0) {
+        if (!controller.signal.aborted && res.data && res.data.length > 0) {
           setBrands(res.data);
           setBrokenLogos({});
         }
       })
-      .catch(() => {
-        if (active) setBrands([]);
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (!controller.signal.aborted) setBrands([]);
       });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [locale]);
 

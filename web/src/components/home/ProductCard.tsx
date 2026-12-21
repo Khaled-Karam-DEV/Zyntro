@@ -88,7 +88,7 @@ export function ProductCard({ product }: { product: ProductItem }) {
       {safeImageUrl && !imgFailed ? (
         <>
           {loadedSrc !== safeImageUrl && (
-            <div className="absolute inset-0 bg-[var(--bg-raised)] animate-pulse" />
+            <div className="absolute inset-0 bg-[#f5f2f0] animate-pulse" />
           )}
           <img
             ref={imgRef}
@@ -97,7 +97,7 @@ export function ProductCard({ product }: { product: ProductItem }) {
             loading="lazy"
             onLoad={() => setLoadedSrc(safeImageUrl || null)}
             onError={() => setImgFailed(true)}
-            className={`relative z-[1] h-full w-full object-contain mix-blend-multiply dark:mix-blend-normal transition-opacity duration-200 ${
+            className={`relative z-[1] h-full w-full object-contain mix-blend-multiply transition-opacity duration-200 ${
               loadedSrc === safeImageUrl ? "opacity-100" : "opacity-0"
             }`}
           />
@@ -109,7 +109,7 @@ export function ProductCard({ product }: { product: ProductItem }) {
   );
 
   const mediaContent = (
-    <div className="relative aspect-square w-full overflow-hidden rounded-[16px] lg:rounded-[20px] bg-[var(--bg-raised)] select-none">
+    <div className="relative aspect-square w-full overflow-hidden rounded-[16px] lg:rounded-[20px] bg-[var(--bg-raised)] dark:bg-[#f5f2f0] select-none">
       {href ? (
         <Link
           href={href}
@@ -124,7 +124,7 @@ export function ProductCard({ product }: { product: ProductItem }) {
       )}
 
       {!inStock && (
-        <div className="pointer-events-none absolute start-3 bottom-3 z-10 rounded-full bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--negative)]">
+        <div className="pointer-events-none absolute start-3 bottom-3 z-10 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-[var(--negative)]">
           {t.outOfStock}
         </div>
       )}
@@ -137,7 +137,7 @@ export function ProductCard({ product }: { product: ProductItem }) {
           void toggleWishlist(product.id, null, product.slug);
         }}
         aria-label={t.ariaWishlist}
-        className="absolute end-2.5 top-2.5 z-10 flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/70 cursor-pointer transition-colors"
+        className="absolute end-2.5 top-2.5 z-10 flex h-10 w-10 items-center justify-center rounded-full text-[#100400] hover:bg-white/70 cursor-pointer transition-colors"
       >
         <Heart
           className={`h-5 w-5 ${liked ? "fill-[var(--accent)] text-[var(--accent)]" : ""}`}
@@ -166,7 +166,7 @@ export function ProductCard({ product }: { product: ProductItem }) {
           className={`absolute start-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full cursor-pointer transition-colors ${
             inCompare
               ? "bg-[var(--accent)] text-white"
-              : "bg-[var(--bg-surface)]/80 text-[var(--text-secondary)] hover:text-[var(--accent)]"
+              : "bg-white/90 text-[#615e5b] hover:text-[var(--accent)]"
           }`}
         >
           <Scale className="h-4 w-4" strokeWidth={1.6} />

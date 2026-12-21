@@ -1422,11 +1422,17 @@ export const zyntroApi = {
       `/api/v1/catalog/categories/${encodeURIComponent(slug)}?locale=${encodeURIComponent(locale)}`
     ),
 
-  getCatalogBrands: (category: string | undefined, locale: string) => {
+  getCatalogBrands: (
+    category: string | undefined,
+    locale: string,
+    options?: { signal?: AbortSignal }
+  ) => {
     const query = category && category !== "all"
       ? `category=${encodeURIComponent(category)}&locale=${encodeURIComponent(locale)}`
       : `locale=${encodeURIComponent(locale)}`;
-    return request<CatalogBrand[]>(`/api/v1/catalog/brands?${query}`);
+    return request<CatalogBrand[]>(`/api/v1/catalog/brands?${query}`, {
+      signal: options?.signal,
+    });
   },
 
   adminListCategories: () => request<AdminCatalogCategory[]>("/api/v1/admin/catalog/categories"),

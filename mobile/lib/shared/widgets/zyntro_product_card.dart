@@ -221,7 +221,7 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
                           child: Icon(
                             Icons.add_rounded,
                             size: 20,
-                            color: p.inStock ? Colors.white : const Color(0xFFACA7A5),
+                            color: p.inStock ? Colors.white : ZyntroColors.disabledIcon,
                           ),
                         ),
                       ),
@@ -329,7 +329,7 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
                 fontSize: 12,
                 fontWeight: FontWeight.w400,
                 height: 1.25,
-                color: isDark ? ZyntroColors.darkMuted : const Color(0xFF615E5B),
+                color: isDark ? ZyntroColors.darkMuted : ZyntroColors.lightSecondary,
               ),
             ),
 

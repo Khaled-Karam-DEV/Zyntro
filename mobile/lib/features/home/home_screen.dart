@@ -12,19 +12,7 @@ import '../comparison/compare_toggle_helper.dart';
 import '../delivery/location_picker_bar.dart';
 import '../products/product_detail_screen.dart';
 import '../search/search_screen.dart';
-
-const List<({String slug, String name})> _brandShopItems = [
-  (slug: 'samsung', name: 'Samsung'),
-  (slug: 'apple', name: 'Apple'),
-  (slug: 'lg', name: 'LG'),
-  (slug: 'sony', name: 'Sony'),
-  (slug: 'asus', name: 'ASUS'),
-  (slug: 'xiaomi', name: 'Xiaomi'),
-  (slug: 'tornado', name: 'Tornado'),
-  (slug: 'sonos', name: 'Sonos'),
-  (slug: 'bosch', name: 'Bosch'),
-  (slug: 'hp', name: 'HP'),
-];
+import 'widgets/home_promo_sections.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -49,6 +37,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late final FocusNode _searchFocusNode;
   List<ProductModel>? _liveFeatured;
   List<CategoryModel>? _liveCategories;
+  List<({String slug, String name})>? _liveBrands;
   bool _loadingFeatured = true;
   int _requestSeq = 0;
   String? _lastLocale;
@@ -111,13 +100,22 @@ class _HomeScreenState extends State<HomeScreen> {
     final menuFuture = _api
         .fetchMegaMenu(locale)
         .catchError((_) => const <MegaMenuNodeItem>[]);
+    final brandsFuture = _api
+        .fetchCatalogBrands(locale: locale)
+        .catchError((_) => const <CatalogBrandItem>[]);
 
     final resProducts = await productsFuture;
     final resMenu = await menuFuture;
+    final resBrands = await brandsFuture;
     if (!mounted || seq != _requestSeq) return;
     setState(() {
       if (resProducts != null && resProducts.items.isNotEmpty) {
         _liveFeatured = resProducts.items;
+      }
+      if (resBrands.isNotEmpty) {
+        _liveBrands = resBrands
+            .map((b) => (slug: b.slug, name: b.name))
+            .toList();
       }
       if (resMenu.isNotEmpty) {
         _liveCategories = resMenu
@@ -318,7 +316,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     isAr
                         ? 'هواتف وشاشات 4K وأجهزة منزلية بتقسيط 0% وضمان رسمي.'
                         : 'Flagship phones, 4K OLED TVs and smart appliances with 0% installments.',
-                    style: const TextStyle(fontSize: 12.5, color: Color(0xFFD6CEC9), height: 1.4),
+                    style: const TextStyle(fontSize: 12.5, color: ZyntroColors.heroMutedText, height: 1.4),
                   ),
                   const SizedBox(height: 16),
                   Wrap(
@@ -352,71 +350,14 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
 
-        // Brand Shop Horizontal Circular Medallions (10 Real Logos)
+        // Brand Shop Horizontal Circular Medallions (Live + 10 Bundled Logos)
         SliverToBoxAdapter(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(16, 18, 16, 10),
-                child: Text(
-                  isAr ? 'تسوق حسب الماركة' : 'BRAND SHOP',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: isAr ? 0 : 0.2,
-                    color: textPrimary,
-                  ),
-                ),
-              ),
-              SizedBox(
-                height: 82,
-                child: ListView.separated(
-                  padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _brandShopItems.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 12),
-                  itemBuilder: (context, index) {
-                    final brand = _brandShopItems[index];
-                    return Semantics(
-                      button: true,
-                      label: brand.name,
-                      child: InkWell(
-                        onTap: () => _openSearchScreen(initialQuery: brand.name),
-                        customBorder: const CircleBorder(),
-                        child: Container(
-                          width: 74,
-                          height: 74,
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: borderColor),
-                          ),
-                          child: Image.asset(
-                            'assets/images/brands/${brand.slug}.png',
-                            cacheWidth: 180,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, _, _) => Center(
-                              child: Text(
-                                brand.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: ZyntroColors.lightText,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
+          child: HomeBrandShopStrip(
+            brands: _liveBrands ?? defaultBrandShopItems,
+            isArabic: isAr,
+            borderColor: borderColor,
+            textPrimary: textPrimary,
+            onSelectBrand: (brandName) => _openSearchScreen(initialQuery: brandName),
           ),
         ),
 
@@ -467,67 +408,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
         // B.TECH Orange ZYNTRO CARE Promo Banner
         SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 6),
-            child: Container(
-              padding: const EdgeInsetsDirectional.all(18),
-              decoration: BoxDecoration(
-                color: ZyntroColors.primary,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.verified_user_outlined, size: 16, color: Colors.white),
-                            const SizedBox(width: 6),
-                            Text(
-                              isAr ? 'زينترو كير' : 'ZYNTRO CARE',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.5,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          isAr ? 'حماية وضمان لأجهزتك' : 'Device protection & care',
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          isAr
-                              ? 'ضمان ممتد · توصيل سريع · تقسيط 0%'
-                              : 'Official warranty · Fast delivery · 0% plans',
-                          style: const TextStyle(fontSize: 11.5, color: Color(0xEEFFFFFF)),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: ZyntroColors.utilityDark,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    ),
-                    onPressed: () => appState.setNavIndex(1),
-                    child: Text(isAr ? 'استكشف' : 'Explore'),
-                  ),
-                ],
-              ),
-            ),
+          child: HomeCarePromoBanner(
+            isArabic: isAr,
+            onExplore: () => appState.setNavIndex(1),
           ),
         ),
 

@@ -76,7 +76,7 @@ export function Footer() {
               </span>
             </a>
 
-            <div className="flex w-full items-center justify-between pt-1">
+            <div className="flex w-full items-center justify-between pt-2">
               {[
                 {
                   label: "Instagram",
@@ -96,11 +96,11 @@ export function Footer() {
                   role="img"
                   aria-label={social.label}
                   title={social.label}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-white hover:border-[#ff531c] hover:text-[#ff531c] transition-colors"
+                  className="inline-flex h-10 w-10 items-center justify-center text-white hover:text-[#ff531c] transition-colors"
                 >
                   <svg
                     viewBox="0 0 24 24"
-                    className="h-5 w-5"
+                    className="h-8 w-8"
                     fill="currentColor"
                     aria-hidden="true"
                   >

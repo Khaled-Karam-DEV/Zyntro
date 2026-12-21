@@ -25,7 +25,10 @@ class ZyntroColors {
   static const Color lightBorder = Color(0xFFE2DDD9);
   static const Color lightStrongBorder = Color(0xFFCBC6C4);
   static const Color lightText = Color(0xFF100400);
+  static const Color lightSecondary = Color(0xFF615E5B);
   static const Color lightMuted = Color(0xFF777370);
+  static const Color disabledIcon = Color(0xFFACA7A5);
+  static const Color heroMutedText = Color(0xFFD6CEC9);
 
   static const Color darkCanvas = Color(0xFF100400);
   static const Color darkSurface = Color(0xFF180D09);
