@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Archivo, DM_Sans, Noto_Sans_Arabic } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
 import { CompareProvider } from "@/context/CompareContext";
@@ -10,21 +10,25 @@ import { CompareTray } from "@/components/compare/CompareTray";
 import { LocationPickerModal } from "@/components/delivery/LocationPickerModal";
 import { ToastBanner } from "@/components/ui/ToastBanner";
 
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const dmSans = localFont({
+  src: "./fonts/dm-sans-latin.woff2",
+  weight: "400 700",
   variable: "--font-sans",
+  display: "swap",
 });
 
-const archivo = Archivo({
-  subsets: ["latin"],
-  weight: ["700", "800", "900"],
+const archivo = localFont({
+  src: "./fonts/archivo-latin.woff2",
+  weight: "700 900",
   variable: "--font-display",
+  display: "swap",
 });
 
-const notoSansArabic = Noto_Sans_Arabic({
-  subsets: ["arabic"],
+const notoSansArabic = localFont({
+  src: "./fonts/noto-sans-arabic.woff2",
+  weight: "100 900",
   variable: "--font-arabic",
+  display: "swap",
 });
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
