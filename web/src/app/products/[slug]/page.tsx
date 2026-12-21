@@ -38,7 +38,7 @@ const fetchProductForSeo = cache(async (slug: string): Promise<ProductDetail | n
   if (!SLUG_REGEX.test(slug)) {
     return null;
   }
-  if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") {
+  if ((process.env.NEXT_PUBLIC_DEMO_MODE ?? "").trim() === "true") {
     const map = loadDemoProductDetails();
     return map?.[slug] ?? null;
   }
