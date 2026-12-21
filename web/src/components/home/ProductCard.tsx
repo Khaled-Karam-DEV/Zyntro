@@ -83,10 +83,48 @@ export function ProductCard({ product }: { product: ProductItem }) {
     }
   };
 
+  const imageStage = (
+    <>
+      {safeImageUrl && !imgFailed ? (
+        <>
+          {loadedSrc !== safeImageUrl && (
+            <div className="absolute inset-0 bg-[var(--bg-raised)] animate-pulse" />
+          )}
+          <img
+            ref={imgRef}
+            src={safeImageUrl}
+            alt={title}
+            loading="lazy"
+            onLoad={() => setLoadedSrc(safeImageUrl || null)}
+            onError={() => setImgFailed(true)}
+            className={`relative z-[1] h-full w-full object-contain mix-blend-multiply dark:mix-blend-normal transition-opacity duration-200 ${
+              loadedSrc === safeImageUrl ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        </>
+      ) : (
+        <TechIllustration kind={product.kind} className="h-32 w-32" />
+      )}
+    </>
+  );
+
   const mediaContent = (
-    <div className="relative aspect-square w-full overflow-hidden rounded-[16px] lg:rounded-[20px] bg-[var(--bg-raised)] p-5 flex items-center justify-center select-none">
+    <div className="relative aspect-square w-full overflow-hidden rounded-[16px] lg:rounded-[20px] bg-[var(--bg-raised)] select-none">
+      {href ? (
+        <Link
+          href={href}
+          className="flex h-full w-full items-center justify-center p-5"
+        >
+          {imageStage}
+        </Link>
+      ) : (
+        <div className="flex h-full w-full items-center justify-center p-5">
+          {imageStage}
+        </div>
+      )}
+
       {!inStock && (
-        <div className="absolute start-3 bottom-3 z-10 rounded-full bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--negative)]">
+        <div className="pointer-events-none absolute start-3 bottom-3 z-10 rounded-full bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--negative)]">
           {t.outOfStock}
         </div>
       )}
@@ -95,7 +133,6 @@ export function ProductCard({ product }: { product: ProductItem }) {
       <button
         type="button"
         onClick={(e) => {
-          e.preventDefault();
           e.stopPropagation();
           void toggleWishlist(product.id, null, product.slug);
         }}
@@ -113,7 +150,6 @@ export function ProductCard({ product }: { product: ProductItem }) {
         <button
           type="button"
           onClick={(e) => {
-            e.preventDefault();
             e.stopPropagation();
             toggleItem({
               slug: product.slug!,
@@ -137,27 +173,6 @@ export function ProductCard({ product }: { product: ProductItem }) {
         </button>
       )}
 
-      {safeImageUrl && !imgFailed ? (
-        <>
-          {loadedSrc !== safeImageUrl && (
-            <div className="absolute inset-0 bg-[var(--bg-raised)] animate-pulse" />
-          )}
-          <img
-            ref={imgRef}
-            src={safeImageUrl}
-            alt={title}
-            loading="lazy"
-            onLoad={() => setLoadedSrc(safeImageUrl || null)}
-            onError={() => setImgFailed(true)}
-            className={`relative z-[1] h-full w-full object-contain mix-blend-multiply dark:mix-blend-normal transition-opacity duration-200 ${
-              loadedSrc === safeImageUrl ? "opacity-100" : "opacity-0"
-            }`}
-          />
-        </>
-      ) : (
-        <TechIllustration kind={product.kind} className="h-32 w-32" />
-      )}
-
       {/* Bottom-right Signature B.TECH Orange Circular + Quick-Add */}
       <button
         type="button"
@@ -178,13 +193,7 @@ export function ProductCard({ product }: { product: ProductItem }) {
 
   return (
     <article className="group flex h-full flex-col rounded-[20px] lg:rounded-[24px] border border-[var(--bg-raised)] bg-[var(--bg-surface)] p-3 transition-shadow hover:shadow-[var(--shadow-sm)]">
-      {href ? (
-        <Link href={href} className="block">
-          {mediaContent}
-        </Link>
-      ) : (
-        mediaContent
-      )}
+      {mediaContent}
 
       <div className="mt-4 flex flex-1 flex-col px-1">
         {/* Bold Price + Strikethrough */}
