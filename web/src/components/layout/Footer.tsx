@@ -66,13 +66,13 @@ export function Footer() {
             </div>
 
             <a
-              href="tel:19966"
+              href="tel:19705"
               className="flex h-12 w-full items-center justify-between rounded-full border border-white/10 bg-[#ff531c]/10 px-5 text-sm font-medium text-white hover:bg-[#ff531c]/20 transition-colors"
             >
               <span>{isAr ? "اتصل بنا" : "Call us"}</span>
               <span className="inline-flex items-center gap-2 font-mono-tabular" dir="ltr">
                 <Phone className="h-4 w-4 text-white" strokeWidth={1.75} />
-                <span>19966</span>
+                <span>19705</span>
               </span>
             </a>
 
@@ -111,41 +111,13 @@ export function Footer() {
           ))}
         </div>
 
-        {/* Full-Width Outlined Brand Watermark */}
-        <div className="pt-2" dir="ltr">
-          <svg
-            viewBox="0 0 1200 180"
-            className="w-full h-auto select-none"
-            aria-hidden="true"
-          >
-            <text
-              x="0"
-              y="155"
-              fontFamily="var(--font-display), Archivo, sans-serif"
-              fontSize="195"
-              fontWeight="900"
-              letterSpacing="14"
-              fill="none"
-              stroke="rgba(255,255,255,0.22)"
-              strokeWidth="2"
-            >
-              Z
-            </text>
-            <circle cx="195" cy="112" r="46" fill="#ff531c" />
-            <text
-              x="275"
-              y="155"
-              fontFamily="var(--font-display), Archivo, sans-serif"
-              fontSize="195"
-              fontWeight="900"
-              letterSpacing="18"
-              fill="none"
-              stroke="rgba(255,255,255,0.22)"
-              strokeWidth="2"
-            >
-              YNTRO
-            </text>
-          </svg>
+        {/* Brand Hero Logo */}
+        <div className="pt-4 pb-2 flex justify-center sm:justify-start">
+          <img
+            src="/images/brand/zyntro-logo-dark.png"
+            alt={t.brandName}
+            className="w-full max-w-[460px] sm:max-w-[540px] h-auto object-contain opacity-95 select-none"
+          />
         </div>
 
         {/* Bottom Bar */}

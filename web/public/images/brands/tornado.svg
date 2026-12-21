@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 48" role="img" aria-label="Tornado">
+  <path d="M12 10 C55 2, 132 2, 170 11 C134 7, 62 7, 16 14 Z" fill="#E31E24"/>
+  <path d="M18 16 C48 11, 86 11, 118 15 C84 14, 48 15, 22 19 Z" fill="#0A2463"/>
+  <text
+    x="90"
+    y="37"
+    text-anchor="middle"
+    font-family="Arial Black, Impact, Helvetica Neue, Arial, sans-serif"
+    font-size="27"
+    font-weight="900"
+    font-style="italic"
+    letter-spacing="1.2"
+    fill="#E31E24"
+  >TORNADO</text>
+  <rect x="24" y="41" width="132" height="3" rx="1.5" fill="#0A2463"/>
+</svg>

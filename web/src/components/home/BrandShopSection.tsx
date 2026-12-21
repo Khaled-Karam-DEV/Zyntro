@@ -6,15 +6,32 @@ import { useApp } from "@/context/AppContext";
 import { CatalogBrand, zyntroApi } from "@/lib/api";
 import { sanitizeImageSrc } from "@/lib/format";
 
+const LOCAL_BRAND_LOGOS: Record<string, string> = {
+  samsung: "/images/brands/samsung.svg",
+  apple: "/images/brands/apple.svg",
+  lg: "/images/brands/lg.svg",
+  sony: "/images/brands/sony.svg",
+  asus: "/images/brands/asus.svg",
+  xiaomi: "/images/brands/xiaomi.svg",
+  tornado: "/images/brands/tornado.svg",
+  sonos: "/images/brands/sonos.svg",
+  bosch: "/images/brands/bosch.svg",
+  hp: "/images/brands/hp.svg",
+};
+
+const COMPACT_LOGO_SLUGS = new Set(["apple", "hp", "xiaomi", "lg", "bosch"]);
+
 const FALLBACK_BRANDS = [
   { slug: "samsung", name: "Samsung" },
   { slug: "apple", name: "Apple" },
   { slug: "lg", name: "LG" },
   { slug: "sony", name: "Sony" },
+  { slug: "asus", name: "ASUS" },
   { slug: "xiaomi", name: "Xiaomi" },
+  { slug: "tornado", name: "Tornado" },
+  { slug: "sonos", name: "Sonos" },
+  { slug: "bosch", name: "Bosch" },
   { slug: "hp", name: "HP" },
-  { slug: "dell", name: "Dell" },
-  { slug: "lenovo", name: "Lenovo" },
 ];
 
 export function BrandShopSection() {
@@ -42,12 +59,19 @@ export function BrandShopSection() {
 
   const displayBrands =
     brands.length > 0
-      ? brands.map((b) => ({
+      ? brands.map((b) => {
+          const slugKey = b.slug.toLowerCase();
+          return {
+            slug: b.slug,
+            name: b.name,
+            logoUrl: sanitizeImageSrc(b.logoUrl, "") || LOCAL_BRAND_LOGOS[slugKey] || "",
+          };
+        })
+      : FALLBACK_BRANDS.map((b) => ({
           slug: b.slug,
           name: b.name,
-          logoUrl: sanitizeImageSrc(b.logoUrl, ""),
-        }))
-      : FALLBACK_BRANDS.map((b) => ({ slug: b.slug, name: b.name, logoUrl: "" }));
+          logoUrl: LOCAL_BRAND_LOGOS[b.slug] || "",
+        }));
 
   return (
     <section className="mx-auto max-w-[1440px] px-4 pt-10 sm:px-8 lg:px-12">
@@ -55,15 +79,17 @@ export function BrandShopSection() {
         {locale === "ar" ? "تسوق حسب الماركة" : "BRAND SHOP"}
       </h2>
 
-      <div className="flex items-center gap-4 sm:gap-7 overflow-x-auto pb-2">
+      <div className="flex items-center gap-4 sm:gap-6 overflow-x-auto pb-2">
         {displayBrands.map((brand) => {
           const showLogo = Boolean(brand.logoUrl) && !brokenLogos[brand.slug];
+          const isCompact = COMPACT_LOGO_SLUGS.has(brand.slug.toLowerCase());
           return (
             <Link
               key={brand.slug}
               href={`/search?brand=${encodeURIComponent(brand.slug)}`}
-              className="group flex h-20 w-20 sm:h-[104px] sm:w-[104px] shrink-0 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-raised)] p-3 text-center hover:border-[var(--text-primary)] transition-colors"
+              aria-label={brand.name}
               title={brand.name}
+              className="group flex h-20 w-20 sm:h-[108px] sm:w-[108px] shrink-0 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-white p-4 sm:p-5 shadow-[var(--shadow-sm)] transition-[border-color,transform] duration-150 hover:border-[var(--accent)] hover:scale-[1.03]"
             >
               {showLogo ? (
                 <img
@@ -73,10 +99,14 @@ export function BrandShopSection() {
                   onError={() =>
                     setBrokenLogos((prev) => ({ ...prev, [brand.slug]: true }))
                   }
-                  className="max-h-full max-w-full object-contain mix-blend-multiply dark:mix-blend-normal"
+                  className={
+                    isCompact
+                      ? "max-h-10 sm:max-h-11 max-w-[70%] w-auto object-contain"
+                      : "max-h-9 sm:max-h-12 max-w-[88%] w-auto object-contain"
+                  }
                 />
               ) : (
-                <span className="font-display text-xs sm:text-sm font-extrabold uppercase tracking-[-0.02em] text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors line-clamp-2">
+                <span className="font-display text-xs sm:text-sm font-extrabold uppercase tracking-[-0.02em] text-[#100400] group-hover:text-[var(--accent)] transition-colors line-clamp-2 text-center">
                   {brand.name}
                 </span>
               )}
