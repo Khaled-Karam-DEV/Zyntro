@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { Button } from "@/components/ui/Button";
 import { HeroSkeleton } from "@/components/ui/Skeleton";
 import { HeroBannerItem, zyntroApi } from "@/lib/api";
 import { sanitizeHref, sanitizeImageSrc } from "@/lib/format";
@@ -87,13 +86,11 @@ export function HeroSection() {
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
-            <Link href={ctaLink}>
-              <Button
-                size="md"
-                className="rounded-full bg-white hover:bg-[#f5f2f0] active:bg-[#e2ddd9] text-[#100400] px-7 h-11 font-semibold"
-              >
-                {ctaLabel}
-              </Button>
+            <Link
+              href={ctaLink}
+              className="inline-flex h-11 items-center justify-center rounded-full bg-white px-7 text-sm font-semibold text-[#100400] hover:bg-[#ff531c] hover:text-white active:bg-[#ff3a00] transition-colors"
+            >
+              {ctaLabel}
             </Link>
           </div>
         </div>
