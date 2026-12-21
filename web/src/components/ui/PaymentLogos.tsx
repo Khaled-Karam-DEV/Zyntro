@@ -4,14 +4,18 @@ import React from "react";
 import { Locale } from "@/lib/i18n";
 
 /** Standalone side-by-side payment and installment logos for the storefront footer. */
-export function PaymentLogos({ locale }: { locale: Locale }) {
+export function PaymentLogos({ locale, inverted = false }: { locale: Locale; inverted?: boolean }) {
   const isAr = locale === "ar";
   const codLabel = isAr ? "الدفع عند الاستلام" : "Cash on Delivery";
   const valuLabel = isAr ? "تقسيط valU 0%" : "valU 0% Installments";
+  const visaClass = inverted ? "fill-white" : "fill-[#1A1F71] dark:fill-white";
+  const meezaClass = inverted ? "fill-[#D8B4FE]" : "fill-[#5B2D90] dark:fill-[#C084FC]";
+  const meezaTextClass = inverted ? "fill-white" : "fill-[#5B2D90] dark:fill-[#E9D5FF]";
+  const valuTextClass = inverted ? "fill-white" : "fill-[#0F172A] dark:fill-white";
 
   return (
     <div
-      className="mt-3 flex flex-wrap lg:flex-nowrap items-center gap-2.5"
+      className={`${inverted ? "" : "mt-3"} flex flex-wrap lg:flex-nowrap items-center gap-3`}
       role="list"
       aria-label={isAr ? "طرق الدفع والتقسيط" : "Payment and installment methods"}
     >
@@ -25,7 +29,7 @@ export function PaymentLogos({ locale }: { locale: Locale }) {
         >
           <path
             d="M25.9 2.2l-3.9 17.6h4.7L30.6 2.2h-4.7zm19.3 11.4l2.5-6.8 1.4 6.8h-3.9zm5.2 6.2h4.3L51 2.2h-3.9c-.9 0-1.6.5-1.9 1.3L38.3 19.8h4.9l1-2.7h6l.2 2.7zm-12-5.7c0-4.6-6.4-4.9-6.4-7 0-.6.6-1.3 1.9-1.5.7-.1 2.4-.1 4.4.8l.8-3.7c-1.1-.4-2.5-.8-4.2-.8-4.4 0-7.6 2.4-7.6 5.8 0 2.5 2.2 3.9 4 4.8 1.8.9 2.4 1.4 2.4 2.2 0 1.2-1.4 1.7-2.7 1.7-2.3 0-3.6-.6-4.7-1.1l-.8 3.9c1.1.5 3.1.9 5.1.9 4.8 0 7.9-2.3 7.8-6zm-23-11.9l-7.5 17.6H12L8.4 5.7c-.2-.9-.4-1.2-1.1-1.6C6.2 3.5 4.3 2.9 2.7 2.6l.1-.4h7.9c1 0 1.9.7 2.1 1.8l1.9 10.2L19.6 2.2h4.8z"
-            className="fill-[#1A1F71] dark:fill-white"
+            className={visaClass}
           />
           <polygon points="2.8,2.2 10.7,2.2 12.1,7.3 8.1,4.4" fill="#F7B600" />
         </svg>
@@ -58,7 +62,7 @@ export function PaymentLogos({ locale }: { locale: Locale }) {
         >
           <path
             d="M4 17.5C6.2 9.5 11.2 4.5 16.5 4.5c2.2 0 3.7 1.4 4.1 3.7 1.5-2.3 3.5-3.7 5.7-3.7 3 0 4.8 2.3 4.3 6.2l-1.1 6.8h-4.1l1-6c.3-1.8-.3-2.9-1.6-2.9-1.5 0-2.8 1.5-3.4 4.2l-.9 4.7h-4.1l1-6c.3-1.8-.3-2.9-1.6-2.9-1.6 0-2.9 1.6-3.5 4.3l-.9 4.6H4z"
-            className="fill-[#5B2D90] dark:fill-[#C084FC]"
+            className={meezaClass}
           />
           <path
             d="M5.5 19.5c8.5-2.6 17.5-2.8 25.5-.6"
@@ -74,7 +78,7 @@ export function PaymentLogos({ locale }: { locale: Locale }) {
             fontWeight="700"
             fontFamily="system-ui, -apple-system, sans-serif"
             letterSpacing="-0.3"
-            className="fill-[#5B2D90] dark:fill-[#E9D5FF]"
+            className={meezaTextClass}
           >
             meeza
           </text>
@@ -96,7 +100,7 @@ export function PaymentLogos({ locale }: { locale: Locale }) {
             fontWeight="800"
             fontFamily="system-ui, -apple-system, sans-serif"
             letterSpacing="-0.4"
-            className="fill-[#0F172A] dark:fill-white"
+            className={valuTextClass}
           >
             val
             <tspan fill="#00B2A9">U</tspan>

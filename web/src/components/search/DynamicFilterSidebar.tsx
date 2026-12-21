@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Check, ChevronDown, SlidersHorizontal, Star, X } from "lucide-react";
+import { Check, ChevronDown, Star, X } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { FacetOption, SearchFacets, SearchResolvedCategory, SpecFacet } from "@/lib/api";
 import { formatNumber, formatPrice } from "@/lib/format";
@@ -189,7 +189,7 @@ function NumericRangeInputs({
           placeholder={t.minPriceLabel}
           aria-label={t.minPriceLabel}
           dir="ltr"
-          className="font-mono-tabular h-8 w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
+          className="font-mono-tabular h-9 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--text-primary)]"
         />
         <input
           type="number"
@@ -200,7 +200,7 @@ function NumericRangeInputs({
           placeholder={t.maxPriceLabel}
           aria-label={t.maxPriceLabel}
           dir="ltr"
-          className="font-mono-tabular h-8 w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
+          className="font-mono-tabular h-9 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--text-primary)]"
         />
       </div>
 
@@ -382,25 +382,25 @@ function SidebarContent({
 
   return (
     <div>
-      <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-3">
+      <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-3.5">
         <div className="flex items-center gap-2">
-          <SlidersHorizontal className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.5} />
-          <span className="text-sm font-medium text-[var(--text-primary)]">{t.filtersTitle}</span>
+          <span className="font-display text-base font-extrabold text-[var(--text-primary)]">
+            {t.filtersTitle}
+          </span>
           {activeCount > 0 && (
             <span className="font-mono-tabular rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
               {activeCount}
             </span>
           )}
         </div>
-        {activeCount > 0 && (
-          <button
-            type="button"
-            onClick={onResetAll}
-            className="text-xs font-medium text-[var(--accent)] hover:underline cursor-pointer"
-          >
-            {t.clearAllFilters}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onResetAll}
+          disabled={activeCount === 0}
+          className="rounded-full bg-[var(--bg-raised)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--border-hairline)] cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          {t.clearAllFilters}
+        </button>
       </div>
 
       {showCategoriesSection && categoryOptions.length > 0 && (
@@ -585,10 +585,10 @@ function SidebarContent({
                     page: 0,
                   }))
                 }
-                className={`inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
                   active
-                    ? "bg-[var(--accent-soft)] text-[var(--accent)]"
-                    : "bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    ? "bg-[var(--text-primary)] text-[var(--bg-surface)]"
+                    : "border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--text-primary)]"
                 }`}
               >
                 <Star className="h-3.5 w-3.5 fill-[var(--accent)] text-[var(--accent)]" strokeWidth={1.5} />
@@ -655,7 +655,7 @@ export function DynamicFilterSidebar(props: DynamicFilterSidebarProps) {
   return (
     <>
       {/* Desktop Sticky Sidebar */}
-      <aside className="hidden lg:block w-72 shrink-0 self-start sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto rounded-[12px] bg-[var(--bg-surface)] p-4">
+      <aside className="hidden lg:block w-[242px] shrink-0 self-start sticky top-28 max-h-[calc(100vh-8rem)] overflow-y-auto bg-[var(--bg-surface)] pe-2">
         <SidebarContent {...props} />
       </aside>
 

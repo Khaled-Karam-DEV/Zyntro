@@ -51,7 +51,7 @@ function SearchPageContent() {
   });
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
+    <main className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8 lg:px-12">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-6">
         <div>
           <nav className="mb-2 flex items-center gap-2 text-xs font-normal text-[var(--text-muted)]">
@@ -70,7 +70,7 @@ function SearchPageContent() {
             )}
           </nav>
 
-          <h1 className="text-2xl font-medium tracking-[-0.02em] text-[var(--text-primary)] sm:text-3xl">
+          <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)] sm:text-3xl">
             {filterState.q ? (
               <>
                 {t.searchResultsFor}{" "}
@@ -187,13 +187,13 @@ function SearchPageContent() {
           ) : (
             <div
               key={`${filterState.q}-${filterState.category ?? "all"}-${filterState.page}`}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+              className="grid grid-cols-2 gap-x-5 gap-y-7 md:grid-cols-3 xl:grid-cols-4"
             >
               {items.map((product, idx) => (
                 <div
                   key={product.id}
-                  className="zyntro-card-reveal"
-                  style={{ animationDelay: `${(idx % 3) * 25}ms` }}
+                  className="zyntro-card-reveal h-full"
+                  style={{ animationDelay: `${(idx % 4) * 25}ms` }}
                 >
                   <ProductCard product={product} />
                 </div>
@@ -223,7 +223,7 @@ export default function SearchPage() {
       <div className="flex-1">
         <Suspense
           fallback={
-            <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+            <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-8 lg:px-12">
               <ProductGridSkeleton count={12} />
             </div>
           }

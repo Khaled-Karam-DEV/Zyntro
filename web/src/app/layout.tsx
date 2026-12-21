@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Noto_Sans, Noto_Sans_Arabic } from "next/font/google";
+import { Archivo, DM_Sans, Noto_Sans_Arabic } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
 import { CompareProvider } from "@/context/CompareContext";
@@ -10,9 +10,16 @@ import { CompareTray } from "@/components/compare/CompareTray";
 import { LocationPickerModal } from "@/components/delivery/LocationPickerModal";
 import { ToastBanner } from "@/components/ui/ToastBanner";
 
-const notoSans = Noto_Sans({
+const dmSans = DM_Sans({
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
+});
+
+const archivo = Archivo({
+  subsets: ["latin"],
+  weight: ["700", "800", "900"],
+  variable: "--font-display",
 });
 
 const notoSansArabic = Noto_Sans_Arabic({
@@ -51,7 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${notoSans.variable} ${notoSansArabic.variable}`}
+      className={`${dmSans.variable} ${archivo.variable} ${notoSansArabic.variable}`}
     >
       <body className="antialiased">
         <AppProvider>

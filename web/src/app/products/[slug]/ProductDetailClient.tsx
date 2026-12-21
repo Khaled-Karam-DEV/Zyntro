@@ -491,7 +491,7 @@ export default function ProductDetailPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
-      <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-8 pb-12 sm:px-6">
+      <main className="flex-1 mx-auto w-full max-w-[1440px] px-4 py-8 pb-16 sm:px-8 lg:px-12">
         {loading ? (
           <ProductDetailSkeleton />
         ) : notFound || !detail ? (
@@ -542,10 +542,10 @@ export default function ProductDetailPage() {
                             key={item.objectKey}
                             type="button"
                             onClick={() => setActiveImageIdx(idx)}
-                            className={`h-[72px] w-[72px] shrink-0 rounded-[14px] bg-[var(--bg-raised)] p-1.5 cursor-pointer transition-all ${
+                            className={`h-[72px] w-[72px] shrink-0 rounded-[16px] bg-[var(--bg-raised)] p-1.5 cursor-pointer transition-all ${
                               isActive
-                                ? "ring-2 ring-[var(--text-primary)]"
-                                : "hover:opacity-85"
+                                ? "border-[1.5px] border-[var(--text-primary)]"
+                                : "border border-transparent hover:opacity-85"
                             }`}
                           >
                             {!brokenKeys[item.objectKey] ? (
@@ -615,7 +615,7 @@ export default function ProductDetailPage() {
                                 [activeMedia.objectKey]: true,
                               }))
                             }
-                            className={`relative z-[1] h-full w-full object-contain cursor-zoom-in transition-opacity duration-200 ${
+                            className={`relative z-[1] h-full w-full object-contain mix-blend-multiply dark:mix-blend-normal cursor-zoom-in transition-opacity duration-200 ${
                               loadedImgSrc === activeMedia.url ? "opacity-100" : "opacity-0"
                             }`}
                           />
@@ -657,7 +657,7 @@ export default function ProductDetailPage() {
                     {selectedVariant && (
                       <div className="flex flex-wrap items-baseline gap-3">
                         <span
-                          className="font-mono-tabular text-[26px] sm:text-[30px] font-bold tracking-[-0.02em] text-[var(--text-primary)]"
+                          className="font-display font-mono-tabular text-[26px] sm:text-[30px] font-extrabold tracking-[-0.02em] text-[var(--text-primary)]"
                           dir="ltr"
                         >
                           {formatPrice(selectedVariant.price)} {t.currency}
@@ -705,7 +705,7 @@ export default function ProductDetailPage() {
                   <div className="flex items-center gap-2.5">
                     <Button
                       size="xl"
-                      className="flex-1 rounded-full"
+                      className="flex-1 h-14 rounded-full"
                       disabled={!selectedVariant?.inStock}
                       onClick={handleAddSelectedToCart}
                     >
@@ -725,10 +725,10 @@ export default function ProductDetailPage() {
                         });
                       }}
                       aria-pressed={isInCompare(detail.canonicalSlug)}
-                      className={`inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium cursor-pointer transition-colors ${
+                      className={`inline-flex h-14 shrink-0 items-center justify-center gap-2 rounded-full px-6 text-sm font-medium cursor-pointer transition-colors ${
                         isInCompare(detail.canonicalSlug)
-                          ? "bg-[var(--accent)] text-white"
-                          : "bg-[var(--bg-raised)] text-[var(--text-primary)] hover:opacity-85"
+                          ? "bg-[var(--text-primary)] text-[var(--bg-surface)]"
+                          : "border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--text-primary)]"
                       }`}
                     >
                       <Scale className="h-4 w-4" strokeWidth={1.75} />
@@ -769,11 +769,11 @@ export default function ProductDetailPage() {
                                     key={val}
                                     type="button"
                                     onClick={() => handleSelectOption(group.name, val)}
-                                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium cursor-pointer transition-all ${
+                                    className={`h-8 rounded-full px-4 text-xs font-medium cursor-pointer transition-all ${
                                       selected
                                         ? "bg-[var(--text-primary)] text-[var(--bg-surface)]"
                                         : optionInStock
-                                          ? "bg-[var(--bg-raised)] text-[var(--text-primary)] hover:opacity-85"
+                                          ? "border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--text-primary)]"
                                           : "border border-dashed border-[var(--border-strong)] bg-transparent text-[var(--text-muted)] opacity-55"
                                     }`}
                                   >
@@ -1268,7 +1268,7 @@ export default function ProductDetailPage() {
 
             {/* Floating Sticky Bottom Anchor Bar */}
             <div className="sticky bottom-4 z-30 mt-8">
-              <div className="rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+              <div className="rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-[var(--shadow-md)] px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
                 {/* Left: Bold Price + Truncated Title */}
                 <div className="hidden md:block min-w-0 max-w-[230px]">
                   {selectedVariant && (
@@ -1309,7 +1309,7 @@ export default function ProductDetailPage() {
                 {/* Right: Compact Rounded-Full Add to Cart CTA */}
                 <Button
                   size="sm"
-                  className="rounded-full px-4 sm:px-5 h-9 text-xs font-semibold whitespace-nowrap shrink-0"
+                  className="rounded-full px-6 h-11 text-sm font-semibold whitespace-nowrap shrink-0"
                   disabled={!selectedVariant?.inStock}
                   onClick={handleAddSelectedToCart}
                 >

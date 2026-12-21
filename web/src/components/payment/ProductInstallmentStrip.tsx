@@ -45,10 +45,12 @@ export function ProductInstallmentStrip({ productSlug, sku }: ProductInstallment
       <button
         type="button"
         onClick={() => setModalOpen(true)}
-        className="w-full flex items-center justify-between gap-3 rounded-[12px] bg-[var(--bg-raised)] px-3.5 py-2.5 text-start text-xs hover:opacity-90 transition-opacity cursor-pointer"
+        className="w-full min-h-[68px] flex items-center justify-between gap-3 rounded-[12px] bg-gradient-to-l from-[var(--accent-grad-from)] to-[var(--accent-grad-to)] px-4 py-3.5 text-start text-xs hover:opacity-95 transition-opacity cursor-pointer"
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <CreditCard className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--accent)] shadow-[var(--shadow-sm)]">
+            <CreditCard className="h-4 w-4" strokeWidth={1.75} />
+          </span>
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[var(--text-primary)]">
             <span>{t.installmentFromLabel}</span>
             <span className="font-mono-tabular font-bold" dir="ltr">
@@ -66,7 +68,7 @@ export function ProductInstallmentStrip({ productSlug, sku }: ProductInstallment
         </div>
         <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-[var(--accent)]">
           {t.installmentCheckPlans}
-          <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
+          <ChevronRight className="h-4 w-4 rtl:rotate-180" strokeWidth={2} />
         </span>
       </button>
 

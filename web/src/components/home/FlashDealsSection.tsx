@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Clock } from "lucide-react";
 import {
   flashDeals,
@@ -88,33 +89,32 @@ export function FlashDealsSection() {
   const secs = String(secondsLeft % 60).padStart(2, "0");
 
   return (
-    <section id="flash-deals" className="mx-auto max-w-7xl px-4 pt-14 sm:px-6">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
-        <div>
-          <h2 className="text-xl font-medium tracking-[-0.02em] text-[var(--text-primary)] sm:text-2xl">
+    <section id="flash-deals" className="mx-auto max-w-[1440px] px-4 pt-12 sm:px-8 lg:px-12">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="font-display text-xl sm:text-2xl font-extrabold uppercase tracking-[-0.01em] text-[var(--text-primary)]">
             {t.flashTitle}
           </h2>
-          <p className="mt-1 text-sm font-normal text-[var(--text-secondary)]">
-            {t.flashSubtitle}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 text-xs font-normal">
-          <Clock className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.5} />
-          <span className="text-[var(--text-secondary)]">{t.endsIn}</span>
-          <div
-            dir="ltr"
-            className="font-mono-tabular text-sm font-semibold text-[var(--text-primary)]"
-          >
-            {hours}:{mins}:{secs}
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3.5 py-1.5 text-xs font-bold text-[var(--accent)]">
+            <Clock className="h-3.5 w-3.5" strokeWidth={2} />
+            <span className="font-mono-tabular" dir="ltr">
+              {hours}:{mins}:{secs}
+            </span>
           </div>
         </div>
+
+        <Link
+          href="/search?discounted=true"
+          className="rounded-full bg-[var(--bg-raised)] px-4 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--border-hairline)] transition-colors"
+        >
+          {t.viewAll}
+        </Link>
       </div>
 
       {loading ? (
-        <ProductGridSkeleton count={4} />
+        <ProductGridSkeleton count={5} />
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 lg:gap-5">
           {deals.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}

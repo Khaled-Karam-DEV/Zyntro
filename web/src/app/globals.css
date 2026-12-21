@@ -2,46 +2,54 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg-canvas: #f5f7fa;
+  --bg-canvas: #ffffff;
   --bg-surface: #ffffff;
-  --bg-raised: #eceff4;
-  --text-primary: #111827;
-  --text-secondary: #4b5565;
-  --text-muted: #6b7487;
-  --border-hairline: rgba(17, 24, 39, 0.08);
-  --border-strong: rgba(17, 24, 39, 0.16);
-  --accent: #1d4ed8;
-  --accent-hover: #1e40af;
+  --bg-raised: #f5f2f0;
+  --bg-subtle: #fcfbfa;
+  --text-primary: #100400;
+  --text-secondary: #615e5b;
+  --text-muted: #777370;
+  --border-hairline: #e2ddd9;
+  --border-strong: #cbc6c4;
+  --accent: #ff531c;
+  --accent-hover: #ff6f36;
+  --accent-pressed: #ff3a00;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(29, 78, 216, 0.08);
-  --positive: #16a34a;
-  --negative: #dc2626;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.06);
+  --accent-soft: #fff5f1;
+  --accent-grad-from: #fff6f0;
+  --accent-grad-to: #ffebde;
+  --positive: #008f22;
+  --negative: #c22025;
+  --shadow-sm: 0 1px 4px 0 #eceae9;
+  --shadow-md: 0 10px 14px rgba(32, 19, 12, 0.08);
 
-  --radius-panel: 16px;
-  --radius-card: 14px;
-  --radius-control: 8px;
-  --radius-tag: 6px;
+  --radius-panel: 24px;
+  --radius-card: 24px;
+  --radius-control: 9999px;
+  --radius-tag: 9999px;
 }
 
 html.dark {
-  --bg-canvas: #0f1116;
-  --bg-surface: #17191f;
-  --bg-raised: #1e212a;
-  --text-primary: #eef0f5;
-  --text-secondary: #a3a9b8;
-  --text-muted: #7a8296;
-  --border-hairline: rgba(238, 240, 245, 0.08);
-  --border-strong: rgba(238, 240, 245, 0.16);
-  --accent: #3b82f6;
-  --accent-hover: #60a5fa;
-  --accent-ink: #0f1116;
-  --accent-soft: rgba(59, 130, 246, 0.12);
+  --bg-canvas: #100400;
+  --bg-surface: #180d09;
+  --bg-raised: #241813;
+  --bg-subtle: #1d120d;
+  --text-primary: #fcfbfa;
+  --text-secondary: #cbc6c4;
+  --text-muted: #aca7a5;
+  --border-hairline: rgba(226, 221, 217, 0.14);
+  --border-strong: rgba(226, 221, 217, 0.28);
+  --accent: #ff531c;
+  --accent-hover: #ff6f36;
+  --accent-pressed: #ff3a00;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(255, 83, 28, 0.14);
+  --accent-grad-from: #2a1811;
+  --accent-grad-to: #22130d;
   --positive: #4cc38a;
-  --negative: #e5484d;
+  --negative: #e14b53;
   --shadow-sm: none;
-  --shadow-md: none;
+  --shadow-md: 0 10px 24px rgba(0, 0, 0, 0.35);
 }
 
 @layer base {
@@ -53,13 +61,24 @@ html.dark {
   body {
     background-color: var(--bg-canvas);
     color: var(--text-primary);
-    font-family: var(--font-sans, "Noto Sans", system-ui, -apple-system, sans-serif);
+    font-family: var(--font-sans, "DM Sans", system-ui, -apple-system, sans-serif);
   }
 
   html[dir="rtl"] body {
-    font-family: var(--font-arabic, "Noto Sans Arabic", "Noto Sans", sans-serif);
+    font-family: var(--font-arabic, "Noto Sans Arabic", "DM Sans", sans-serif);
     letter-spacing: 0;
   }
+}
+
+.font-display {
+  font-family: var(--font-display, "Archivo"), var(--font-sans, "DM Sans"), sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+html[dir="rtl"] .font-display {
+  font-family: var(--font-arabic, "Noto Sans Arabic", "DM Sans", sans-serif);
+  letter-spacing: 0;
 }
 
 .font-mono-tabular {
@@ -69,19 +88,20 @@ html.dark {
 
 .unslop-card {
   background-color: var(--bg-surface);
-  border-radius: 12px;
+  border: 1px solid var(--bg-raised);
+  border-radius: 20px;
   box-shadow: none;
-  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .unslop-card:hover {
-  background-color: color-mix(in srgb, var(--bg-surface) 75%, var(--bg-raised));
+  box-shadow: var(--shadow-sm);
 }
 
 .unslop-media {
   background-color: var(--bg-raised);
-  border-radius: 12px;
+  border-radius: 16px;
 }
 
 ::view-transition-old(root),

@@ -7,20 +7,20 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<NonNullable<ButtonProps["variant"]>, string> = {
   primary:
-    "bg-[#1d4ed8] hover:bg-[#1e40af] text-white dark:bg-[#eef0f5] dark:hover:bg-[#ffffff] dark:text-[#0f1116] active:scale-[0.98]",
+    "bg-[var(--accent)] hover:bg-[var(--accent-hover)] active:bg-[var(--accent-pressed)] text-white active:scale-[0.98]",
   secondary:
-    "bg-[var(--bg-raised)] hover:opacity-85 text-[var(--text-primary)] active:scale-[0.98]",
+    "bg-[var(--accent-soft)] hover:bg-[#ffe9df] dark:hover:bg-[rgba(255,83,28,0.22)] text-[var(--text-primary)] active:scale-[0.98]",
   outline:
-    "bg-[var(--bg-raised)] hover:opacity-85 text-[var(--text-primary)] active:scale-[0.98]",
+    "border border-[var(--border-strong)] bg-transparent hover:border-[var(--text-primary)] text-[var(--text-primary)] active:scale-[0.98]",
   ghost:
-    "bg-transparent hover:bg-[var(--bg-raised)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
+    "bg-transparent text-[var(--accent)] hover:text-[var(--accent-hover)] active:text-[var(--accent-pressed)]",
 };
 
 const sizeClasses: Record<NonNullable<ButtonProps["size"]>, string> = {
-  sm: "h-8 px-3 text-[13px] font-medium",
-  md: "h-9 px-4 text-sm font-medium",
-  lg: "h-11 px-5 text-sm font-medium",
-  xl: "h-13 px-6 text-[15px] font-semibold",
+  sm: "h-8 px-3.5 text-xs font-medium",
+  md: "h-10 px-5 text-sm font-medium",
+  lg: "h-12 px-6 text-sm font-semibold",
+  xl: "h-14 px-8 text-base font-semibold",
 };
 
 export function Button({
@@ -30,7 +30,7 @@ export function Button({
   children,
   ...props
 }: ButtonProps) {
-  const radiusClass = /\brounded-/.test(className) ? "" : "rounded-[8px]";
+  const radiusClass = /\brounded-/.test(className) ? "" : "rounded-full";
 
   return (
     <button

@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 import { categories, toIllustrationKind } from "@/data/catalog";
 import { useApp } from "@/context/AppContext";
 import { TechIllustration } from "@/components/ui/TechIllustration";
@@ -35,25 +34,20 @@ export function CategoryGrid() {
         }));
 
   return (
-    <section id="categories" className="mx-auto max-w-7xl px-4 pt-12 sm:px-6">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-medium tracking-[-0.02em] text-[var(--text-primary)] sm:text-2xl">
-            {t.categoriesTitle}
-          </h2>
-          <p className="mt-1 text-sm font-normal text-[var(--text-secondary)]">
-            {t.categoriesSubtitle}
-          </p>
-        </div>
+    <section id="categories" className="mx-auto max-w-[1440px] px-4 pt-12 sm:px-8 lg:px-12">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <h2 className="font-display text-xl sm:text-2xl font-extrabold uppercase tracking-[-0.01em] text-[var(--text-primary)]">
+          {t.categoriesTitle}
+        </h2>
         <Link
           href="/categories"
-          className="text-sm font-medium text-[var(--accent)] hover:underline"
+          className="rounded-full bg-[var(--bg-raised)] px-4 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--border-hairline)] transition-colors"
         >
-          {t.browseDepartments}
+          {t.viewAll}
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-6">
         {displayCategories.map((cat) => {
           const imageUrl = CATEGORY_IMAGES[cat.id];
           const showPhoto = Boolean(imageUrl) && !failedImages[cat.id];
@@ -61,32 +55,24 @@ export function CategoryGrid() {
             <Link
               key={cat.id}
               href={`/categories?dept=${encodeURIComponent(cat.id)}`}
-              className="unslop-card group flex flex-col justify-between p-4 text-start"
+              className="group relative flex aspect-[200/268] flex-col justify-between overflow-hidden rounded-[12px] lg:rounded-[8px] bg-[var(--bg-raised)] p-4 lg:p-5 text-start transition-transform hover:-translate-y-0.5"
             >
-              <div className="mb-3.5 flex aspect-square w-full items-center justify-center overflow-hidden rounded-[10px] bg-[#f1f4f8]">
+              <span className="relative z-10 text-sm font-medium leading-snug text-[var(--text-primary)]">
+                {cat.name}
+              </span>
+
+              <div className="mt-auto flex h-[68%] w-full items-end justify-center overflow-hidden">
                 {showPhoto ? (
                   <img
                     src={imageUrl}
                     alt={cat.name}
                     loading="lazy"
                     onError={() => setFailedImages((prev) => ({ ...prev, [cat.id]: true }))}
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-contain mix-blend-multiply dark:mix-blend-normal transition-transform duration-200 group-hover:scale-105"
                   />
                 ) : (
                   <TechIllustration kind={cat.kind} className="h-24 w-24" />
                 )}
-              </div>
-
-              <div className="flex items-end justify-between gap-2">
-                <span className="text-sm font-medium leading-tight text-[var(--text-primary)]">
-                  {cat.name}
-                </span>
-                <ArrowUpRight
-                  className={`h-4 w-4 shrink-0 text-[var(--text-muted)] group-hover:text-[var(--text-primary)] transition-colors ${
-                    locale === "ar" ? "-scale-x-100" : ""
-                  }`}
-                  strokeWidth={1.5}
-                />
               </div>
             </Link>
           );

@@ -166,7 +166,7 @@ function CategoriesContent() {
     null;
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+    <main className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8 lg:px-12">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-6">
         <div>
           <nav className="mb-2 flex flex-wrap items-center gap-2 text-xs font-normal text-[var(--text-muted)]">
@@ -200,7 +200,7 @@ function CategoriesContent() {
             )}
           </nav>
 
-          <h1 className="text-2xl font-medium tracking-[-0.02em] text-[var(--text-primary)] sm:text-3xl">
+          <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)] sm:text-3xl">
             {categoryDetail?.name ??
               resolvedCategory?.name ??
               (selectedMenuNode ? selectedMenuNode.name : t.allDepartments)}
@@ -254,10 +254,10 @@ function CategoriesContent() {
         <button
           type="button"
           onClick={() => selectCategory("all")}
-          className={`rounded-[8px] px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors ${
+          className={`h-8 rounded-full px-4 text-xs font-medium cursor-pointer transition-colors ${
             requestedDept === "all"
-              ? "bg-[var(--accent)] text-[var(--accent-ink)]"
-              : "bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
+              ? "bg-[var(--text-primary)] text-[var(--bg-surface)]"
+              : "border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--text-primary)]"
           }`}
         >
           {t.allDepartments}
@@ -269,10 +269,10 @@ function CategoriesContent() {
               key={dept.id}
               type="button"
               onClick={() => selectCategory(dept.slug)}
-              className={`rounded-[8px] px-3.5 py-2 text-xs font-medium cursor-pointer transition-colors ${
+              className={`h-8 rounded-full px-4 text-xs font-medium cursor-pointer transition-colors ${
                 isSelected
-                  ? "bg-[var(--accent)] text-[var(--accent-ink)]"
-                  : "bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
+                  ? "bg-[var(--text-primary)] text-[var(--bg-surface)]"
+                  : "border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--text-primary)]"
               }`}
             >
               {dept.name}
@@ -291,10 +291,10 @@ function CategoriesContent() {
                 <button
                   type="button"
                   onClick={() => selectCategory(sub.slug)}
-                  className={`rounded-[8px] px-3 py-1.5 text-xs font-normal cursor-pointer transition-colors ${
+                  className={`h-8 rounded-full px-3.5 text-xs font-medium cursor-pointer transition-colors ${
                     subActive
-                      ? "bg-[var(--bg-raised)] text-[var(--text-primary)] font-medium"
-                      : "bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
+                      ? "bg-[var(--text-primary)] text-[var(--bg-surface)]"
+                      : "border border-[var(--border-hairline)] bg-[var(--bg-raised)] text-[var(--text-primary)] hover:border-[var(--text-primary)]"
                   }`}
                 >
                   {sub.name}
@@ -306,10 +306,10 @@ function CategoriesContent() {
                       key={leaf.id}
                       type="button"
                       onClick={() => selectCategory(leaf.slug)}
-                      className={`rounded-[8px] px-3 py-1.5 text-xs font-normal cursor-pointer transition-colors ${
+                      className={`h-8 rounded-full px-3.5 text-xs font-medium cursor-pointer transition-colors ${
                         leafActive
-                          ? "bg-[var(--bg-raised)] text-[var(--text-primary)] font-medium"
-                          : "bg-[var(--bg-surface)] text-[var(--text-muted)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
+                          ? "bg-[var(--text-primary)] text-[var(--bg-surface)]"
+                          : "border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--text-primary)]"
                       }`}
                     >
                       {leaf.name}
@@ -371,13 +371,13 @@ function CategoriesContent() {
           ) : (
             <div
               key={`${requestedDept}-${filterState.page}`}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+              className="grid grid-cols-2 gap-x-5 gap-y-7 md:grid-cols-3 xl:grid-cols-4"
             >
               {items.map((product, idx) => (
                 <div
                   key={product.id}
-                  className="zyntro-card-reveal"
-                  style={{ animationDelay: `${(idx % 3) * 25}ms` }}
+                  className="zyntro-card-reveal h-full"
+                  style={{ animationDelay: `${(idx % 4) * 25}ms` }}
                 >
                   <ProductCard product={product} />
                 </div>
@@ -407,7 +407,7 @@ export default function CategoriesPage() {
       <div className="flex-1">
         <Suspense
           fallback={
-            <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+            <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-8 lg:px-12">
               <ProductGridSkeleton count={12} />
             </div>
           }

@@ -306,8 +306,8 @@ export function SearchBar({ className = "", onNavigate }: SearchBarProps) {
     <div ref={containerRef} className={`relative ${className}`}>
       <form onSubmit={handleSubmit} role="search" className="relative flex items-center">
         <Search
-          className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]"
-          strokeWidth={1.5}
+          className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 h-5 w-5 text-[var(--text-secondary)]"
+          strokeWidth={1.75}
         />
         <input
           ref={inputRef}
@@ -329,10 +329,10 @@ export function SearchBar({ className = "", onNavigate }: SearchBarProps) {
           onKeyDown={handleKeyDown}
           placeholder={t.searchInputPlaceholder}
           maxLength={100}
-          className="h-9 w-full rounded-full bg-[var(--bg-raised)] ps-9 pe-14 text-sm font-normal text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition-colors"
+          className="h-[44px] w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] ps-11 pe-14 text-sm font-normal text-[var(--text-primary)] placeholder:text-[var(--text-muted)] caret-[#ff531c] shadow-[var(--shadow-sm)] focus:border-[1.5px] focus:border-[var(--text-primary)] focus:outline-none transition-colors"
         />
 
-        <div className="absolute end-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+        <div className="absolute end-2.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
           {inputValue.length > 0 && (
             <button
               type="button"
