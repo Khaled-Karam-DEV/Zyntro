@@ -159,7 +159,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return CustomScrollView(
       slivers: [
-        // B.TECH Sticky Header with Nano Banana Logo + Pill Search + Delivery Bar
+        // Zyntro Sticky Header with Nano Banana Logo + Pill Search + Delivery Bar
         SliverAppBar(
           pinned: true,
           floating: false,
@@ -269,7 +269,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
 
-        // B.TECH Rounded 24px Espresso Hero Banner
+        // Zyntro Rounded 24px Espresso Hero Banner
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 6),
@@ -406,7 +406,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
 
-        // B.TECH Orange ZYNTRO CARE Promo Banner
+        // Zyntro Orange ZYNTRO CARE Promo Banner
         SliverToBoxAdapter(
           child: HomeCarePromoBanner(
             isArabic: isAr,
@@ -414,7 +414,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
 
-        // Portrait B.TECH Category Carousel
+        // Portrait Zyntro Category Carousel
         SliverToBoxAdapter(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

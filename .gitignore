@@ -35,6 +35,9 @@ mobile/android/key.properties
 *.p12
 *.mobileprovision
 
+# Local Agent Notes
+AGENTS.local.md
+
 # IDE & OS
 .idea/
 .vscode/

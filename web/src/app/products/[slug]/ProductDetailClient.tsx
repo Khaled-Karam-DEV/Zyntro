@@ -527,7 +527,7 @@ export default function ProductDetailPage() {
               <span className="text-[var(--text-primary)] font-medium">{detail.name}</span>
             </nav>
 
-            {/* 2-Column B.TECH Desktop Layout */}
+            {/* 2-Column Desktop PDP Layout */}
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,56fr)_minmax(0,44fr)] lg:gap-10">
               {/* Left Sticky Gallery */}
               <div className="lg:sticky lg:top-24 self-start">

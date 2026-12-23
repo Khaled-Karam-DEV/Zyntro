@@ -8,8 +8,8 @@
 
 **Zyntro** is a production-styled, full-stack **bilingual (English & Arabic RTL)** electronics and home appliances e-commerce platform spanning three surfaces — **Web Storefront & Admin Studio**, **Flutter Mobile App (iOS / Android)**, and a **Spring Boot modular monolith REST API** backed by polyglot persistence (**PostgreSQL**, **MongoDB**, **Redis**, **Typesense**, and **S3/MinIO**).
 
-> **Interactive Web Demo (Static Mode on Vercel):** https://zyntro-store.vercel.app  
-> Browse all **160 seeded products**, switch instantly between **English (LTR)** and **Arabic (RTL)** (preserving Western digits `0-9`), filter/search products, compare specs side-by-side, estimate Egypt delivery windows & installments, and test the cart (`ZYNTRO10` demo coupon for 10% off).  
+> **Live Demo (Static Frontend Mode on Vercel):** https://zyntro-store.vercel.app  
+> Powered by pre-exported JSON snapshots and local demo media — **no live backend server is attached to the deployed demo**. Browse all **160 seeded products**, switch instantly between **English (LTR)** and **Arabic (RTL)** (preserving Western digits `0-9`), filter/search products, compare specs side-by-side, estimate Egypt delivery windows & installments, and test the cart (`ZYNTRO10` demo coupon for 10% off).  
 > *(Authentication, real checkout transactions, and admin mutations run against the full local Docker + Spring Boot stack.)*
 
 ---
@@ -86,11 +86,13 @@ flowchart LR
 - **Typesense Smart Search:** Blue/green zero-downtime alias swaps (`zyntro_products`), collision-free typed spec prefixes (`spec_num_*`, `spec_enum_*`, `spec_multi_*`, `spec_bool_*`), 27 EN/AR synonyms, Arabic normalization, numeric typo protection, and transparent MongoDB fallback.
 - **Hardened Media Upload Pipeline:** Image bomb guard (`4096×4096` / `16 MP`), magic-byte + AVIF `ftyp` validation, JPEG/PNG re-encoding, metadata stripping, and 24-hour orphan media cleanup.
 - **Security & Dual-Surface Auth:** `HttpOnly` cookie auth with `X-Requested-With: XMLHttpRequest` CSRF validation on Web, coalesced `Bearer` JWT refresh + `flutter_secure_storage` on Mobile, Google/Apple RS256 JWKS OAuth2 token exchange, brute-force lockouts, and append-only redacted `admin_audit_logs`.
-- **B.TECH Bukra Visual System:** Espresso ink (`#100400`), Bukra orange (`#FF531C`), warm stone image stages (`#F5F2F0`), `DM Sans` + `Archivo` + `Noto Sans Arabic`, dark mode support, and custom Zyntro brand lockups.
+- **Zyntro Retail Design System:** Espresso ink (`#100400`), Zyntro orange (`#FF531C`), warm stone image stages (`#F5F2F0`), `DM Sans` + `Archivo` + `Noto Sans Arabic`, dark mode support, and custom Zyntro brand lockups.
 
 ---
 
 ## Verified Quality & Load-Test Results
+
+> **Note:** Both k6 load tests below ran **locally** against the Docker Compose + Spring Boot stack (`application-loadtest.yml`), not against the static Vercel demo.
 
 | Check | Result |
 | :--- | :--- |

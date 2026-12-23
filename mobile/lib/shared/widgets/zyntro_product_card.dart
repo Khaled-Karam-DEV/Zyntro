@@ -89,7 +89,7 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // B.TECH Warm-Stone Square-Feel Media Stage
+            // Zyntro Warm-Stone Square-Feel Media Stage
             SizedBox(
               height: 118,
               width: double.infinity,
@@ -200,7 +200,7 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
                         ),
                       ),
                     ),
-                  // Bottom-end signature B.TECH Orange Circular + Quick-Add
+                  // Bottom-end signature Zyntro Orange Circular + Quick-Add
                   PositionedDirectional(
                     bottom: 8,
                     end: 8,
@@ -271,7 +271,7 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
               style: TextStyle(fontSize: 10, fontWeight: FontWeight.w400, color: muted),
             ),
 
-            // Inline B.TECH Orange Savings Promo Text
+            // Inline Zyntro Orange Savings Promo Text
             if (savingsLabel != null) ...[
               const SizedBox(height: 2),
               Text(

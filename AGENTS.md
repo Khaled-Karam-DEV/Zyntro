@@ -6,15 +6,15 @@ description: Zyntro workspace rules — persistent Obsidian knowledge base, quot
 
 These rules apply permanently across all conversations and all models in this repository.
 
-## Persistent Obsidian Engineering Knowledge Base (Quota-First Context Boot)
-The authoritative engineering knowledge base lives in Obsidian at `C:\Users\pc\Documents\Obsidian Vault\E commerce app\`:
-- `C:\Users\pc\Documents\Obsidian Vault\E commerce app\INDEX.md` — Central navigation hub & verification status rules.
-- `C:\Users\pc\Documents\Obsidian Vault\E commerce app\CURRENT_STATE.md` — Exact current Git branch/`HEAD`, verified live inventory, and next action.
-- `C:\Users\pc\Documents\Obsidian Vault\E commerce app\PROJECT_OPERATING_MANUAL.md` — Tech stack & versions, system architecture, DB/Redis/Typesense/API maps, UI/RTL invariants, skills registry, and 7-step phase lifecycle.
-- `C:\Users\pc\Documents\Obsidian Vault\E commerce app\ROADMAP.md` — All 14 phases, dependencies, verification matrix, and tracked `M-*` milestones.
-- `C:\Users\pc\Documents\Obsidian Vault\E commerce app\DECISION_LOG.md` — Locked Architectural Decision Records (`ADR-*`).
-- `C:\Users\pc\Documents\Obsidian Vault\E commerce app\LESSONS_LEARNED.md` — Past audit bugs, security rules, race fixes, and PowerShell/Flutter/Next.js gotchas.
-- `C:\Users\pc\Documents\Obsidian Vault\E commerce app\Phases\` — Detailed architecture & execution specs for `Phase 00` through `Phase 13`.
+## Persistent Engineering Knowledge Base (Quota-First Context Boot)
+Local workspace paths live in the gitignored `AGENTS.local.md` file (if present). When working locally with an external knowledge base (such as an Obsidian vault), read these files from the path configured in `AGENTS.local.md`:
+- `INDEX.md` — Central navigation hub & verification status rules.
+- `CURRENT_STATE.md` — Exact current Git branch/`HEAD`, verified live inventory, and next action.
+- `PROJECT_OPERATING_MANUAL.md` — Tech stack & versions, system architecture, DB/Redis/Typesense/API maps, UI/RTL invariants, skills registry, and 7-step phase lifecycle.
+- `ROADMAP.md` — All 14 phases, dependencies, verification matrix, and tracked `M-*` milestones.
+- `DECISION_LOG.md` — Locked Architectural Decision Records (`ADR-*`).
+- `LESSONS_LEARNED.md` — Past audit bugs, security rules, race fixes, and PowerShell/Flutter/Next.js gotchas.
+- `Phases/` — Detailed architecture & execution specs for `Phase 00` through `Phase 13`.
 
 ### Mandatory Quota-Saving Boot Rule
 - At the start of any phase task or model switch, **read `CURRENT_STATE.md`, `PROJECT_OPERATING_MANUAL.md`, `LESSONS_LEARNED.md`, and the target `Phases\Phase XX - ....md` file FIRST** using `read_file`.

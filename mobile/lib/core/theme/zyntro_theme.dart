@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 class ZyntroColors {
   ZyntroColors._();
 
-  // B.TECH Bukra Design System Palette
+  // Zyntro Retail Design System Palette
   static const Color primary = Color(0xFFFF531C);
   static const Color primaryHover = Color(0xFFFF6F36);
   static const Color primaryDark = Color(0xFFFF531C);

@@ -173,7 +173,7 @@ export function ProductCard({ product }: { product: ProductItem }) {
         </button>
       )}
 
-      {/* Bottom-right Signature B.TECH Orange Circular + Quick-Add */}
+      {/* Bottom-right Signature Zyntro Orange Circular + Quick-Add */}
       <button
         type="button"
         onClick={handleAdd}
@@ -224,7 +224,7 @@ export function ProductCard({ product }: { product: ProductItem }) {
           {t.perMonth}
         </p>
 
-        {/* B.TECH Inline Orange Promo/Savings Text */}
+        {/* Zyntro Inline Orange Promo/Savings Text */}
         {savingsLabel && (
           <p className="mt-1 text-xs font-medium text-[var(--accent)]">
             {savingsLabel}

@@ -82,7 +82,7 @@ export function ProductDetailSkeleton() {
       {/* Breadcrumbs bar */}
       <div className="h-3.5 w-64 max-w-full rounded-[4px] bg-[var(--bg-raised)] animate-pulse" />
 
-      {/* 2-Column B.TECH PDP Layout */}
+      {/* 2-Column Desktop PDP Layout */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,56fr)_minmax(0,44fr)] lg:gap-10">
         {/* Left: Sticky Vertical Thumbnails + Square Stage */}
         <div className="lg:sticky lg:top-24 self-start">
