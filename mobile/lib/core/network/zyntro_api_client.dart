@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../../data/mock_catalog.dart';
@@ -1440,12 +1439,14 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+const bool kZyntroDemoMode = bool.fromEnvironment('DEMO_MODE', defaultValue: false);
+
 String _resolveDefaultBaseUrl() {
   const envUrl = String.fromEnvironment('API_BASE_URL');
   if (envUrl.isNotEmpty) {
     return envUrl;
   }
-  if (!kIsWeb && Platform.isAndroid) {
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     return 'http://10.0.2.2:8080';
   }
   return 'http://localhost:8080';
@@ -1505,6 +1506,9 @@ class ZyntroApiClient {
     Map<String, dynamic> body, {
     String? token,
   }) async {
+    if (kZyntroDemoMode) {
+      throw ApiException('DEMO_MODE', 'Running in offline demo mode.');
+    }
     final uri = Uri.parse('$baseUrl$path');
     final headers = {
       'Content-Type': 'application/json',
@@ -1524,9 +1528,9 @@ class ZyntroApiClient {
       }
     } on TimeoutException {
       throw ApiException('NETWORK_TIMEOUT', 'Request timed out. Please try again.');
-    } on SocketException {
-      throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
     } on http.ClientException {
+      throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
+    } catch (_) {
       throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
     }
     return _decodeEnvelope(response);
@@ -1539,6 +1543,9 @@ class ZyntroApiClient {
     String? token,
     Map<String, String>? extraHeaders,
   }) async {
+    if (kZyntroDemoMode) {
+      throw ApiException('DEMO_MODE', 'Running in offline demo mode.');
+    }
     final uri = Uri.parse('$baseUrl$path');
     final headers = <String, String>{
       if (body != null) 'Content-Type': 'application/json',
@@ -1576,9 +1583,9 @@ class ZyntroApiClient {
       }
     } on TimeoutException {
       throw ApiException('NETWORK_TIMEOUT', 'Request timed out. Please try again.');
-    } on SocketException {
-      throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
     } on http.ClientException {
+      throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
+    } catch (_) {
       throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
     }
     return _decodeEnvelope(response);
@@ -1592,6 +1599,9 @@ class ZyntroApiClient {
       _sendWithBody('POST', path, body, token: token);
 
   Future<Map<String, dynamic>> _delete(String path, {String? token}) async {
+    if (kZyntroDemoMode) {
+      throw ApiException('DEMO_MODE', 'Running in offline demo mode.');
+    }
     final uri = Uri.parse('$baseUrl$path');
     final http.Response response;
     try {
@@ -1605,9 +1615,9 @@ class ZyntroApiClient {
           .timeout(const Duration(seconds: 12));
     } on TimeoutException {
       throw ApiException('NETWORK_TIMEOUT', 'Request timed out. Please try again.');
-    } on SocketException {
-      throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
     } on http.ClientException {
+      throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
+    } catch (_) {
       throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
     }
     return _decodeEnvelope(response);
@@ -1728,6 +1738,9 @@ class ZyntroApiClient {
       _getUri(Uri.parse('$baseUrl$path'), token: token);
 
   Future<Map<String, dynamic>> _getUri(Uri uri, {String? token}) async {
+    if (kZyntroDemoMode) {
+      throw ApiException('DEMO_MODE', 'Running in offline demo mode.');
+    }
     final http.Response response;
     try {
       response = await _client
@@ -1740,9 +1753,9 @@ class ZyntroApiClient {
           .timeout(const Duration(seconds: 8));
     } on TimeoutException {
       throw ApiException('NETWORK_TIMEOUT', 'Request timed out. Please try again.');
-    } on SocketException {
-      throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
     } on http.ClientException {
+      throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
+    } catch (_) {
       throw ApiException('NETWORK_ERROR', 'Unable to connect to the server. Please try again.');
     }
 

@@ -9,6 +9,8 @@
 **Zyntro** is a production-styled, full-stack **bilingual (English & Arabic RTL)** electronics and home appliances e-commerce platform spanning three surfaces — **Web Storefront & Admin Studio**, **Flutter Mobile App (iOS / Android)**, and a **Spring Boot modular monolith REST API** backed by polyglot persistence (**PostgreSQL**, **MongoDB**, **Redis**, **Typesense**, and **S3/MinIO**).
 
 > **Live Demo (Static Frontend Mode on Vercel):** https://zyntro-store.vercel.app  
+> **Flutter Web Demo (Demo Data):** https://zyntro-store.vercel.app/mobile-demo/index.html  
+> **Android Demo APK:** [GitHub Releases](https://github.com/Khaled-Karam-DEV/Zyntro/releases)  
 > Powered by pre-exported JSON snapshots and local demo media — **no live backend server is attached to the deployed demo**. Browse all **160 seeded products**, switch instantly between **English (LTR)** and **Arabic (RTL)** (preserving Western digits `0-9`), filter/search products, compare specs side-by-side, estimate Egypt delivery windows & installments, and test the cart (`ZYNTRO10` demo coupon for 10% off).  
 > *(Authentication, real checkout transactions, and admin mutations run against the full local Docker + Spring Boot stack.)*
 
