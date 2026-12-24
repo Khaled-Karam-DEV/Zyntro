@@ -63,7 +63,11 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
   Widget build(BuildContext context) {
     final p = widget.product;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final mediaBg = isDark ? ZyntroColors.darkRaised : ZyntroColors.lightRaised;
+    final hasPhoto = p.imageUrl != null && p.imageUrl!.isNotEmpty;
+    // Product photos have light backgrounds, so their stage stays light in dark mode.
+    final darkMedia = isDark && !hasPhoto;
+    final mediaBg = darkMedia ? ZyntroColors.darkRaised : ZyntroColors.lightRaised;
+    final mediaFg = darkMedia ? ZyntroColors.darkText : ZyntroColors.lightText;
     final borderColor = isDark ? ZyntroColors.darkBorder : ZyntroColors.lightRaised;
     final chipBorder = isDark ? ZyntroColors.darkBorder : ZyntroColors.lightBorder;
     final textPrimary = isDark ? ZyntroColors.darkText : ZyntroColors.lightText;
@@ -103,7 +107,7 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(ZyntroRadii.media),
-                        child: (p.imageUrl != null && p.imageUrl!.isNotEmpty)
+                        child: hasPhoto
                             ? Padding(
                                 padding: const EdgeInsets.all(10),
                                 child: Image.network(
@@ -122,7 +126,7 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
                                     child: ZyntroHardwareIcon(
                                       kind: p.kind,
                                       size: 38,
-                                      accent: textPrimary,
+                                      accent: mediaFg,
                                     ),
                                   ),
                                 ),
@@ -131,7 +135,7 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
                                 child: ZyntroHardwareIcon(
                                   kind: p.kind,
                                   size: 38,
-                                  accent: textPrimary,
+                                  accent: mediaFg,
                                 ),
                               ),
                       ),
@@ -170,7 +174,7 @@ class _ZyntroProductCardState extends State<ZyntroProductCard> {
                         child: Icon(
                           wishlisted ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                           size: 18,
-                          color: wishlisted ? accent : textPrimary,
+                          color: wishlisted ? accent : mediaFg,
                         ),
                       ),
                     ),

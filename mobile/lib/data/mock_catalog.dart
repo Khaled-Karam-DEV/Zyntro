@@ -165,6 +165,11 @@ const mockCategories = [
   ),
 ];
 
+/// Folder with the demo product photos (source: `mobile/web/demo-products`).
+/// Set only for the public web demo; without it, the offline catalog shows icons.
+const String _demoPhotosUrl = String.fromEnvironment('DEMO_PHOTOS_URL');
+const bool _hasDemoPhotos = _demoPhotosUrl != '';
+
 const mockProducts = [
   ProductModel(
     id: 'deal-tv-65',
@@ -179,6 +184,7 @@ const mockProducts = [
     badgeEn: '19% off',
     badgeAr: 'خصم 19%',
     kind: HardwareKind.tv,
+    imageUrl: _hasDemoPhotos ? '$_demoPhotosUrl/lg-oled-c4-65.jpg' : null,
   ),
   ProductModel(
     id: 'deal-ps5',
@@ -193,6 +199,7 @@ const mockProducts = [
     badgeEn: 'Popular',
     badgeAr: 'الأكثر طلباً',
     kind: HardwareKind.gaming,
+    imageUrl: _hasDemoPhotos ? '$_demoPhotosUrl/playstation-5-slim.jpg' : null,
   ),
   ProductModel(
     id: 'prod-phone',
@@ -207,6 +214,7 @@ const mockProducts = [
     badgeEn: '8% off',
     badgeAr: 'خصم 8%',
     kind: HardwareKind.smartphone,
+    imageUrl: _hasDemoPhotos ? '$_demoPhotosUrl/galaxy-s26-ultra.jpg' : null,
   ),
   ProductModel(
     id: 'prod-earbuds',
@@ -221,6 +229,7 @@ const mockProducts = [
     badgeEn: 'Popular',
     badgeAr: 'الأكثر طلباً',
     kind: HardwareKind.audio,
+    imageUrl: _hasDemoPhotos ? '$_demoPhotosUrl/airpods-pro-2.jpg' : null,
   ),
   ProductModel(
     id: 'deal-macbook',
@@ -235,6 +244,7 @@ const mockProducts = [
     badgeEn: 'New',
     badgeAr: 'جديد',
     kind: HardwareKind.laptop,
+    imageUrl: _hasDemoPhotos ? '$_demoPhotosUrl/macbook-air-15.jpg' : null,
   ),
   ProductModel(
     id: 'prod-watch',
@@ -249,6 +259,7 @@ const mockProducts = [
     badgeEn: 'New',
     badgeAr: 'جديد',
     kind: HardwareKind.smartwatch,
+    imageUrl: _hasDemoPhotos ? '$_demoPhotosUrl/galaxy-watch-ultra.jpg' : null,
   ),
   ProductModel(
     id: 'deal-fridge',
@@ -263,6 +274,7 @@ const mockProducts = [
     badgeEn: '-13%',
     badgeAr: '-13%',
     kind: HardwareKind.appliance,
+    imageUrl: _hasDemoPhotos ? '$_demoPhotosUrl/samsung-bespoke-fridge.jpg' : null,
   ),
   ProductModel(
     id: 'prod-speaker',
@@ -274,5 +286,6 @@ const mockProducts = [
     monthlyInstallmentEgp: 598,
     rating: 4.7,
     kind: HardwareKind.speaker,
+    imageUrl: _hasDemoPhotos ? '$_demoPhotosUrl/sonos-era-300.jpg' : null,
   ),
 ];
