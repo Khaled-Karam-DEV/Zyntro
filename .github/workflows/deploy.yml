@@ -76,6 +76,8 @@ jobs:
     steps:
       - name: Check Vercel credentials
         id: vercel-check
+        # The code is not checked out yet, so the web folder does not exist here.
+        working-directory: .
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |

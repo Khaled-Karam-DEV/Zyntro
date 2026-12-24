@@ -26,8 +26,9 @@ jobs:
 
       - name: Secret pattern gate
         working-directory: .
+        # Flutter's CanvasKit binaries contain names such as sk_LastFragColor, which are not keys.
         run: |
-          if git grep -nE "(sk_[a-zA-Z0-9]{10,}|pk_live_[a-zA-Z0-9]{10,}|AKIA[0-9A-Z]{16}|ghp_[a-zA-Z0-9]{20,})" -- ':!.github/workflows/ci.yml'; then
+          if git grep -nE "(sk_[a-zA-Z0-9]{10,}|pk_live_[a-zA-Z0-9]{10,}|AKIA[0-9A-Z]{16}|ghp_[a-zA-Z0-9]{20,})" -- ':!.github/workflows/ci.yml' ':(exclude,glob)web/public/mobile-demo/canvaskit/**/*.wasm'; then
             echo "Potential hardcoded secret detected!"
             exit 1
           fi
