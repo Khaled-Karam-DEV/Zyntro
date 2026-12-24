@@ -1,0 +1,2 @@
+# Built Flutter web demo: generated output, not source code. Keeps it out of GitHub's language stats.
+web/public/mobile-demo/** linguist-generated
