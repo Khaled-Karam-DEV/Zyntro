@@ -1,5 +1,9 @@
 # Zyntro — Bilingual Omnichannel Electronics E-Commerce Platform
 
+[![Five left and a hundred buyers, the site turning to Arabic, and the checkout race](media/preview.webp)](https://github.com/Khaled-Karam-DEV/Zyntro/raw/main/media/zyntro-promo.mp4)
+
+*Click the picture to download the 75-second film, with sound.*
+
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-100400?logo=vercel&logoColor=white)](https://zyntro-store.vercel.app)
 [![Backend](https://img.shields.io/badge/Spring%20Boot-3.5.16-6DB33F?logo=springboot&logoColor=white)](backend/)
 [![Web](https://img.shields.io/badge/Next.js-15.5.31-000000?logo=nextdotjs&logoColor=white)](web/)
