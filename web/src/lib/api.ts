@@ -1191,7 +1191,7 @@ export interface PickupStoresResponse {
   stores: PickupStore[];
 }
 
-const IS_DEMO_MODE = (process.env.NEXT_PUBLIC_DEMO_MODE ?? "").trim() === "true";
+export const IS_DEMO_MODE = (process.env.NEXT_PUBLIC_DEMO_MODE ?? "").trim() === "true";
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 if (
   !IS_DEMO_MODE &&

@@ -3,6 +3,8 @@ export type Locale = "en" | "ar";
 export const dictionary = {
   en: {
     brandName: "Zyntro",
+    previewNoticeTitle: "Preview only.",
+    previewNoticeBody: "This is a demo store. Payments, orders and sign-in are turned off, but feel free to look around.",
     announcementShipping: "Same-day delivery in Cairo and Giza",
     announcementInstallments: "0% installments up to 36 months",
     announcementWarranty: "Official manufacturer warranty",
@@ -638,6 +640,8 @@ export const dictionary = {
   },
   ar: {
     brandName: "Zyntro",
+    previewNoticeTitle: "نسخة للعرض فقط.",
+    previewNoticeBody: "هذا متجر تجريبي. الدفع والطلبات وتسجيل الدخول غير مفعّلة، لكن يمكنك التصفح بحرية.",
     announcementShipping: "توصيل في نفس اليوم بالقاهرة والجيزة",
     announcementInstallments: "تقسيط 0% حتى 36 شهراً",
     announcementWarranty: "ضمان الوكيل الرسمي",

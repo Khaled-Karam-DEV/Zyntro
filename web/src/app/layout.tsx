@@ -8,6 +8,7 @@ import { CartProvider } from "@/context/CartContext";
 import { WishlistProvider } from "@/context/WishlistContext";
 import { CompareTray } from "@/components/compare/CompareTray";
 import { LocationPickerModal } from "@/components/delivery/LocationPickerModal";
+import { PreviewNotice } from "@/components/layout/PreviewNotice";
 import { ToastBanner } from "@/components/ui/ToastBanner";
 
 const dmSans = localFont({
@@ -70,6 +71,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <CartProvider>
               <WishlistProvider>
                 <CompareProvider>
+                  <PreviewNotice />
                   {children}
                   <CompareTray />
                   <LocationPickerModal />
